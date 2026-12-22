@@ -4,6 +4,7 @@ export type JsonSchema =
   | (Described & { type: 'string'; enum?: string[]; minLength?: number; maxLength?: number })
   | (Described & { type: 'boolean' })
   | (Described & { type: 'integer' })
+  | (Described & { type: 'number' })
   | (Described & { type: 'array'; items: JsonSchema; minItems?: number; maxItems?: number })
   | ObjectSchema;
 
@@ -22,6 +23,8 @@ export function findSchemaProblem(value: unknown, schema: JsonSchema, place: str
       return typeof value === 'boolean' ? null : `${place} must be true or false`;
     case 'integer':
       return Number.isInteger(value) ? null : `${place} must be a whole number`;
+    case 'number':
+      return Number.isFinite(value) ? null : `${place} must be a number`;
     case 'array':
       return findArrayProblem(value, schema, place);
     case 'object':

@@ -1,0 +1,90 @@
+[
+  {
+    "id": "deepseek-flash",
+    "label": "DeepSeek Flash",
+    "providerId": "deepseek",
+    "providerModelId": "deepseek-flash",
+    "runsLocally": false,
+    "contextTokens": 1048576,
+    "maxOutputTokens": 393216,
+    "pricing": {
+      "inputUsdPerMillion": 0.15,
+      "cachedInputUsdPerMillion": 0.003,
+      "cacheWriteUsdPerMillion": 0,
+      "outputUsdPerMillion": 0.6,
+      "peakHours": [
+        {
+          "weekdaysUtc": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "startsAtUtc": "01:00",
+          "endsAtUtc": "04:00",
+          "priceMultiplier": 2
+        },
+        {
+          "weekdaysUtc": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "startsAtUtc": "06:00",
+          "endsAtUtc": "10:00",
+          "priceMultiplier": 2
+        }
+      ],
+      "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "The cheapest DeepSeek model and the newest one. Start with this one. DeepSeek keeps your data in China, and its terms let it use what you send to improve its models unless you switch off \"Improve the model for everyone\" in your account."
+  },
+  {
+    "id": "deepseek-v4-pro",
+    "label": "DeepSeek V4 Pro",
+    "providerId": "deepseek",
+    "providerModelId": "deepseek-v4-pro",
+    "runsLocally": false,
+    "contextTokens": 1048576,
+    "maxOutputTokens": 393216,
+    "pricing": {
+      "inputUsdPerMillion": 0.66,
+      "cachedInputUsdPerMillion": 0.022,
+      "cacheWriteUsdPerMillion": 0,
+      "outputUsdPerMillion": 1.98,
+      "peakHours": [
+        {
+          "weekdaysUtc": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "startsAtUtc": "01:00",
+          "endsAtUtc": "04:00",
+          "priceMultiplier": 2
+        },
+        {
+          "weekdaysUtc": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "startsAtUtc": "06:00",
+          "endsAtUtc": "10:00",
+          "priceMultiplier": 2
+        }
+      ],
+      "sourceUrl": "https://api-docs.deepseek.com/quick_start/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "Older than DeepSeek Flash and about four times its price. Try it only when Flash gives weak results. DeepSeek keeps your data in China, and its terms let it use what you send to improve its models unless you switch off \"Improve the model for everyone\" in your account."
+  }
+]

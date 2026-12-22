@@ -1,4 +1,5 @@
 import type { AssistantMessage, EndState, Usage } from '../shared/events.ts';
+import type { ModelEntry } from '../shared/models.ts';
 import type { ObjectSchema } from './schema.ts';
 
 export type ToolResult = { callId: string; succeeded: boolean; text: string };
@@ -11,7 +12,7 @@ export type Message =
 export type ToolDescription = { name: string; description: string; inputSchema: ObjectSchema };
 
 export type ModelRequest = {
-  modelId: string;
+  model: ModelEntry;
   instructions: string;
   messages: Message[];
   tools: ToolDescription[];
@@ -19,12 +20,26 @@ export type ModelRequest = {
   signal: AbortSignal;
 };
 
+export type ModelErrorKind =
+  | 'notSetUp'
+  | 'wrongKey'
+  | 'noBalance'
+  | 'rateLimited'
+  | 'tooLong'
+  | 'badRequest'
+  | 'serverError'
+  | 'noConnection';
+
+export type ModelFailure = { ok: false; kind: ModelErrorKind; message: string };
+
 export type ModelReply =
-  | { ok: true; message: AssistantMessage; endState: EndState; usage: Usage; costUsd: number }
-  | { ok: false; message: string };
+  | { ok: true; message: AssistantMessage; endState: EndState; usage: Usage }
+  | ModelFailure;
 
 export type ModelProvider = {
+  id: string;
   label: string;
   isFake: boolean;
+  findSetupProblem(): string | null;
   requestReply(request: ModelRequest): Promise<ModelReply>;
 };

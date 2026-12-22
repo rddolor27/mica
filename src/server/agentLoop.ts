@@ -1,26 +1,31 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { EndState, HarnessEvent, RunEndReason, ToolCall } from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
+import type { ModelEntry } from '../shared/models.ts';
+import { calculateCostUsd, canFailedCallCost, estimateMaxCostUsd } from './cost.ts';
 import type { EventLog } from './eventLog.ts';
-import type { Message, ModelProvider } from './model.ts';
+import type { Message, ModelProvider, ModelRequest } from './model.ts';
 import { findSchemaProblem } from './schema.ts';
 import type { LoadedRole } from './team.ts';
 import type { RunEvent, Tool, ToolOutcome } from './tools.ts';
 
 const MAX_IDENTICAL_CALLS = 3;
+const LOCAL_MODEL_TIME_FACTOR = 4;
 
 export type RunOutcome =
   | { status: 'waitingForOwner' }
   | { status: 'ended'; reason: RunEndReason; message: string };
 
-export type AgentRun = {
-  runId: string;
-  goalId: string;
-  role: LoadedRole;
+export type RunRecord = { runId: string; goalId: string; role: LoadedRole; log: EventLog };
+
+export type RunProblem = { reason: RunEndReason; message: string };
+
+export type AgentRun = RunRecord & {
+  model: ModelEntry;
   provider: ModelProvider;
   tools: Tool[];
-  log: EventLog;
   readGoal(): GoalView;
+  findLimitProblem(maxCostUsd: number): RunProblem | null;
 };
 
 type RunProgress = {
@@ -32,7 +37,7 @@ type RunProgress = {
 };
 
 export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promise<RunOutcome> {
-  const timeSignal = AbortSignal.timeout(run.role.maxMinutes * 60_000);
+  const timeSignal = AbortSignal.timeout(findMaxDurationMs(run));
   const signal = AbortSignal.any([stopSignal, timeSignal]);
 
   while (true) {
@@ -64,11 +69,11 @@ export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promi
     }
 
     const problem = await requestModelTurn(run, progress, signal);
-    if (problem) return endRun(run, 'modelError', problem);
+    if (problem) return endRun(run, problem.reason, problem.message);
   }
 }
 
-export function endRun(run: AgentRun, reason: RunEndReason, message: string): RunOutcome {
+export function endRun(run: RunRecord, reason: RunEndReason, message: string): RunOutcome {
   const { openCalls } = rebuildRunProgress(run.log.readRun(run.runId));
   for (const call of openCalls) {
     appendRunEvent(run, {
@@ -80,7 +85,7 @@ export function endRun(run: AgentRun, reason: RunEndReason, message: string): Ru
   return { status: 'ended', reason, message };
 }
 
-export function appendRunEvent(run: AgentRun, event: RunEvent): void {
+function appendRunEvent(run: RunRecord, event: RunEvent): void {
   run.log.append({ ...event, goalId: run.goalId, runId: run.runId, roleId: run.role.id });
 }
 
@@ -88,29 +93,52 @@ async function requestModelTurn(
   run: AgentRun,
   progress: RunProgress,
   signal: AbortSignal,
-): Promise<string | null> {
-  appendRunEvent(run, { type: 'model.requested', data: { turn: progress.turnCount + 1 } });
+): Promise<RunProblem | null> {
+  const request: ModelRequest = {
+    model: run.model,
+    instructions: run.role.instructions,
+    messages: progress.messages,
+    tools: run.tools.map(({ name, description, inputSchema }) => ({
+      name,
+      description,
+      inputSchema,
+    })),
+    maxOutputTokens: Math.min(run.role.maxOutputTokens, run.model.maxOutputTokens),
+    signal,
+  };
+  const startTime = new Date();
+  const latestEndTime = new Date(startTime.getTime() + findMaxDurationMs(run));
+  const maxCostUsd = estimateMaxCostUsd(request, startTime, latestEndTime);
+  const limitProblem = run.findLimitProblem(maxCostUsd);
+  if (limitProblem) return limitProblem;
+
+  const turn = progress.turnCount + 1;
+  appendRunEvent(run, { type: 'model.requested', data: { turn, maxCostUsd } });
   try {
-    const reply = await run.provider.requestReply({
-      modelId: run.role.modelId,
-      instructions: run.role.instructions,
-      messages: progress.messages,
-      tools: run.tools.map(({ name, description, inputSchema }) => ({
-        name,
-        description,
-        inputSchema,
-      })),
-      maxOutputTokens: run.role.maxOutputTokens,
-      signal,
-    });
-    if (!reply.ok) return reply.message;
-    const { message, endState, usage, costUsd } = reply;
+    const reply = await run.provider.requestReply(request);
+    if (!reply.ok) {
+      const unconfirmedCostUsd = canFailedCallCost(reply.kind) ? maxCostUsd : 0;
+      recordFailedCall(run, reply.message, unconfirmedCostUsd);
+      return { reason: 'modelError', message: reply.message };
+    }
+    const { message, endState, usage } = reply;
+    const costUsd = calculateCostUsd(run.model, usage, new Date());
     appendRunEvent(run, { type: 'model.responded', data: { message, endState, usage, costUsd } });
     return null;
   } catch (error) {
-    if (signal.aborted) return null;
-    throw error;
+    if (!signal.aborted) throw error;
+    recordFailedCall(run, 'Stopped before the answer came.', maxCostUsd);
+    return null;
   }
+}
+
+function recordFailedCall(run: AgentRun, message: string, unconfirmedCostUsd: number): void {
+  appendRunEvent(run, { type: 'model.failed', data: { message, unconfirmedCostUsd } });
+}
+
+function findMaxDurationMs(run: AgentRun): number {
+  const timeFactor = run.model.runsLocally ? LOCAL_MODEL_TIME_FACTOR : 1;
+  return run.role.maxMinutes * 60_000 * timeFactor;
 }
 
 function runToolCall(run: AgentRun, call: ToolCall): ToolOutcome {
@@ -137,6 +165,14 @@ function runToolCall(run: AgentRun, call: ToolCall): ToolOutcome {
 
 function executeTool(run: AgentRun, call: ToolCall, runEvents: HarnessEvent[]): ToolOutcome {
   const tool = run.tools.find((candidate) => candidate.name === call.name);
+  if (wasRequestedBeforeAnswers(call, runEvents)) {
+    return {
+      status: 'finished',
+      succeeded: false,
+      resultText: 'Not run. The owner has just answered your questions. Read the answers first.',
+      completesRun: false,
+    };
+  }
   const problem = tool
     ? findSchemaProblem(call.input, tool.inputSchema, 'input')
     : `There is no tool called ${call.name}. Use one of: ${run.tools.map(({ name }) => name).join(', ')}`;
@@ -156,9 +192,14 @@ function executeTool(run: AgentRun, call: ToolCall, runEvents: HarnessEvent[]): 
   });
 }
 
-function findEndStateFailure(
-  endState: EndState | null,
-): { reason: RunEndReason; message: string } | null {
+function wasRequestedBeforeAnswers(call: ToolCall, runEvents: HarnessEvent[]): boolean {
+  const latest = runEvents.findLast(
+    ({ type }) => type === 'model.responded' || type === 'owner.answered',
+  );
+  return latest?.type === 'owner.answered' && latest.data.callId !== call.id;
+}
+
+function findEndStateFailure(endState: EndState | null): RunProblem | null {
   switch (endState) {
     case null:
     case 'toolCalls':

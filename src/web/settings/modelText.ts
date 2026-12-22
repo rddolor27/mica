@@ -1,0 +1,48 @@
+import type { ModelEntry, PeakHours } from '../../shared/models.ts';
+import type { ProviderInfo } from '../../shared/settings.ts';
+
+const priceFormat = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 6,
+  trailingZeroDisplay: 'stripIfInteger',
+});
+
+const clockFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+export function describeModel({ runsLocally, pricing }: ModelEntry): string {
+  const place = runsLocally ? 'On this computer' : 'In the cloud';
+  if (!pricing) return `${place}. Free.`;
+  const input = priceFormat.format(pricing.inputUsdPerMillion);
+  const output = priceFormat.format(pricing.outputUsdPerMillion);
+  const price = `${place}. ${input} in / ${output} out per million tokens.`;
+  return [price, ...pricing.peakHours.map(describePeakHours)].join(' ');
+}
+
+export function describeReadiness({ needsKey, setupProblem }: ProviderInfo): string {
+  if (!setupProblem) return needsKey ? 'Key set' : 'No key needed';
+  const status = needsKey ? 'Key not set' : 'Not ready';
+  return `${status}. ${setupProblem} Then start the app again.`;
+}
+
+export function describeCheckCost(costUsd: number): string {
+  if (costUsd === 0) return 'It cost nothing.';
+  const cost = costUsd.toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumSignificantDigits: 2,
+  });
+  return `It cost about ${cost}.`;
+}
+
+function describePeakHours({ startsAtUtc, endsAtUtc, priceMultiplier }: PeakHours): string {
+  const start = toLocalClock(startsAtUtc);
+  const end = toLocalClock(endsAtUtc);
+  return `From ${start} to ${end} your time: ${priceMultiplier} times this price.`;
+}
+
+function toLocalClock(clockUtc: string): string {
+  const today = new Date().toISOString().slice(0, 10);
+  return clockFormat.format(new Date(`${today}T${clockUtc}:00Z`));
+}

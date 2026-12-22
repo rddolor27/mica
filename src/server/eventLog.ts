@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { HarnessEvent, NewEvent } from '../shared/events.ts';
+import { redactSecrets } from './secrets.ts';
 
 type EventRow = {
   seq: number;
@@ -40,6 +41,7 @@ export class EventLog {
   }
 
   append(event: NewEvent): HarnessEvent {
+    const data = redactSecrets(JSON.stringify(event.data));
     const stamp = { id: randomUUID(), time: new Date().toISOString(), formVersion: 1 as const };
     const { lastInsertRowid } = this.#database
       .prepare(
@@ -54,9 +56,14 @@ export class EventLog {
         event.runId,
         event.roleId,
         event.type,
-        JSON.stringify(event.data),
+        data,
       );
-    const saved: HarnessEvent = { ...event, ...stamp, seq: Number(lastInsertRowid) };
+    const saved = {
+      ...event,
+      ...stamp,
+      data: JSON.parse(data),
+      seq: Number(lastInsertRowid),
+    } as HarnessEvent;
     for (const listener of this.#listeners) listener(saved);
     return saved;
   }

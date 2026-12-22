@@ -3,10 +3,15 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { stripTypeScriptTypes } from 'node:module';
 import { extname, join } from 'node:path';
 import type { Answer } from '../shared/events.ts';
+import type { Settings } from '../shared/settings.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
+import { checkConnection } from './connectionCheck.ts';
 import type { EventLog } from './eventLog.ts';
+import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult, RequirementsFlow } from './requirementsFlow.ts';
 import { findSchemaProblem, type ObjectSchema } from './schema.ts';
+import { settingsSchema } from './settings.ts';
+import type { SettingsEditor } from './settingsEditor.ts';
 
 const MAX_BODY_BYTES = 500_000;
 const KEEP_ALIVE_MS = 25_000;
@@ -26,9 +31,16 @@ const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
 };
 
-type Command = {
+type GoalCommand = {
   schema: ObjectSchema;
   run(goalId: string, body: unknown): CommandResult;
+};
+
+type WebReply = { status: number; body: unknown };
+
+type AppCommand = {
+  schema: ObjectSchema;
+  run(body: unknown): WebReply | Promise<WebReply>;
 };
 
 export type WebParts = {
@@ -36,12 +48,15 @@ export type WebParts = {
   port: number;
   log: EventLog;
   flow: RequirementsFlow;
-  teamInfo: TeamInfo;
+  modelChooser: ModelChooser;
+  settingsEditor: SettingsEditor;
+  readTeamInfo(): TeamInfo;
 };
 
 export function createWebServer(parts: WebParts): Server {
   const files = listServedFiles(parts.sourceFolder);
-  const commands = createCommands(parts.flow);
+  const appCommands = createAppCommands(parts);
+  const goalCommands = createGoalCommands(parts.flow);
   const allowedHosts = [`localhost:${parts.port}`, `127.0.0.1:${parts.port}`];
 
   return createServer((request, response) => {
@@ -67,7 +82,10 @@ export function createWebServer(parts: WebParts): Server {
 
   function answerRead(request: IncomingMessage, response: ServerResponse, pathname: string): void {
     if (pathname === '/api/events') return streamEvents(request, response, parts.log);
-    if (pathname === '/api/team') return sendJson(response, 200, parts.teamInfo);
+    if (pathname === '/api/team') return sendJson(response, 200, parts.readTeamInfo());
+    if (pathname === '/api/settings') {
+      return sendJson(response, 200, parts.settingsEditor.readInfo());
+    }
     const filePath = files.get(pathname);
     if (!filePath) return sendJson(response, 404, { message: 'Not found.' });
     response.writeHead(200, {
@@ -86,24 +104,27 @@ export function createWebServer(parts: WebParts): Server {
     const body = await readJsonBody(request);
     if (!body.ok) return sendJson(response, 400, { message: body.message });
 
-    if (pathname === '/api/goals') {
-      const problem = findSchemaProblem(body.value, newGoalSchema, 'request');
-      if (problem) return sendJson(response, 400, { message: problem });
-      const { text } = body.value as { text: string };
-      return sendJson(response, 201, { goalId: parts.flow.createGoal(text.trim()) });
-    }
-
-    const [, goalId = '', commandName = ''] =
-      /^\/api\/goals\/([\w-]+)\/([a-z]+)$/.exec(pathname) ?? [];
-    const command = commands.get(commandName);
+    const command = appCommands.get(pathname) ?? findGoalCommand(pathname);
     if (!command) return sendJson(response, 404, { message: 'Not found.' });
     const problem = findSchemaProblem(body.value, command.schema, 'request');
     if (problem) return sendJson(response, 400, { message: problem });
-    const result = command.run(goalId, body.value);
-    return result.ok
-      ? sendJson(response, 200, {})
-      : sendJson(response, 409, { message: result.message });
+    const reply = await command.run(body.value);
+    return sendJson(response, reply.status, reply.body);
   }
+
+  function findGoalCommand(pathname: string): AppCommand | null {
+    const [, goalId = '', commandName = ''] =
+      /^\/api\/goals\/([\w-]+)\/([a-z]+)$/.exec(pathname) ?? [];
+    const command = goalCommands.get(commandName);
+    if (!command) return null;
+    return { schema: command.schema, run: (body) => toWebReply(command.run(goalId, body)) };
+  }
+}
+
+function toWebReply(result: CommandResult): WebReply {
+  return result.ok
+    ? { status: 200, body: {} }
+    : { status: 409, body: { message: result.message } };
 }
 
 const ownerText = { type: 'string', maxLength: MAX_TEXT_LENGTH } as const;
@@ -112,6 +133,13 @@ const newGoalSchema: ObjectSchema = {
   type: 'object',
   properties: { text: { ...ownerText, minLength: 1 } },
   required: ['text'],
+  additionalProperties: false,
+};
+
+const connectionCheckSchema: ObjectSchema = {
+  type: 'object',
+  properties: { providerId: { type: 'string', minLength: 1 } },
+  required: ['providerId'],
   additionalProperties: false,
 };
 
@@ -153,8 +181,44 @@ const approvalSchema: ObjectSchema = {
   additionalProperties: false,
 };
 
-function createCommands(flow: RequirementsFlow): Map<string, Command> {
-  return new Map<string, Command>([
+function createAppCommands({
+  flow,
+  modelChooser,
+  settingsEditor,
+}: WebParts): Map<string, AppCommand> {
+  return new Map<string, AppCommand>([
+    [
+      '/api/goals',
+      {
+        schema: newGoalSchema,
+        run(body) {
+          const { text } = body as { text: string };
+          return { status: 201, body: { goalId: flow.createGoal(text.trim()) } };
+        },
+      },
+    ],
+    [
+      '/api/settings',
+      { schema: settingsSchema, run: (body) => toWebReply(settingsEditor.save(body as Settings)) },
+    ],
+    [
+      '/api/connection-check',
+      {
+        schema: connectionCheckSchema,
+        async run(body) {
+          const { providerId } = body as { providerId: string };
+          const cheapest = modelChooser.findCheapestModel(providerId);
+          return cheapest
+            ? { status: 200, body: await checkConnection(cheapest) }
+            : { status: 404, body: { message: 'The model list has no model from this provider.' } };
+        },
+      },
+    ],
+  ]);
+}
+
+function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
+  return new Map<string, GoalCommand>([
     [
       'answer',
       {
@@ -190,10 +254,12 @@ function createCommands(flow: RequirementsFlow): Map<string, Command> {
 
 function listServedFiles(sourceFolder: string): Map<string, string> {
   const files = ['web', 'shared'].flatMap((folder) =>
-    readdirSync(join(sourceFolder, folder)).map((name): [string, string] => [
-      `/${folder}/${name}`,
-      join(sourceFolder, folder, name),
-    ]),
+    readdirSync(join(sourceFolder, folder), { recursive: true, encoding: 'utf8' })
+      .filter((name) => Object.hasOwn(CONTENT_TYPES, extname(name)))
+      .map((name): [string, string] => [
+        `/${folder}/${name.replaceAll('\\', '/')}`,
+        join(sourceFolder, folder, name),
+      ]),
   );
   return new Map([...files, ['/', join(sourceFolder, 'web', 'index.html')]]);
 }

@@ -30,7 +30,11 @@ type Scenario = (request: ModelRequest) => ModelReply | Promise<ModelReply>;
 
 const scenarios: Record<string, Scenario> = {
   normal: answerFromTemplate,
-  serverError: () => ({ ok: false, message: 'The fake model has a server error, on purpose.' }),
+  serverError: () => ({
+    ok: false,
+    kind: 'serverError',
+    message: 'The fake model has a server error, on purpose.',
+  }),
   refused: () => reply({ endState: 'refused' }),
   cutOff: (request) => ({ ...callTool(request.tools[0]?.name ?? '', {}), endState: 'cutOff' }),
   silent: () => reply({ endState: 'finished', text: 'All done.' }),
@@ -69,8 +73,10 @@ export function createFakeProvider(scenarioName: string): ModelProvider {
     );
   }
   return {
+    id: 'fake',
     label: 'Fake model',
     isFake: true,
+    findSetupProblem: () => null,
     async requestReply(request) {
       await wait(REPLY_DELAY_MS, undefined, { signal: request.signal });
       return scenario(request);
@@ -230,8 +236,7 @@ function reply({
     ok: true,
     message: { role: 'assistant', text, toolCalls, raw: null },
     endState,
-    usage: { inputTokens: 0, outputTokens: 0 },
-    costUsd: 0,
+    usage: { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 },
   };
 }
 

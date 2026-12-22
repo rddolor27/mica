@@ -1,0 +1,12 @@
+[
+  {
+    "id": "fake-1",
+    "label": "Fake model",
+    "providerId": "fake",
+    "providerModelId": "fake-1",
+    "runsLocally": true,
+    "contextTokens": 1000000,
+    "maxOutputTokens": 64000,
+    "note": "Free. It repeats your sentences and understands nothing."
+  }
+]

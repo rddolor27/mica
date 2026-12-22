@@ -1,0 +1,22 @@
+[
+  {
+    "id": "local-granite-3b",
+    "label": "Granite 4.2 3B",
+    "providerId": "ollama",
+    "providerModelId": "granite4.2:3b",
+    "runsLocally": true,
+    "contextTokens": 16384,
+    "maxOutputTokens": 8192,
+    "note": "Private: what it reads stays on this computer. Small and quick, so start with this one. It can miss details in a long or messy idea, so read its page with care. It takes 2.2 GB of disk space and about 4 GB of graphics memory. Checked on 23 December 2026: ollama.com/library/granite4.2"
+  },
+  {
+    "id": "local-qwen-9b",
+    "label": "Qwen3.5 9B",
+    "providerId": "ollama",
+    "providerModelId": "qwen3.5:9b",
+    "runsLocally": true,
+    "contextTokens": 16384,
+    "maxOutputTokens": 8192,
+    "note": "Private: what it reads stays on this computer. Bigger than Granite 3B, so it should understand more, but it is slower. It wants about 7.5 GB of graphics memory. When less is free, an answer can take minutes. It takes 6.6 GB of disk space. Checked on 23 December 2026: ollama.com/library/qwen3.5"
+  }
+]

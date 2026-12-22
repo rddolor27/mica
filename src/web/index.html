@@ -7,6 +7,10 @@
     <title>Agent harness</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/web/style.css" />
+    <link rel="stylesheet" href="/web/office/office.css" />
+    <link rel="stylesheet" href="/web/microphone/microphone.css" />
+    <link rel="stylesheet" href="/web/settings/settings.css" />
+    <link rel="stylesheet" href="/web/spending/spending.css" />
     <script type="module" src="/web/app.ts"></script>
   </head>
   <body>
@@ -18,20 +22,25 @@
         <h2 id="team-heading">Team</h2>
         <ul class="team-list" id="team-list"></ul>
       </section>
+      <section class="spending" id="spending" aria-label="Spending"></section>
+      <button type="button" class="button" id="open-settings">Settings</button>
     </aside>
     <main class="talk">
       <p class="notice" id="fake-notice" hidden>
-        This is a fake model. It repeats your sentences and understands nothing. It is free.
+        At least one team member uses the fake model. It repeats your sentences and understands
+        nothing. It is free. Choose a real model in Settings.
       </p>
       <p class="notice notice-problem" id="connection-notice" role="status" hidden>
         The app is not running. Start it again with <code>npm start</code>.
       </p>
+      <section class="office" id="office" aria-label="Office"></section>
       <div class="talk-scroll">
         <div class="conversation" id="conversation" role="log" aria-label="Conversation"></div>
         <div class="action-area" id="action-area" tabindex="-1"></div>
       </div>
     </main>
     <section class="page-panel" id="page-panel" aria-label="Requirements page" hidden></section>
+    <dialog class="settings" id="settings" aria-label="Settings"></dialog>
     <noscript>This app needs JavaScript.</noscript>
   </body>
 </html>

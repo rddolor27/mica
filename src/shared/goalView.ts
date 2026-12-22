@@ -36,7 +36,11 @@ export type ConversationItem =
 
 export type Stage = 'working' | 'needsAnswers' | 'needsApproval' | 'approved' | 'paused';
 
-type OpenRun = { runId: string; roleId: RoleId; taskKind: TaskKind };
+type OpenRun = { runId: string; roleId: RoleId; taskKind: TaskKind; modelId: string };
+
+type Cost = { costUsd: number; unconfirmedCostUsd: number };
+
+export type Spending = Cost & { openCallsMaxCostUsd: number };
 
 export type GoalView = {
   id: string;
@@ -56,10 +60,13 @@ export type GoalView = {
   openCorrection: string | null;
   agents: Record<RoleId, AgentState>;
   modelCallCount: number;
+  openModelCall: { day: string; maxCostUsd: number } | null;
   costUsd: number;
+  unconfirmedCostUsd: number;
+  costByDay: Record<string, Cost>;
 };
 
-const RESTING: AgentState = { activity: 'resting', detail: 'Resting' };
+export const RESTING: AgentState = { activity: 'resting', detail: 'Resting' };
 
 const ROLE_NAMES: Record<RoleId, string> = {
   orchestrator: 'the orchestrator',
@@ -93,6 +100,7 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
         ...goal,
         stage: 'paused',
         pendingQuestions: null,
+        agents: { ...goal.agents, orchestrator: RESTING },
         conversation: [...goal.conversation, { kind: 'paused', message: event.data.message }],
       };
 
@@ -116,18 +124,30 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
           runId: event.runId ?? '',
           roleId: event.roleId ?? 'orchestrator',
           taskKind: event.data.taskKind,
+          modelId: event.data.modelId,
         },
       };
 
-    case 'model.requested':
-      return withAgentState(goal, event.roleId, describeModelWait(goal, event.data.turn));
+    case 'model.requested': {
+      const { turn, maxCostUsd = 0 } = event.data;
+      return withAgentState(
+        { ...goal, openModelCall: { day: findLocalDay(new Date(event.time)), maxCostUsd } },
+        event.roleId,
+        describeModelWait(goal, turn),
+      );
+    }
 
     case 'model.responded':
-      return {
-        ...goal,
-        modelCallCount: goal.modelCallCount + 1,
-        costUsd: goal.costUsd + event.data.costUsd,
-      };
+      return closeModelCall(
+        { ...goal, modelCallCount: goal.modelCallCount + 1 },
+        { costUsd: event.data.costUsd, unconfirmedCostUsd: 0 },
+      );
+
+    case 'model.failed':
+      return closeModelCall(goal, {
+        costUsd: 0,
+        unconfirmedCostUsd: event.data.unconfirmedCostUsd,
+      });
 
     case 'tool.requested':
       return withAgentState(goal, event.roleId, TOOL_STATES[event.data.toolName]);
@@ -208,12 +228,14 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
     case 'approval.answered':
       return applyApprovalAnswer(goal, event.data);
 
-    case 'run.ended':
+    case 'run.ended': {
+      const unconfirmedCostUsd = goal.openModelCall?.maxCostUsd ?? 0;
       return withAgentState(
-        { ...goal, openRun: null },
+        { ...closeModelCall(goal, { costUsd: 0, unconfirmedCostUsd }), openRun: null },
         event.roleId,
         describeEndedRun(goal, event.data.reason),
       );
+    }
   }
 }
 
@@ -226,6 +248,36 @@ export function collectQuotableWords(goal: GoalView): string[] {
     .map((answer) => answer.answer)
     .filter((answer) => answer !== '' && answer !== OWNER_LEAVES_IT_TO_ANALYST);
   return [...goal.ownerWords, ...chosenAnswers];
+}
+
+export function findLocalDay(time: Date): string {
+  return time.toDateString();
+}
+
+export function findGoalSpending(goal: GoalView): Spending {
+  const { costUsd, unconfirmedCostUsd, openModelCall } = goal;
+  return { costUsd, unconfirmedCostUsd, openCallsMaxCostUsd: openModelCall?.maxCostUsd ?? 0 };
+}
+
+export function addUpDaySpending(goals: GoalView[], day: string): Spending {
+  const costs = goals.flatMap((goal) => goal.costByDay[day] ?? []);
+  const openCalls = goals.flatMap(({ openModelCall }) =>
+    openModelCall?.day === day ? openModelCall : [],
+  );
+  return {
+    costUsd: addUp(costs.map((cost) => cost.costUsd)),
+    unconfirmedCostUsd: addUp(costs.map((cost) => cost.unconfirmedCostUsd)),
+    openCallsMaxCostUsd: addUp(openCalls.map((call) => call.maxCostUsd)),
+  };
+}
+
+export function formatUsd(amountUsd: number): string {
+  if (amountUsd > 0 && amountUsd < 0.0001) return 'less than $0.0001';
+  const amount = amountUsd.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: amountUsd < 0.1 ? 4 : 2,
+  });
+  return `$${amount}`;
 }
 
 function createGoalView(id: string, text: string): GoalView {
@@ -247,8 +299,34 @@ function createGoalView(id: string, text: string): GoalView {
     openCorrection: null,
     agents: { orchestrator: RESTING, 'business-analyst': RESTING, qa: RESTING },
     modelCallCount: 0,
+    openModelCall: null,
     costUsd: 0,
+    unconfirmedCostUsd: 0,
+    costByDay: {},
   };
+}
+
+function closeModelCall(goal: GoalView, cost: Cost): GoalView {
+  if (!goal.openModelCall) return goal;
+  const { day } = goal.openModelCall;
+  const dayCost = goal.costByDay[day] ?? { costUsd: 0, unconfirmedCostUsd: 0 };
+  return {
+    ...goal,
+    ...addCost(goal, cost),
+    openModelCall: null,
+    costByDay: { ...goal.costByDay, [day]: addCost(dayCost, cost) },
+  };
+}
+
+function addCost(total: Cost, cost: Cost): Cost {
+  return {
+    costUsd: total.costUsd + cost.costUsd,
+    unconfirmedCostUsd: total.unconfirmedCostUsd + cost.unconfirmedCostUsd,
+  };
+}
+
+function addUp(amounts: number[]): number {
+  return amounts.reduce((total, amount) => total + amount, 0);
 }
 
 function shortenToTitle(text: string): string {
@@ -279,6 +357,9 @@ function describeEndedRun(goal: GoalView, reason: RunEndReason): AgentState {
   }
   if (reason === 'stoppedByOwner') return { activity: 'resting', detail: 'Stopped by you' };
   if (reason === 'interrupted') return { activity: 'resting', detail: 'Interrupted' };
+  if (reason === 'goalBudget' || reason === 'dayBudget') {
+    return { activity: 'resting', detail: 'Stopped at a spending limit' };
+  }
   return { activity: 'problem', detail: 'Had a problem' };
 }
 

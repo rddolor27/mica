@@ -7,8 +7,7 @@ import { findSchemaProblem, type JsonSchema } from './schema.ts';
 type AgentRole = {
   id: RoleId;
   title: string;
-  provider: string;
-  modelId: string;
+  defaultModelId: string;
   maxOutputTokens: number;
   maxTurns: number;
   maxMinutes: number;
@@ -24,13 +23,12 @@ const teamSchema: JsonSchema = {
     properties: {
       id: { type: 'string', enum: ['business-analyst', 'qa'] },
       title: { type: 'string', minLength: 1 },
-      provider: { type: 'string', minLength: 1 },
-      modelId: { type: 'string', minLength: 1 },
+      defaultModelId: { type: 'string', minLength: 1 },
       maxOutputTokens: { type: 'integer' },
       maxTurns: { type: 'integer' },
       maxMinutes: { type: 'integer' },
     },
-    required: ['id', 'title', 'provider', 'modelId', 'maxOutputTokens', 'maxTurns', 'maxMinutes'],
+    required: ['id', 'title', 'defaultModelId', 'maxOutputTokens', 'maxTurns', 'maxMinutes'],
     additionalProperties: false,
   },
 };

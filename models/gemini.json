@@ -1,0 +1,59 @@
+[
+  {
+    "id": "gemini-carbon",
+    "label": "Gemini Carbon",
+    "providerId": "gemini",
+    "providerModelId": "gemini-4-carbon",
+    "runsLocally": false,
+    "contextTokens": 1048576,
+    "maxOutputTokens": 32768,
+    "pricing": {
+      "inputUsdPerMillion": 4,
+      "cachedInputUsdPerMillion": 0.2,
+      "cacheWriteUsdPerMillion": 5,
+      "outputUsdPerMillion": 20,
+      "peakHours": [],
+      "sourceUrl": "https://ai.google.dev/gemini-api/docs/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "Google's strongest model, and the slowest of these three. It needs billing turned on at Google, and then Google does not train on your text."
+  },
+  {
+    "id": "gemini-helium",
+    "label": "Gemini Helium",
+    "providerId": "gemini",
+    "providerModelId": "gemini-helium",
+    "runsLocally": false,
+    "contextTokens": 1048576,
+    "maxOutputTokens": 65536,
+    "pricing": {
+      "inputUsdPerMillion": 1.5,
+      "cachedInputUsdPerMillion": 0.075,
+      "cacheWriteUsdPerMillion": 1.875,
+      "outputUsdPerMillion": 7.5,
+      "peakHours": [],
+      "sourceUrl": "https://ai.google.dev/gemini-api/docs/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "Good and fast, at less than half the price of Carbon. Start with this one. For private ideas, turn on billing at Google first: without it, Google may train on your text and people may read it."
+  },
+  {
+    "id": "gemini-flash-lite",
+    "label": "Gemini 3.5 Flash-Lite",
+    "providerId": "gemini",
+    "providerModelId": "gemini-3.5-flash-lite",
+    "runsLocally": false,
+    "contextTokens": 1048576,
+    "maxOutputTokens": 65536,
+    "pricing": {
+      "inputUsdPerMillion": 0.3,
+      "cachedInputUsdPerMillion": 0.03,
+      "cacheWriteUsdPerMillion": 0.3,
+      "outputUsdPerMillion": 2.5,
+      "peakHours": [],
+      "sourceUrl": "https://ai.google.dev/gemini-api/docs/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "The cheapest and fastest of these three. Good for first tries and simple jobs. For private ideas, turn on billing at Google first: without it, Google may train on your text and people may read it."
+  }
+]

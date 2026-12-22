@@ -1,0 +1,55 @@
+.spending {
+  font-size: 0.875rem;
+}
+
+.spending h2 {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.spending-row,
+.spending > .quiet {
+  margin-top: 8px;
+}
+
+.spending-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+
+.spending-label {
+  font-weight: 600;
+}
+
+.spending-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.spending-bar {
+  display: flex;
+  height: 6px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.spending-bar-spent,
+.spending-bar-unconfirmed {
+  flex-shrink: 0;
+  background: var(--main);
+}
+
+.spending-bar-unconfirmed {
+  opacity: 0.5;
+}
+
+.spending-row[data-near-limit='true'] .spending-bar > span {
+  background: var(--problem);
+}
+
+.spending > .quiet:empty {
+  display: none;
+}

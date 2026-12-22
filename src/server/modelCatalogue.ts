@@ -1,0 +1,96 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ModelEntry } from '../shared/models.ts';
+import { findSchemaProblem, type JsonSchema } from './schema.ts';
+
+const text: JsonSchema = { type: 'string', minLength: 1 };
+const amount: JsonSchema = { type: 'number' };
+
+const peakHoursSchema: JsonSchema = {
+  type: 'object',
+  properties: {
+    weekdaysUtc: { type: 'array', minItems: 1, items: { type: 'integer' } },
+    startsAtUtc: text,
+    endsAtUtc: text,
+    priceMultiplier: amount,
+  },
+  required: ['weekdaysUtc', 'startsAtUtc', 'endsAtUtc', 'priceMultiplier'],
+  additionalProperties: false,
+};
+
+const pricingSchema: JsonSchema = {
+  type: 'object',
+  properties: {
+    inputUsdPerMillion: amount,
+    cachedInputUsdPerMillion: amount,
+    cacheWriteUsdPerMillion: amount,
+    outputUsdPerMillion: amount,
+    peakHours: { type: 'array', items: peakHoursSchema },
+    sourceUrl: text,
+    checkedOn: text,
+  },
+  required: [
+    'inputUsdPerMillion',
+    'cachedInputUsdPerMillion',
+    'cacheWriteUsdPerMillion',
+    'outputUsdPerMillion',
+    'peakHours',
+    'sourceUrl',
+    'checkedOn',
+  ],
+  additionalProperties: false,
+};
+
+const catalogueSchema: JsonSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      id: text,
+      label: text,
+      providerId: text,
+      providerModelId: text,
+      runsLocally: { type: 'boolean' },
+      contextTokens: { type: 'integer' },
+      maxOutputTokens: { type: 'integer' },
+      pricing: pricingSchema,
+      note: { type: 'string' },
+    },
+    required: [
+      'id',
+      'label',
+      'providerId',
+      'providerModelId',
+      'runsLocally',
+      'contextTokens',
+      'maxOutputTokens',
+      'note',
+    ],
+    additionalProperties: false,
+  },
+};
+
+type CatalogueEntry = Omit<ModelEntry, 'pricing'> & { pricing?: ModelEntry['pricing'] };
+
+export function loadModelCatalogue(folder: string): Map<string, ModelEntry> {
+  const catalogue = new Map<string, ModelEntry>();
+  for (const fileName of readdirSync(folder).filter((name) => name.endsWith('.json'))) {
+    for (const model of readCatalogueFile(folder, fileName)) {
+      if (catalogue.has(model.id)) throw new Error(`${fileName}: ${model.id} is listed twice`);
+      catalogue.set(model.id, model);
+    }
+  }
+  return catalogue;
+}
+
+function readCatalogueFile(folder: string, fileName: string): ModelEntry[] {
+  const entries: unknown = JSON.parse(readFileSync(join(folder, fileName), 'utf8'));
+  const problem = findSchemaProblem(entries, catalogueSchema, fileName);
+  if (problem) throw new Error(problem);
+  return (entries as CatalogueEntry[]).map((entry) => {
+    if (!entry.runsLocally && !entry.pricing) {
+      throw new Error(`${fileName}: ${entry.id} runs in the cloud and needs a price`);
+    }
+    return { ...entry, pricing: entry.pricing ?? null };
+  });
+}

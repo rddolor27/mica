@@ -39,7 +39,12 @@ export type AssistantMessage = {
   raw: unknown;
 };
 
-export type Usage = { inputTokens: number; outputTokens: number };
+export type Usage = {
+  inputTokens: number;
+  cachedInputTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+};
 
 export type EndState = 'toolCalls' | 'finished' | 'cutOff' | 'refused';
 
@@ -49,6 +54,8 @@ export type RunEndReason =
   | 'interrupted'
   | 'turnLimit'
   | 'timeLimit'
+  | 'goalBudget'
+  | 'dayBudget'
   | 'repeatedCall'
   | 'cutOff'
   | 'refused'
@@ -67,13 +74,14 @@ export type EventDataByType = {
     modelId: string;
     instructionsHash: string;
   };
-  'model.requested': { turn: number };
+  'model.requested': { turn: number; maxCostUsd?: number };
   'model.responded': {
     message: AssistantMessage;
     endState: EndState;
     usage: Usage;
     costUsd: number;
   };
+  'model.failed': { message: string; unconfirmedCostUsd: number };
   'tool.requested': { callId: string; toolName: string; input: unknown };
   'tool.finished': { callId: string; succeeded: boolean; resultText: string };
   'understanding.shared': { callId: string; understanding: Understanding };

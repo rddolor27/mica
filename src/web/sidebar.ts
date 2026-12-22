@@ -1,4 +1,9 @@
-import { needsOwner, type AgentState, type GoalView, type Stage } from '../shared/goalView.ts';
+import {
+  needsOwner,
+  RESTING,
+  type GoalView,
+  type Stage,
+} from '../shared/goalView.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { countOf, createElement, findElement } from './dom.ts';
 
@@ -9,8 +14,6 @@ const STAGE_LABELS: Record<Stage, string> = {
   approved: 'Approved',
   paused: 'Paused',
 };
-
-const RESTING: AgentState = { activity: 'resting', detail: 'Resting' };
 
 export function showGoalList(goals: GoalView[], selectedId: string | null): void {
   findElement('goal-list').replaceChildren(
@@ -28,19 +31,24 @@ export function showGoalList(goals: GoalView[], selectedId: string | null): void
 }
 
 export function showTeam(teamInfo: TeamInfo, goal: GoalView | undefined): void {
-  const members = teamInfo.members.map(({ id, title }) => {
+  const members = teamInfo.members.map(({ id, title, modelLabel, needsModel }) => {
     const state = goal?.agents[id] ?? RESTING;
     return createElement(
       'li',
       { data: { activity: state.activity } },
       createElement('span', { className: 'member-title', textContent: title }),
+      needsModel &&
+        createElement('span', {
+          className: 'member-model',
+          textContent: modelLabel ?? 'No model. Choose one in Settings.',
+        }),
       createElement('span', { className: 'member-detail', textContent: state.detail }),
     );
   });
   const cost = goal
     ? createElement('li', {
         className: 'cost',
-        textContent: `${countOf(goal.modelCallCount, 'model call')}, $${goal.costUsd.toFixed(2)}`,
+        textContent: countOf(goal.modelCallCount, 'model call'),
       })
     : null;
   findElement('team-list').replaceChildren(...members, ...(cost ? [cost] : []));

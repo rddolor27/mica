@@ -4,15 +4,20 @@ import type { TeamInfo } from '../shared/teamInfo.ts';
 import { showActionArea } from './actionArea.ts';
 import { showConversation } from './conversation.ts';
 import { findElement } from './dom.ts';
+import { showOffice } from './office/office.ts';
 import { showPagePanel } from './pagePanel.ts';
+import { prepareSettings } from './settings/settings.ts';
 import { showGoalList, showTeam } from './sidebar.ts';
+import { showSpending } from './spending/spending.ts';
 
 const goals = new Map<string, GoalView>();
-const response = await fetch('/api/team');
-const teamInfo: TeamInfo = await response.json();
+let teamInfo = await fetchTeamInfo();
 let isCaughtUp = false;
 
-findElement('fake-notice').hidden = !teamInfo.usesFakeModel;
+prepareSettings(async () => {
+  teamInfo = await fetchTeamInfo();
+  showEverything();
+});
 findElement('new-idea').addEventListener('click', () => {
   openGoal('');
   document.getElementById('idea')?.focus();
@@ -36,6 +41,11 @@ events.addEventListener('error', () => {
   findElement('connection-notice').hidden = false;
 });
 
+async function fetchTeamInfo(): Promise<TeamInfo> {
+  const response = await fetch('/api/team');
+  return response.json();
+}
+
 function openGoal(goalId: string): void {
   location.hash = goalId;
   showEverything();
@@ -48,7 +58,10 @@ function showEverything(): void {
   const waitingCount = newestFirst.filter(needsOwner).length;
   document.title = waitingCount > 0 ? `(${waitingCount}) Agent harness` : 'Agent harness';
   showGoalList(newestFirst, goal?.id ?? null);
+  findElement('fake-notice').hidden = !teamInfo.usesFakeModel;
   showTeam(teamInfo, goal);
+  showOffice(teamInfo, goal);
+  showSpending(teamInfo.limits, goal, newestFirst);
   showPagePanel(goal);
   showActionArea(goal, openGoal);
   showConversation(goal);

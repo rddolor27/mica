@@ -1,0 +1,102 @@
+.microphone {
+  --on-listening: light-dark(#ffffff, #2b0b08);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.microphone-button::before {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 8px;
+  vertical-align: -0.125em;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='5' y='1' width='6' height='9' rx='3'/%3E%3Cpath d='M2.5 7.5a5.5 5.5 0 0 0 11 0M8 13v2' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.microphone-button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.microphone-message {
+  flex: 1 1 220px;
+  font-size: 0.9375rem;
+  color: var(--quiet);
+}
+
+.microphone[data-state='packMissing'] .microphone-message {
+  flex-basis: 100%;
+  order: -1;
+  color: var(--text);
+}
+
+.microphone-unfinished {
+  flex-basis: 100%;
+  padding: 8px 12px;
+  border: 1px dashed var(--quiet);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--quiet);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.microphone-unfinished span:empty::before {
+  content: '...';
+}
+
+.microphone[data-state='listening'] {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--problem);
+}
+
+.microphone[data-state='listening'] .microphone-message {
+  color: var(--on-listening);
+  font-weight: 600;
+}
+
+.microphone[data-state='listening'] .microphone-button {
+  border-color: var(--surface);
+  background: var(--surface);
+  color: var(--problem);
+}
+
+.microphone[data-state='listening'] .microphone-button::before {
+  border-radius: 2px;
+  mask: none;
+}
+
+.microphone[data-state='listening'] .microphone-button:focus-visible {
+  outline-color: var(--on-listening);
+}
+
+textarea:has(+ .microphone[data-state='listening']) {
+  border-color: var(--problem);
+}
+
+body:has(.microphone[data-state='listening'])::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  border: 4px solid var(--problem);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .microphone[data-state='listening'] .microphone-button::before {
+    animation: listening-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes listening-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}

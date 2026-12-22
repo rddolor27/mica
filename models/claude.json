@@ -1,0 +1,59 @@
+[
+  {
+    "id": "claude-opus",
+    "label": "Claude Opus 5.6",
+    "providerId": "claude",
+    "providerModelId": "claude-opus-5-6",
+    "runsLocally": false,
+    "contextTokens": 1000000,
+    "maxOutputTokens": 128000,
+    "pricing": {
+      "inputUsdPerMillion": 4,
+      "cachedInputUsdPerMillion": 0.2,
+      "cacheWriteUsdPerMillion": 5,
+      "outputUsdPerMillion": 20,
+      "peakHours": [],
+      "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "The strongest of these three, and the most expensive. Choose it when understanding you correctly matters more than the price."
+  },
+  {
+    "id": "claude-sonnet",
+    "label": "Claude Sonnet 5.6",
+    "providerId": "claude",
+    "providerModelId": "claude-sonnet-5-6",
+    "runsLocally": false,
+    "contextTokens": 1000000,
+    "maxOutputTokens": 128000,
+    "pricing": {
+      "inputUsdPerMillion": 2,
+      "cachedInputUsdPerMillion": 0.1,
+      "cacheWriteUsdPerMillion": 2.5,
+      "outputUsdPerMillion": 10,
+      "peakHours": [],
+      "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "Good and fast, at half the price of Opus. A sensible choice for everyday work."
+  },
+  {
+    "id": "claude-haiku",
+    "label": "Claude Haiku 5.5",
+    "providerId": "claude",
+    "providerModelId": "claude-haiku-5-5",
+    "runsLocally": false,
+    "contextTokens": 1000000,
+    "maxOutputTokens": 128000,
+    "pricing": {
+      "inputUsdPerMillion": 0.1,
+      "cachedInputUsdPerMillion": 0.01,
+      "cacheWriteUsdPerMillion": 0.125,
+      "outputUsdPerMillion": 0.5,
+      "peakHours": [],
+      "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "The fastest, and about 40 times cheaper than Opus. Good for trying things out and for simple jobs. Requests with more than 100,000 tokens cost five times this price."
+  }
+]

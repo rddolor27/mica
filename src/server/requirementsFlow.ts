@@ -1,9 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { Answer, RoleId, RunEndReason, TaskKind } from '../shared/events.ts';
-import { applyEvent, type GoalView } from '../shared/goalView.ts';
-import { continueRun, endRun, type AgentRun } from './agentLoop.ts';
+import {
+  addUpDaySpending,
+  applyEvent,
+  findGoalSpending,
+  findLocalDay,
+  type GoalView,
+} from '../shared/goalView.ts';
+import type { SpendingLimits } from '../shared/settings.ts';
+import { continueRun, endRun, type AgentRun, type RunRecord } from './agentLoop.ts';
+import { findLimitProblem } from './cost.ts';
 import type { EventLog } from './eventLog.ts';
-import type { ModelProvider } from './model.ts';
+import type { ChosenModel, ModelChooser } from './modelChooser.ts';
 import { buildTaskMessage } from './taskMessage.ts';
 import type { LoadedRole } from './team.ts';
 import { tools } from './tools.ts';
@@ -31,15 +39,21 @@ export type CommandResult = { ok: true } | { ok: false; message: string };
 export class RequirementsFlow {
   readonly #log: EventLog;
   readonly #team: Map<RoleId, LoadedRole>;
-  readonly #providers: Map<string, ModelProvider>;
+  readonly #modelChooser: ModelChooser;
+  readonly #readLimits: () => SpendingLimits;
   readonly #goals = new Map<string, GoalView>();
   readonly #stopControls = new Map<string, AbortController>();
 
-  constructor(log: EventLog, team: Map<RoleId, LoadedRole>, providers: Map<string, ModelProvider>) {
+  constructor(
+    log: EventLog,
+    team: Map<RoleId, LoadedRole>,
+    modelChooser: ModelChooser,
+    readLimits: () => SpendingLimits,
+  ) {
     this.#log = log;
     this.#team = team;
-    this.#providers = providers;
-    for (const role of team.values()) this.#findProvider(role);
+    this.#modelChooser = modelChooser;
+    this.#readLimits = readLimits;
     log.subscribe((event) => {
       this.#goals.set(event.goalId, applyEvent(this.#goals.get(event.goalId), event));
     });
@@ -52,7 +66,7 @@ export class RequirementsFlow {
     for (const goal of this.#goals.values()) {
       if (goal.stage !== 'working') continue;
       const message = 'The app was closed while the team was working.';
-      if (goal.openRun) endRun(this.#reopenRun(goal.id), 'interrupted', message);
+      if (goal.openRun) endRun(this.#findOpenRunRecord(goal.id), 'interrupted', message);
       this.#pauseGoal(goal.id, 'interrupted', message);
     }
   }
@@ -121,7 +135,7 @@ export class RequirementsFlow {
     }
     if (this.#goals.get(goalId)?.stage !== 'needsAnswers') return reject('Nothing is running.');
     const message = 'You stopped the work.';
-    endRun(this.#reopenRun(goalId), 'stoppedByOwner', message);
+    endRun(this.#findOpenRunRecord(goalId), 'stoppedByOwner', message);
     this.#pauseGoal(goalId, 'stoppedByOwner', message);
     return { ok: true };
   }
@@ -169,6 +183,12 @@ export class RequirementsFlow {
       return null;
     }
     const { roleId } = TASKS[taskKind];
+    const role = this.#findRole(roleId);
+    const chosen = this.#modelChooser.findRoleModel(role);
+    if (!chosen) {
+      this.#pauseGoal(goalId, 'modelError', `${role.title} has no model. Choose one in Settings.`);
+      return null;
+    }
     this.#log.append({
       type: 'task.assigned',
       goalId,
@@ -176,7 +196,7 @@ export class RequirementsFlow {
       roleId: 'orchestrator',
       data: { toRoleId: roleId, taskKind },
     });
-    const run = this.#createRun(goalId, randomUUID(), taskKind);
+    const run = this.#createRun({ goalId, runId: randomUUID(), role, log: this.#log }, taskKind, chosen);
     this.#log.append({
       type: 'run.started',
       goalId,
@@ -184,40 +204,56 @@ export class RequirementsFlow {
       roleId,
       data: {
         taskKind,
-        taskMessage: buildTaskMessage(goal, taskKind, run.role.maxTurns),
+        taskMessage: buildTaskMessage(goal, taskKind, role.maxTurns),
         toolNames: run.tools.map(({ name }) => name),
-        modelId: run.role.modelId,
-        instructionsHash: run.role.instructionsHash,
+        modelId: chosen.model.id,
+        instructionsHash: role.instructionsHash,
       },
     });
     return run;
   }
 
   #reopenRun(goalId: string): AgentRun {
-    const { openRun } = this.#readGoal(goalId);
-    if (!openRun) throw new Error(`Goal ${goalId} has no open run`);
-    return this.#createRun(goalId, openRun.runId, openRun.taskKind);
+    const { taskKind, modelId } = this.#readOpenRun(goalId);
+    return this.#createRun(
+      this.#findOpenRunRecord(goalId),
+      taskKind,
+      this.#modelChooser.findModel(modelId),
+    );
   }
 
-  #createRun(goalId: string, runId: string, taskKind: TaskKind): AgentRun {
-    const { roleId, toolNames } = TASKS[taskKind];
-    const role = this.#team.get(roleId);
-    if (!role) throw new Error(`The team has no ${roleId}`);
+  #createRun(record: RunRecord, taskKind: TaskKind, chosen: ChosenModel): AgentRun {
+    const { toolNames } = TASKS[taskKind];
     return {
-      runId,
-      goalId,
-      role,
-      provider: this.#findProvider(role),
+      ...record,
+      ...chosen,
       tools: tools.filter((tool) => toolNames.includes(tool.name)),
-      log: this.#log,
-      readGoal: () => this.#readGoal(goalId),
+      readGoal: () => this.#readGoal(record.goalId),
+      findLimitProblem: (maxCostUsd) =>
+        findLimitProblem(
+          maxCostUsd,
+          this.#readLimits(),
+          findGoalSpending(this.#readGoal(record.goalId)),
+          addUpDaySpending([...this.#goals.values()], findLocalDay(new Date())),
+        ),
     };
   }
 
-  #findProvider(role: LoadedRole): ModelProvider {
-    const provider = this.#providers.get(role.provider);
-    if (!provider) throw new Error(`${role.title} uses an unknown provider: ${role.provider}`);
-    return provider;
+  #findOpenRunRecord(goalId: string): RunRecord {
+    const { runId, roleId } = this.#readOpenRun(goalId);
+    return { goalId, runId, role: this.#findRole(roleId), log: this.#log };
+  }
+
+  #readOpenRun(goalId: string): NonNullable<GoalView['openRun']> {
+    const { openRun } = this.#readGoal(goalId);
+    if (!openRun) throw new Error(`Goal ${goalId} has no open run`);
+    return openRun;
+  }
+
+  #findRole(roleId: RoleId): LoadedRole {
+    const role = this.#team.get(roleId);
+    if (!role) throw new Error(`The team has no ${roleId}`);
+    return role;
   }
 
   #readGoal(goalId: string): GoalView {
@@ -239,7 +275,9 @@ export class RequirementsFlow {
   #recordAppError(goalId: string, error: unknown): void {
     const message = `The app had an error: ${error instanceof Error ? error.message : String(error)}`;
     console.error(error);
-    if (this.#readGoal(goalId).openRun) endRun(this.#reopenRun(goalId), 'appError', message);
+    if (this.#readGoal(goalId).openRun) {
+      endRun(this.#findOpenRunRecord(goalId), 'appError', message);
+    }
     this.#pauseGoal(goalId, 'appError', message);
   }
 }

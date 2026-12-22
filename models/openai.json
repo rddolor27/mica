@@ -1,0 +1,59 @@
+[
+  {
+    "id": "openai-gpt-6-luna",
+    "label": "GPT-6 Luna",
+    "providerId": "openai",
+    "providerModelId": "gpt-6-luna",
+    "runsLocally": false,
+    "contextTokens": 1050000,
+    "maxOutputTokens": 128000,
+    "pricing": {
+      "inputUsdPerMillion": 0.1,
+      "cachedInputUsdPerMillion": 0.01,
+      "cacheWriteUsdPerMillion": 0.125,
+      "outputUsdPerMillion": 0.5,
+      "peakHours": [],
+      "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "The cheapest OpenAI model, made for small and clear jobs. Good for first tries."
+  },
+  {
+    "id": "openai-gpt-6.2-sol",
+    "label": "GPT-6.2 Sol",
+    "providerId": "openai",
+    "providerModelId": "gpt-6.2-sol",
+    "runsLocally": false,
+    "contextTokens": 1050000,
+    "maxOutputTokens": 128000,
+    "pricing": {
+      "inputUsdPerMillion": 2,
+      "cachedInputUsdPerMillion": 0.1,
+      "cacheWriteUsdPerMillion": 2.5,
+      "outputUsdPerMillion": 10,
+      "peakHours": [],
+      "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "The OpenAI model for everyday work. Start with this one. It costs 20 times as much as Luna and a quarter of Astra."
+  },
+  {
+    "id": "openai-gpt-6.3-astra",
+    "label": "GPT-6.3 Astra",
+    "providerId": "openai",
+    "providerModelId": "gpt-6.3-astra",
+    "runsLocally": false,
+    "contextTokens": 1050000,
+    "maxOutputTokens": 128000,
+    "pricing": {
+      "inputUsdPerMillion": 8,
+      "cachedInputUsdPerMillion": 0.4,
+      "cacheWriteUsdPerMillion": 10,
+      "outputUsdPerMillion": 40,
+      "peakHours": [],
+      "sourceUrl": "https://developers.openai.com/api/docs/pricing",
+      "checkedOn": "2026-12-23"
+    },
+    "note": "The strongest OpenAI model, at 4 times the price of Sol. Use it when Sol misunderstands your idea."
+  }
+]

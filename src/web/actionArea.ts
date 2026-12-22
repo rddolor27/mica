@@ -9,8 +9,10 @@ import {
   stopGoal,
 } from './commands.ts';
 import { createElement, findElement } from './dom.ts';
+import { createMicrophone, type Microphone } from './microphone/microphone.ts';
 
 let shownKey = '';
+let microphone: Microphone | null = null;
 
 export function showActionArea(
   goal: GoalView | undefined,
@@ -21,6 +23,8 @@ export function showActionArea(
     : 'new idea';
   const container = findElement('action-area');
   if (key !== shownKey) {
+    microphone?.endListening();
+    microphone = null;
     const hadFocus = container.contains(document.activeElement);
     container.replaceChildren(...createActions(goal, openGoal));
     if (hadFocus) container.focus({ preventScroll: true });
@@ -76,6 +80,7 @@ function createNewIdeaForm(openGoal: (goalId: string) => void): HTMLElement {
       textContent: 'Say it your own way. The business analyst turns it into requirements.',
     }),
     input,
+    addMicrophone(input),
     createButtonRow(createSubmitButton('Send to the analyst')),
   );
 }
@@ -110,6 +115,7 @@ function createQuestionForm(goal: GoalView, callId: string, questions: Question[
       textContent: 'Did it understand something wrong, or forget something?',
     }),
     comment,
+    addMicrophone(comment),
     createButtonRow(
       createSubmitButton('Send answers'),
       createStopButton(goal.id),
@@ -181,6 +187,7 @@ function createApprovalForm(goal: GoalView): HTMLElement {
     createButtonRow(approve),
     createElement('label', { htmlFor: 'correction', textContent: 'Or say what should change' }),
     comment,
+    addMicrophone(comment),
     createButtonRow(createSubmitButton('Send the change', 'quiet')),
   );
   approve.addEventListener('click', () => {
@@ -199,6 +206,11 @@ function createPausedBar(goal: GoalView): HTMLElement {
       createSubmitButton('Continue'),
     ),
   );
+}
+
+function addMicrophone(input: HTMLTextAreaElement): HTMLElement {
+  microphone = createMicrophone(input);
+  return microphone.element;
 }
 
 function createStopButton(goalId: string): HTMLButtonElement {
@@ -227,6 +239,7 @@ function createForm(
   );
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (microphone?.keepUnfinishedWords()) return;
     runCommand(form, submit);
   });
   return form;
@@ -236,6 +249,7 @@ async function runCommand(
   form: HTMLFormElement,
   command: () => Promise<CommandReply>,
 ): Promise<void> {
+  microphone?.endListening();
   const buttons = [...form.querySelectorAll('button')];
   findElement('action-area').focus({ preventScroll: true });
   for (const button of buttons) button.disabled = true;
