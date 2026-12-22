@@ -42,7 +42,7 @@ The owner says what they want in their own words. The business analyst understan
 
 ## Acceptance criteria
 
-Checked with the fake model on 23 December 2026: the points with a mark. The others need a real model, the microphone or the office.
+Checked with the fake model on 23 December 2026: the points with a mark. The others need a real model or a real voice.
 
 **Understanding**
 - [ ] The owner's first message about this project, pasted unchanged, gives a summary with all of these: local models, API keys for other models, a main orchestrator, a business analyst, QA, an office view, the owner as overseer, and using open-source projects as a base.
@@ -54,10 +54,10 @@ Checked with the fake model on 23 December 2026: the points with a mark. The oth
 **Speaking**
 - [ ] The owner presses the microphone, speaks, and sees the text in the box before anything is sent.
 - [ ] Speech to text works with the internet off.
-- [ ] If the microphone or the speech model fails, a clear message appears and typing still works.
+- [x] If the microphone or the speech model fails, a clear message appears and typing still works. (Checked with pretend speech, not with a real microphone.)
 
 **Control**
-- [ ] The office shows the analyst reading, thinking, writing, and "needs you" while a question waits.
+- [x] The office shows the analyst reading, thinking, writing, and "needs you" while a question waits.
 - [x] The owner can close the app while a question waits and continue later.
 - [x] Stop works at every step, and the cost so far is visible.
 - [x] The full flow runs with the fake model, without a key and without cost.
@@ -65,15 +65,17 @@ Checked with the fake model on 23 December 2026: the points with a mark. The oth
 ## Build order
 
 1. The typed chat and the full flow with the fake model. **Done.**
-2. A real model with a spending limit, when the owner has a key. The analyst gets web search in this step. The "Understanding" criteria can be judged only then, because a fake model understands nothing.
-3. The microphone.
-4. The pixel office for these three roles. Until then, a plain list shows the same states.
+2. Real models with spending limits. **Built, not yet used with a real key.** Claude, OpenAI, Gemini, DeepSeek and local models through Ollama can be chosen in Settings. The "Understanding" criteria can be judged only with a real model, because a fake model understands nothing.
+3. The microphone. **Built, not yet tried with a real voice.**
+4. The pixel office for these three roles. **Done.**
+5. Web search for the analyst. Not started.
 
 ## Out of scope
 
 Attached files, other roles, planning or building from the approved requirements, phone access, and a conversation where the analyst speaks back.
 
-## Technical choices to propose later
+## Speech to text
 
-- **Speech to text:** whisper.cpp is the first candidate. Its small model needs about 852 MB of memory and runs on the processor ([README copy](https://sources.debian.org/src/whisper.cpp/1.8.2%2Bdfsg-2/README.md)). Check the licence and the languages at the original project, and measure the speed on this computer.
-- **The browser's own speech recognition** sends audio to a web service by default ([MDN](https://developer.mozilla.org/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API)). A mode that stays on the computer exists but is [experimental](https://developer.mozilla.org/docs/Web/API/SpeechRecognition/processLocally).
+- **Built now:** Chrome's own speech recognition, only in the mode that stays on this computer. The app never uses the mode that sends audio to a web service. The owner downloads the English speech pack once, with a button.
+- **If that isn't good enough:** whisper.cpp is the next candidate. Its small model needs about 852 MB of memory and runs on the processor ([README copy](https://sources.debian.org/src/whisper.cpp/1.8.2%2Bdfsg-2/README.md)). Check the licence and the languages at the original project, and measure the speed on this computer.
+- **Why it can change:** browsers send audio to a web service by default ([MDN](https://developer.mozilla.org/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API)), and the mode that stays on the computer is still [experimental](https://developer.mozilla.org/docs/Web/API/SpeechRecognition/processLocally).

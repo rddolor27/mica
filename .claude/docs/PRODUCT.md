@@ -15,7 +15,7 @@ A company of AI agents that the owner oversees. The owner gives a goal. A main o
 | 3 | An office view shows agents working | It is a view of real events, never a decoration that can disagree with them |
 | 4 | Business work comes first: research, requirements, reports, planning | Roles, tools and prompts for documents and research come before coding tools |
 | 5 | Cloud models lead; local models do simple jobs | Summaries, drafts, sorting and extraction can run locally. Orchestration doesn't |
-| 6 | One user, API keys only | Claude, DeepSeek, Gemini and others by API key. No subscription login. No accounts or teams |
+| 6 | One user, API keys only | Claude, OpenAI, Gemini, DeepSeek and others by API key. No subscription login. No accounts or teams |
 | 7 | The office is 2D pixel art, seen from above | Pixel Agents is the closest reference. Record the licence of every piece of art |
 | 8 | The owner approves the plan and the result | The orchestrator shows its plan and waits. After approval the agents work alone. The owner reviews the final result. Sending, buying and deleting always ask |
 | 9 | A local web app | It runs on this computer and opens in the browser. A desktop version can come later. Phone access is not planned |
@@ -49,5 +49,5 @@ It needs three roles: orchestrator, business analyst and QA. The orchestrator pa
 
 | # | Question | Why it matters |
 |---|---|---|
-| 1 | What are the spending limits per day and per goal? | Defaults in the budgets-and-cost skill |
-| 2 | Which provider gets the first API key? The owner has none yet | The first provider we connect, and the analyst's model |
+| 1 | What are the spending limits per day and per goal? | The app uses $2 for one goal and $5 for one day until the owner chooses. Both can be changed in Settings |
+| 2 | Which provider gets the first API key? The owner has none yet | Claude, OpenAI, Gemini and DeepSeek are built, but none was used with a real key. The first key decides which one we check first |

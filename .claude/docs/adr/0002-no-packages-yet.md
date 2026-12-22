@@ -24,3 +24,10 @@ Option 1 is proposed for now.
 - **Harder:** reusing interface code from the reference projects, which use React.
 - **Types are not checked at start.** Node.js removes types without checking them. A type check needs the packages `typescript` and `@types/node`. Until the owner approves them, use a copy that is already on this computer.
 - **Look again** when the pixel office starts, because it may need a drawing library, and when the first real provider is added, because Claude should be called through its official SDK.
+
+## Looked again (2026-12-23)
+
+- **The office needed no drawing library.** The room and the people are drawn with the browser's own canvas.
+- **Claude, OpenAI, Gemini, DeepSeek and Ollama are called with direct web requests,** not through their SDKs. One file, `src/server/providers/http.ts`, holds the time limits, the retries and the error messages for the cloud providers.
+- **The price of this:** we follow API changes ourselves. An SDK would bring them with an update. Anthropic recommends its SDK for TypeScript projects.
+- **For the owner to decide:** keep direct requests, or allow `@anthropic-ai/sdk` for Claude. Only `src/server/providers/claude.ts` would change much.
