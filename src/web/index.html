@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Agent harness</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/web/style.css" />
+    <script type="module" src="/web/app.ts"></script>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <h1>Agent harness</h1>
+      <button type="button" class="button" id="new-idea">New idea</button>
+      <nav aria-label="Your ideas"><ul class="goal-list" id="goal-list"></ul></nav>
+      <section aria-labelledby="team-heading" class="team">
+        <h2 id="team-heading">Team</h2>
+        <ul class="team-list" id="team-list"></ul>
+      </section>
+    </aside>
+    <main class="talk">
+      <p class="notice" id="fake-notice" hidden>
+        This is a fake model. It repeats your sentences and understands nothing. It is free.
+      </p>
+      <p class="notice notice-problem" id="connection-notice" role="status" hidden>
+        The app is not running. Start it again with <code>npm start</code>.
+      </p>
+      <div class="talk-scroll">
+        <div class="conversation" id="conversation" role="log" aria-label="Conversation"></div>
+        <div class="action-area" id="action-area" tabindex="-1"></div>
+      </div>
+    </main>
+    <section class="page-panel" id="page-panel" aria-label="Requirements page" hidden></section>
+    <noscript>This app needs JavaScript.</noscript>
+  </body>
+</html>

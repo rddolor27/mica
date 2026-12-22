@@ -2,7 +2,7 @@
 
 We are building our own app where AI agents work as a small company. The user is the overseer. A main orchestrator (a strong cloud model) hands work to business roles such as business analyst and QA, and an office view shows every agent at work. The first work type is business work: research, requirements, reports and planning. It runs on the owner's Windows PC, for one user, with API keys for cloud models and local models for simple jobs.
 
-**There is no app code yet.** What is decided and what is still open: `.claude/docs/PRODUCT.md`. Never treat an open question or a Proposed decision as settled.
+**The first version runs with a fake model.** Start it with `npm start` (see `README.md`). What is decided and what is still open: `.claude/docs/PRODUCT.md`. Never treat an open question or a Proposed decision as settled.
 
 In this folder, "the owner" is the user of this session. "Agent" and "role" mean the agents inside our app; "helper agents" are Claude Code's own, in `.claude/agents/`.
 

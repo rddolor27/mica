@@ -1,0 +1,20 @@
+[
+  {
+    "id": "business-analyst",
+    "title": "Business analyst",
+    "provider": "fake",
+    "modelId": "fake-1",
+    "maxOutputTokens": 8000,
+    "maxTurns": 8,
+    "maxMinutes": 5
+  },
+  {
+    "id": "qa",
+    "title": "QA",
+    "provider": "fake",
+    "modelId": "fake-1",
+    "maxOutputTokens": 4000,
+    "maxTurns": 4,
+    "maxMinutes": 5
+  }
+]

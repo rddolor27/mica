@@ -1,6 +1,6 @@
 # Code style
 
-The stack isn't decided, so these rules fit any language. Once it is, add the language's rules in a file of their own.
+The app is TypeScript that Node.js runs directly, so use only syntax that disappears when types are removed: no `enum`, no `namespace`, no parameter properties. Import local files with their `.ts` ending.
 
 - **No comments in code.** A clear name or a smaller function says it. Licence notices on borrowed code stay.
 - **Function names say what they do and to what:** `recordToolResult`, not `handle` or `process`.

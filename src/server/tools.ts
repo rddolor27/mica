@@ -1,0 +1,368 @@
+import type {
+  Finding,
+  HarnessEvent,
+  LeftOut,
+  NewEvent,
+  Requirement,
+  RequirementContent,
+  RequirementsPage,
+  Understanding,
+} from '../shared/events.ts';
+import { collectQuotableWords, type GoalView } from '../shared/goalView.ts';
+import type { ToolDescription } from './model.ts';
+import { describeOwnerAnswer } from './taskMessage.ts';
+import type { JsonSchema } from './schema.ts';
+
+export type ToolOutcome =
+  | { status: 'waitingForOwner' }
+  | { status: 'finished'; succeeded: boolean; resultText: string; completesRun: boolean };
+
+export type ToolContext = {
+  callId: string;
+  goal: GoalView;
+  runEvents: HarnessEvent[];
+  record(event: RunEvent): void;
+};
+
+type WithoutOrigin<T> = T extends unknown ? Omit<T, 'goalId' | 'runId' | 'roleId'> : never;
+
+export type RunEvent = WithoutOrigin<NewEvent>;
+
+export type Tool = ToolDescription & {
+  execute(input: unknown, context: ToolContext): ToolOutcome;
+};
+
+const shortText = (description: string): JsonSchema => ({
+  type: 'string',
+  minLength: 1,
+  maxLength: 600,
+  description,
+});
+
+const requirementProperties: Record<string, JsonSchema> = {
+  text: shortText('One thing the result must do, in one plain sentence.'),
+  doneWhen: shortText('What a person can see or try to know that it works.'),
+  basis: {
+    type: 'string',
+    enum: ['ownerSaid', 'assumed'],
+    description: 'ownerSaid when the owner asked for it, assumed when you filled a gap.',
+  },
+  support: shortText(
+    'For ownerSaid: words copied exactly from the owner. For assumed: why you assumed it.',
+  ),
+};
+
+const leftOutList: JsonSchema = {
+  type: 'array',
+  maxItems: 20,
+  description: 'What is left out, with the reason.',
+  items: {
+    type: 'object',
+    properties: { text: shortText('What is left out.'), reason: shortText('Why.') },
+    required: ['text', 'reason'],
+    additionalProperties: false,
+  },
+};
+
+const openQuestionList: JsonSchema = {
+  type: 'array',
+  maxItems: 20,
+  description: 'Questions that still have no answer.',
+  items: shortText('One question.'),
+};
+
+const shareUnderstanding: Tool = {
+  name: 'share_understanding',
+  description:
+    'Tell the owner what you understood and ask what is unclear. The owner answers before you get the result. Can be used once in a task. Send an empty list of questions when everything is clear.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      summary: shortText('What the owner wants, in two or three plain sentences.'),
+      points: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 30,
+        description: 'Each separate thing the owner asked for, also what was said only once.',
+        items: shortText('One thing.'),
+      },
+      questions: {
+        type: 'array',
+        maxItems: 4,
+        description: 'Only questions whose answer changes the requirements.',
+        items: {
+          type: 'object',
+          properties: {
+            question: shortText('One short question.'),
+            why: shortText('What the answer changes.'),
+            suggestions: {
+              type: 'array',
+              minItems: 2,
+              maxItems: 4,
+              description: 'Possible answers, the one you recommend first.',
+              items: shortText('One possible answer.'),
+            },
+          },
+          required: ['question', 'why', 'suggestions'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['summary', 'points', 'questions'],
+    additionalProperties: false,
+  },
+  execute(input, context) {
+    const understanding = input as Understanding;
+    for (const event of context.runEvents) {
+      if (event.type === 'owner.answered' && event.data.callId === context.callId) {
+        return succeed(describeOwnerAnswer(event.data));
+      }
+    }
+    const isShared = context.runEvents.some(
+      (event) => event.type === 'understanding.shared' && event.data.callId === context.callId,
+    );
+    if (isShared) return { status: 'waitingForOwner' };
+    if (context.runEvents.some((event) => event.type === 'understanding.shared')) {
+      return fail(
+        'You have already asked the owner in this task. Finish it now, and put what is still unclear in stillOpen.',
+      );
+    }
+    context.record({
+      type: 'understanding.shared',
+      data: { callId: context.callId, understanding },
+    });
+    if (understanding.questions.length > 0) return { status: 'waitingForOwner' };
+    return succeed('Shared with the owner. There were no questions, so finish your task now.');
+  },
+};
+
+const saveRequirements: Tool = {
+  name: 'save_requirements',
+  description:
+    'Save the finished requirements page. This ends your task. A quote that is not in the words of the owner is rejected.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      title: { type: 'string', minLength: 1, maxLength: 80, description: 'A short name.' },
+      goal: shortText('What the owner wants to reach, in one or two sentences.'),
+      audience: shortText('Who will use the result.'),
+      requirements: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 40,
+        items: {
+          type: 'object',
+          properties: requirementProperties,
+          required: ['text', 'doneWhen', 'basis', 'support'],
+          additionalProperties: false,
+        },
+      },
+      notIncluded: leftOutList,
+      stillOpen: openQuestionList,
+    },
+    required: ['title', 'goal', 'audience', 'requirements', 'notIncluded', 'stillOpen'],
+    additionalProperties: false,
+  },
+  execute(input, context) {
+    const draft = input as Omit<RequirementsPage, 'requirements'> & {
+      requirements: RequirementContent[];
+    };
+    const page: RequirementsPage = {
+      ...draft,
+      requirements: draft.requirements.map((content, index) => ({
+        id: `R${index + 1}`,
+        ...content,
+      })),
+    };
+    return savePage(page, page.requirements, context);
+  },
+};
+
+const changeRequirements: Tool = {
+  name: 'change_requirements',
+  description:
+    'Change parts of the saved page. This ends your task. Send only what changes: everything you leave out stays exactly as it is.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      goal: shortText('The new goal.'),
+      audience: shortText('The new audience.'),
+      set: {
+        type: 'array',
+        maxItems: 40,
+        description: 'Requirements to replace or add, each one complete.',
+        items: {
+          type: 'object',
+          properties: {
+            id: shortText('The id of the requirement to replace, such as R3, or "new".'),
+            ...requirementProperties,
+          },
+          required: ['id', 'text', 'doneWhen', 'basis', 'support'],
+          additionalProperties: false,
+        },
+      },
+      remove: {
+        type: 'array',
+        maxItems: 40,
+        description: 'Ids of requirements to remove.',
+        items: shortText('An id, such as R3.'),
+      },
+      notIncluded: leftOutList,
+      stillOpen: openQuestionList,
+    },
+    required: ['set', 'remove'],
+    additionalProperties: false,
+  },
+  execute(input, context) {
+    const current = context.goal.page;
+    if (!current) return fail('There is no page to change yet.');
+    const change = input as RequirementsChange;
+    const knownIds = new Set(current.requirements.map((requirement) => requirement.id));
+    const unknownId = [...change.remove, ...change.set.map((requirement) => requirement.id)].find(
+      (id) => id !== 'new' && !knownIds.has(id),
+    );
+    if (unknownId) return fail(`There is no requirement ${unknownId}. Use an id from the page.`);
+
+    const page = changePage(current, change);
+    if (page.requirements.length === 0) return fail('A page needs at least one requirement.');
+    if (JSON.stringify(page) === JSON.stringify(current)) return fail('This changes nothing.');
+    return savePage(page, change.set, context);
+  },
+};
+
+const keepPage: Tool = {
+  name: 'keep_page',
+  description:
+    'Leave the page as it is because every QA finding is wrong. This ends your task. The owner reads your reason next to the findings and decides.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      reason: shortText('Why the findings are wrong, with the words of the owner that show it.'),
+    },
+    required: ['reason'],
+    additionalProperties: false,
+  },
+  execute(input, context) {
+    const { reason } = input as { reason: string };
+    context.record({ type: 'page.kept', data: { version: context.goal.pageVersion, reason } });
+    return succeed('The owner will decide.', { completesRun: true });
+  },
+};
+
+const reportCheck: Tool = {
+  name: 'report_check',
+  description:
+    'Report what you found. This ends your task. An empty list of findings means the page passes.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      findings: {
+        type: 'array',
+        maxItems: 30,
+        items: {
+          type: 'object',
+          properties: {
+            where: shortText('A requirement id such as R3, a part of the page, or "missing".'),
+            problem: shortText('What is wrong and what the owner said about it.'),
+          },
+          required: ['where', 'problem'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['findings'],
+    additionalProperties: false,
+  },
+  execute(input, context) {
+    const { findings } = input as { findings: Finding[] };
+    context.record({
+      type: 'page.checked',
+      data: { version: context.goal.pageVersion, findings },
+    });
+    return succeed('Reported.', { completesRun: true });
+  },
+};
+
+export const tools = [
+  shareUnderstanding,
+  saveRequirements,
+  changeRequirements,
+  keepPage,
+  reportCheck,
+];
+
+type RequirementsChange = {
+  goal?: string;
+  audience?: string;
+  set: Requirement[];
+  remove: string[];
+  notIncluded?: LeftOut[];
+  stillOpen?: string[];
+};
+
+function changePage(current: RequirementsPage, change: RequirementsChange): RequirementsPage {
+  const replacements = new Map(change.set.map((requirement) => [requirement.id, requirement]));
+  const kept = current.requirements
+    .filter((requirement) => !change.remove.includes(requirement.id))
+    .map((requirement) => replacements.get(requirement.id) ?? requirement);
+  const highestNumber = Math.max(
+    ...current.requirements.map((requirement) => Number(requirement.id.slice(1))),
+  );
+  const added = change.set
+    .filter((requirement) => requirement.id === 'new')
+    .map((requirement, index) => ({ ...requirement, id: `R${highestNumber + index + 1}` }));
+  return {
+    title: current.title,
+    goal: change.goal ?? current.goal,
+    audience: change.audience ?? current.audience,
+    requirements: [...kept, ...added],
+    notIncluded: change.notIncluded ?? current.notIncluded,
+    stillOpen: change.stillOpen ?? current.stillOpen,
+  };
+}
+
+function savePage(
+  page: RequirementsPage,
+  writtenRequirements: RequirementContent[],
+  context: ToolContext,
+): ToolOutcome {
+  const inventedQuotes = findInventedQuotes(writtenRequirements, collectQuotableWords(context.goal));
+  if (inventedQuotes.length > 0) {
+    return fail(
+      `Not saved. The owner never said: ${inventedQuotes.map((quote) => `"${quote}"`).join('; ')}. Copy the exact words, or use the basis "assumed".`,
+    );
+  }
+  context.record({
+    type: 'page.saved',
+    data: { version: context.goal.pageVersion + 1, page },
+  });
+  return succeed('Saved.', { completesRun: true });
+}
+
+function findInventedQuotes(requirements: RequirementContent[], ownerWords: string[]): string[] {
+  const spoken = ownerWords.map(normalizeQuote);
+  return requirements
+    .filter((requirement) => requirement.basis === 'ownerSaid')
+    .map((requirement) => requirement.support)
+    .filter((quote) => {
+      const wanted = normalizeQuote(quote);
+      return wanted === '' || !spoken.some((words) => words.includes(wanted));
+    });
+}
+
+function normalizeQuote(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/\s+/g, ' ')
+    .replace(/^["'\s.\u2026]+|["'\s.\u2026]+$/g, '');
+}
+
+function succeed(resultText: string, { completesRun } = { completesRun: false }): ToolOutcome {
+  return { status: 'finished', succeeded: true, resultText, completesRun };
+}
+
+function fail(resultText: string): ToolOutcome {
+  return { status: 'finished', succeeded: false, resultText, completesRun: false };
+}

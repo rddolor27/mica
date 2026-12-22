@@ -1,0 +1,104 @@
+export type RoleId = 'orchestrator' | 'business-analyst' | 'qa';
+
+export type TaskKind = 'understand' | 'write' | 'fix' | 'revise' | 'check';
+
+export type Question = { question: string; why: string; suggestions: string[] };
+
+export type Understanding = { summary: string; points: string[]; questions: Question[] };
+
+export type Answer = { question: string; answer: string };
+
+export type RequirementContent = {
+  text: string;
+  doneWhen: string;
+  basis: 'ownerSaid' | 'assumed';
+  support: string;
+};
+
+export type Requirement = RequirementContent & { id: string };
+
+export type LeftOut = { text: string; reason: string };
+
+export type RequirementsPage = {
+  title: string;
+  goal: string;
+  audience: string;
+  requirements: Requirement[];
+  notIncluded: LeftOut[];
+  stillOpen: string[];
+};
+
+export type Finding = { where: string; problem: string };
+
+export type ToolCall = { id: string; name: string; input: unknown };
+
+export type AssistantMessage = {
+  role: 'assistant';
+  text: string;
+  toolCalls: ToolCall[];
+  raw: unknown;
+};
+
+export type Usage = { inputTokens: number; outputTokens: number };
+
+export type EndState = 'toolCalls' | 'finished' | 'cutOff' | 'refused';
+
+export type RunEndReason =
+  | 'completed'
+  | 'stoppedByOwner'
+  | 'interrupted'
+  | 'turnLimit'
+  | 'timeLimit'
+  | 'repeatedCall'
+  | 'cutOff'
+  | 'refused'
+  | 'noDeliverable'
+  | 'modelError'
+  | 'appError';
+
+export type EventDataByType = {
+  'goal.created': { text: string };
+  'goal.paused': { reason: RunEndReason; message: string };
+  'task.assigned': { toRoleId: RoleId; taskKind: TaskKind };
+  'run.started': {
+    taskKind: TaskKind;
+    taskMessage: string;
+    toolNames: string[];
+    modelId: string;
+    instructionsHash: string;
+  };
+  'model.requested': { turn: number };
+  'model.responded': {
+    message: AssistantMessage;
+    endState: EndState;
+    usage: Usage;
+    costUsd: number;
+  };
+  'tool.requested': { callId: string; toolName: string; input: unknown };
+  'tool.finished': { callId: string; succeeded: boolean; resultText: string };
+  'understanding.shared': { callId: string; understanding: Understanding };
+  'owner.answered': { callId: string; answers: Answer[]; comment: string };
+  'page.saved': { version: number; page: RequirementsPage };
+  'page.checked': { version: number; findings: Finding[] };
+  'page.kept': { version: number; reason: string };
+  'approval.requested': { version: number };
+  'approval.answered': { version: number; approved: boolean; comment: string };
+  'run.ended': { reason: RunEndReason; message: string };
+};
+
+type EventType = keyof EventDataByType;
+
+type EventOrigin = { goalId: string; runId: string | null; roleId: RoleId | null };
+
+export type NewEvent = {
+  [T in EventType]: EventOrigin & { type: T; data: EventDataByType[T] };
+}[EventType];
+
+export type HarnessEvent = NewEvent & {
+  seq: number;
+  id: string;
+  time: string;
+  formVersion: 1;
+};
+
+export const OWNER_LEAVES_IT_TO_ANALYST = 'You decide';

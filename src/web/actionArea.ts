@@ -1,0 +1,265 @@
+import type { Answer, Question } from '../shared/events.ts';
+import { OWNER_LEAVES_IT_TO_ANALYST } from '../shared/events.ts';
+import type { GoalView } from '../shared/goalView.ts';
+import {
+  answerApproval,
+  answerQuestions,
+  createGoal,
+  resumeGoal,
+  stopGoal,
+} from './commands.ts';
+import { createElement, findElement } from './dom.ts';
+
+let shownKey = '';
+
+export function showActionArea(
+  goal: GoalView | undefined,
+  openGoal: (goalId: string) => void,
+): void {
+  const key = goal
+    ? [goal.id, goal.stage, goal.pendingQuestions?.callId, goal.pageVersion].join('/')
+    : 'new idea';
+  const container = findElement('action-area');
+  if (key !== shownKey) {
+    const hadFocus = container.contains(document.activeElement);
+    container.replaceChildren(...createActions(goal, openGoal));
+    if (hadFocus) container.focus({ preventScroll: true });
+    container.scrollIntoView({ block: 'end' });
+    shownKey = key;
+  }
+  const status = document.getElementById('work-status');
+  if (status && goal) status.textContent = describeWork(goal);
+}
+
+function createActions(
+  goal: GoalView | undefined,
+  openGoal: (goalId: string) => void,
+): HTMLElement[] {
+  if (!goal) return [createNewIdeaForm(openGoal)];
+  switch (goal.stage) {
+    case 'working':
+      return [createWorkingBar(goal)];
+    case 'needsAnswers':
+      return goal.pendingQuestions
+        ? [createQuestionForm(goal, goal.pendingQuestions.callId, goal.pendingQuestions.questions)]
+        : [];
+    case 'needsApproval':
+      return [createApprovalForm(goal)];
+    case 'paused':
+      return [createPausedBar(goal)];
+    case 'approved':
+      return [
+        createElement('p', {
+          className: 'quiet',
+          textContent: 'These requirements are approved. Planning the work comes in a later version.',
+        }),
+      ];
+  }
+}
+
+function createNewIdeaForm(openGoal: (goalId: string) => void): HTMLElement {
+  const input = createElement('textarea', {
+    id: 'idea',
+    rows: 7,
+    required: true,
+    placeholder: 'For example: I want a page where customers can book a cleaner...',
+  });
+  return createForm(
+    async () => {
+      const reply = await createGoal(input.value);
+      if (reply.ok) openGoal(reply.value.goalId);
+      return reply;
+    },
+    createElement('label', { htmlFor: 'idea', textContent: 'What do you want?' }),
+    createElement('p', {
+      className: 'quiet',
+      textContent: 'Say it your own way. The business analyst turns it into requirements.',
+    }),
+    input,
+    createButtonRow(createSubmitButton('Send to the analyst')),
+  );
+}
+
+function createWorkingBar(goal: GoalView): HTMLElement {
+  return createForm(
+    () => stopGoal(goal.id),
+    createElement(
+      'div',
+      { className: 'work-bar' },
+      createElement('p', { id: 'work-status', role: 'status' }),
+      createSubmitButton('Stop', 'quiet'),
+    ),
+  );
+}
+
+function createQuestionForm(goal: GoalView, callId: string, questions: Question[]): HTMLElement {
+  const fields = questions.map(createQuestionField);
+  const comment = createElement('textarea', { id: 'comment', rows: 2 });
+  return createForm(
+    () =>
+      answerQuestions(
+        goal.id,
+        callId,
+        fields.map((field) => field.readAnswer()),
+        comment.value,
+      ),
+    createElement('h2', { textContent: 'The analyst needs your answers' }),
+    ...fields.map((field) => field.element),
+    createElement('label', {
+      htmlFor: 'comment',
+      textContent: 'Did it understand something wrong, or forget something?',
+    }),
+    comment,
+    createButtonRow(
+      createSubmitButton('Send answers'),
+      createStopButton(goal.id),
+    ),
+  );
+}
+
+function createQuestionField(
+  { question, why, suggestions }: Question,
+  index: number,
+): { element: HTMLElement; readAnswer(): Answer } {
+  const name = `question-${index}`;
+  const ownAnswer = createElement('input', {
+    type: 'text',
+    className: 'own-answer',
+    placeholder: 'Or type your own answer',
+    ariaLabel: `Your own answer: ${question}`,
+  });
+  const choices = [...suggestions, OWNER_LEAVES_IT_TO_ANALYST].map((suggestion) =>
+    createElement('input', { type: 'radio', name, value: suggestion }),
+  );
+  ownAnswer.addEventListener('input', () => {
+    for (const choice of choices) choice.checked = false;
+  });
+  for (const choice of choices) {
+    choice.addEventListener('change', () => {
+      ownAnswer.value = '';
+    });
+  }
+  const element = createElement(
+    'fieldset',
+    {},
+    createElement('legend', { textContent: question }),
+    createElement('p', { className: 'quiet', textContent: why }),
+    createElement(
+      'div',
+      { className: 'choices' },
+      ...choices.map((choice) =>
+        createElement('label', { className: 'choice' }, choice, choice.value),
+      ),
+    ),
+    ownAnswer,
+  );
+  return {
+    element,
+    readAnswer: () => ({
+      question,
+      answer: ownAnswer.value.trim() || (choices.find((choice) => choice.checked)?.value ?? ''),
+    }),
+  };
+}
+
+function createApprovalForm(goal: GoalView): HTMLElement {
+  const comment = createElement('textarea', { id: 'correction', rows: 3, required: true });
+  const approve = createElement('button', {
+    type: 'button',
+    className: 'button button-main',
+    textContent: 'Approve',
+  });
+  const unresolvedCount = goal.check?.findings.length ?? 0;
+  const form = createForm(
+    () => answerApproval(goal.id, goal.pageVersion, false, comment.value),
+    createElement('h2', { textContent: 'Is this what you meant?' }),
+    unresolvedCount > 0 &&
+      createElement('p', {
+        className: 'warning',
+        textContent: 'QA still sees problems. Read them above before you approve.',
+      }),
+    createButtonRow(approve),
+    createElement('label', { htmlFor: 'correction', textContent: 'Or say what should change' }),
+    comment,
+    createButtonRow(createSubmitButton('Send the change', 'quiet')),
+  );
+  approve.addEventListener('click', () => {
+    runCommand(form, () => answerApproval(goal.id, goal.pageVersion, true, ''));
+  });
+  return form;
+}
+
+function createPausedBar(goal: GoalView): HTMLElement {
+  return createForm(
+    () => resumeGoal(goal.id),
+    createElement(
+      'div',
+      { className: 'work-bar' },
+      createElement('p', { textContent: 'The work is paused. What was finished is saved.' }),
+      createSubmitButton('Continue'),
+    ),
+  );
+}
+
+function createStopButton(goalId: string): HTMLButtonElement {
+  const button = createElement('button', {
+    type: 'button',
+    className: 'button',
+    textContent: 'Stop',
+  });
+  button.addEventListener('click', () => {
+    if (button.form) runCommand(button.form, () => stopGoal(goalId));
+  });
+  return button;
+}
+
+type CommandReply = { ok: true } | { ok: false; message: string };
+
+function createForm(
+  submit: () => Promise<CommandReply>,
+  ...children: (HTMLElement | false)[]
+): HTMLFormElement {
+  const form = createElement(
+    'form',
+    {},
+    ...children,
+    createElement('p', { className: 'form-problem', role: 'alert' }),
+  );
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runCommand(form, submit);
+  });
+  return form;
+}
+
+async function runCommand(
+  form: HTMLFormElement,
+  command: () => Promise<CommandReply>,
+): Promise<void> {
+  const buttons = [...form.querySelectorAll('button')];
+  findElement('action-area').focus({ preventScroll: true });
+  for (const button of buttons) button.disabled = true;
+  const reply = await command();
+  if (reply.ok) return;
+  for (const button of buttons) button.disabled = false;
+  const problem = form.querySelector('.form-problem');
+  if (problem) problem.textContent = reply.message;
+}
+
+function createSubmitButton(label: string, look: 'main' | 'quiet' = 'main'): HTMLButtonElement {
+  return createElement('button', {
+    type: 'submit',
+    className: look === 'main' ? 'button button-main' : 'button',
+    textContent: label,
+  });
+}
+
+function createButtonRow(...buttons: HTMLButtonElement[]): HTMLElement {
+  return createElement('div', { className: 'button-row' }, ...buttons);
+}
+
+function describeWork(goal: GoalView): string {
+  if (!goal.openRun) return 'Passing the work on';
+  const name = goal.openRun.roleId === 'qa' ? 'QA' : 'Business analyst';
+  return `${name}: ${goal.agents[goal.openRun.roleId].detail}`;
+}

@@ -1,0 +1,47 @@
+import { needsOwner, type AgentState, type GoalView, type Stage } from '../shared/goalView.ts';
+import type { TeamInfo } from '../shared/teamInfo.ts';
+import { countOf, createElement, findElement } from './dom.ts';
+
+const STAGE_LABELS: Record<Stage, string> = {
+  working: 'Working',
+  needsAnswers: 'Needs your answers',
+  needsApproval: 'Needs your approval',
+  approved: 'Approved',
+  paused: 'Paused',
+};
+
+const RESTING: AgentState = { activity: 'resting', detail: 'Resting' };
+
+export function showGoalList(goals: GoalView[], selectedId: string | null): void {
+  findElement('goal-list').replaceChildren(
+    ...goals.map((goal) => {
+      const link = createElement(
+        'a',
+        { href: `#${goal.id}`, data: { waiting: String(needsOwner(goal)) } },
+        createElement('span', { className: 'goal-title', textContent: goal.title }),
+        createElement('span', { className: 'goal-stage', textContent: STAGE_LABELS[goal.stage] }),
+      );
+      if (goal.id === selectedId) link.ariaCurrent = 'page';
+      return createElement('li', {}, link);
+    }),
+  );
+}
+
+export function showTeam(teamInfo: TeamInfo, goal: GoalView | undefined): void {
+  const members = teamInfo.members.map(({ id, title }) => {
+    const state = goal?.agents[id] ?? RESTING;
+    return createElement(
+      'li',
+      { data: { activity: state.activity } },
+      createElement('span', { className: 'member-title', textContent: title }),
+      createElement('span', { className: 'member-detail', textContent: state.detail }),
+    );
+  });
+  const cost = goal
+    ? createElement('li', {
+        className: 'cost',
+        textContent: `${countOf(goal.modelCallCount, 'model call')}, $${goal.costUsd.toFixed(2)}`,
+      })
+    : null;
+  findElement('team-list').replaceChildren(...members, ...(cost ? [cost] : []));
+}

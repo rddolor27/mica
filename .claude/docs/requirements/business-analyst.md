@@ -27,8 +27,8 @@ The owner says what they want in their own words. The business analyst understan
 3. The analyst answers with "This is what I understood", then its questions.
 4. The owner answers, corrects it, or says "you decide".
 5. The analyst writes the requirements. It may search the web when it needs a fact, and it gives the source.
-6. QA compares the page with the owner's words and answers. It looks for missing points, invented points and points nobody can check. A fail goes back to the analyst with reasons, at most twice.
-7. The owner approves the page or says what is wrong. The analyst changes only that.
+6. QA compares the page with the owner's words and answers. It looks for missing points, invented points and points nobody can check. A fail goes back to the analyst with reasons, at most twice. If the analyst thinks QA is wrong, it keeps the page and gives its reason. The owner sees both and decides.
+7. The owner approves the page or says what is wrong. The analyst changes only that. If the correction is unclear, it asks first.
 
 ## What is on the page
 
@@ -42,11 +42,13 @@ The owner says what they want in their own words. The business analyst understan
 
 ## Acceptance criteria
 
+Checked with the fake model on 23 December 2026: the points with a mark. The others need a real model, the microphone or the office.
+
 **Understanding**
 - [ ] The owner's first message about this project, pasted unchanged, gives a summary with all of these: local models, API keys for other models, a main orchestrator, a business analyst, QA, an office view, the owner as overseer, and using open-source projects as a base.
-- [ ] Every requirement shows the owner's words behind it or is marked "Assumed". None appears from nowhere.
+- [x] Every requirement shows the owner's words behind it or is marked "Assumed". None appears from nowhere.
 - [ ] When the owner says two things that conflict, the analyst asks. It doesn't choose silently.
-- [ ] When the owner corrects one point, the rest of the page stays the same.
+- [x] When the owner corrects one point, the rest of the page stays the same.
 - [ ] A clear idea gets few questions or none. It never asks what the owner already said.
 
 **Speaking**
@@ -56,14 +58,14 @@ The owner says what they want in their own words. The business analyst understan
 
 **Control**
 - [ ] The office shows the analyst reading, thinking, writing, and "needs you" while a question waits.
-- [ ] The owner can close the app while a question waits and continue later.
-- [ ] Stop works at every step, and the cost so far is visible.
-- [ ] The full flow runs with the fake model, without a key and without cost.
+- [x] The owner can close the app while a question waits and continue later.
+- [x] Stop works at every step, and the cost so far is visible.
+- [x] The full flow runs with the fake model, without a key and without cost.
 
 ## Build order
 
-1. The typed chat and the full flow with the fake model.
-2. A real model, when the owner has a key. The "Understanding" criteria can be judged only then, because a fake model understands nothing.
+1. The typed chat and the full flow with the fake model. **Done.**
+2. A real model with a spending limit, when the owner has a key. The analyst gets web search in this step. The "Understanding" criteria can be judged only then, because a fake model understands nothing.
 3. The microphone.
 4. The pixel office for these three roles. Until then, a plain list shows the same states.
 
