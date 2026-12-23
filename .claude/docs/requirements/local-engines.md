@@ -56,6 +56,8 @@ Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes 
 
 - One idea took 62 seconds from the owner's words to the approved plan, with Granite 4.2 3B on Ollama.
 - Granite follows the form but loses content. On the test idea it forgot "no online payment" and mixed up who may see the bookings. QA on the same model did not notice. Use it to try the app, not for real requirements.
+- Granite joined sentences of the owner into one quote, in the wrong order. The app refused that page three times, and the idea never got a page. A clearer instruction did not stop it. The app now accepts a joined quote when every sentence in it has at least three words and is exactly what the owner said.
+- QA on Granite is not reliable. On a page with two planted mistakes it found one. It also passed a page with invented features.
 - With the real llama.cpp server on the processor only, one idea took 557 seconds to the approved plan, next to an open game. It kept "no online payment".
 - QA on Granite sometimes writes a long check in plain text before it reports: 387, 1,421 and more than 2,500 tokens in three runs. On the processor that takes minutes.
 - Many models think before each answer, and that uses up the room for the answer. The app now asks llama.cpp for no thinking, Basalt for little, and LM Studio for none when its model list allows it. Strata thinks a little by default. On the real llama.cpp a short answer took 0.9 seconds instead of 3.5.

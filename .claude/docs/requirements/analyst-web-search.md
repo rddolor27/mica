@@ -44,7 +44,7 @@ Checked on 23 December 2026 with the fake model and with pretend answers from Cl
 
 ## A limit to know
 
-Claude doesn't say how much text one search can add to a request. The app reserves the price of 100,000 tokens for it, which is our own guess. The real cost is recorded after the search. OpenAI states a limit of 128,000 tokens, and the app reserves that.
+Claude doesn't say how much text one search can add to a request. The app reserves the price of 100,000 tokens for it, which is our own guess. For Haiku it reserves 120,000 at the higher price, because Haiku costs five times more above 100,000. The real cost is recorded after the search. OpenAI states a limit of 128,000 tokens, and the app reserves that.
 
 ## Out of scope
 

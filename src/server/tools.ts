@@ -20,6 +20,9 @@ import {
   type ToolOutcome,
 } from './toolParts.ts';
 
+const SENTENCE_BREAK = /(?<=[.!?\u2026])\s+/;
+const MIN_WORDS_IN_JOINED_SENTENCE = 3;
+
 const requirementProperties: Record<string, JsonSchema> = {
   text: shortText('One thing the result must do, in one plain sentence.'),
   doneWhen: shortText('What a person can see or try to know that it works.'),
@@ -367,10 +370,23 @@ function findInventedQuotes(requirements: RequirementContent[], ownerWords: stri
   return requirements
     .filter((requirement) => requirement.basis === 'ownerSaid')
     .map((requirement) => requirement.support)
-    .filter((quote) => {
-      const wanted = normalizeQuote(quote);
-      return wanted === '' || !spoken.some((words) => words.includes(wanted));
-    });
+    .filter((quote) => !isSpoken(quote, spoken) && !isJoinedFromSpokenSentences(quote, spoken));
+}
+
+function isSpoken(quote: string, spoken: string[]): boolean {
+  const wanted = normalizeQuote(quote);
+  return wanted !== '' && spoken.some((words) => words.includes(wanted));
+}
+
+function isJoinedFromSpokenSentences(quote: string, spoken: string[]): boolean {
+  const sentences = quote.split(SENTENCE_BREAK).map(normalizeQuote).filter(Boolean);
+  return (
+    sentences.length > 1 &&
+    sentences.every(
+      (sentence) =>
+        sentence.split(' ').length >= MIN_WORDS_IN_JOINED_SENTENCE && isSpoken(sentence, spoken),
+    )
+  );
 }
 
 function findUnknownSources(requirements: RequirementContent[], goal: GoalView): string[] {
