@@ -1,6 +1,6 @@
 # Agent harness
 
-A small company of AI agents that you oversee. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. An office shows what each agent is doing.
+A small company of AI agents that you oversee. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. An office on the right side of the screen shows what each agent is doing.
 
 The app starts with a fake model. It is free and needs no API key, but it only repeats your sentences. Choose a real model in Settings when you are ready.
 
@@ -13,6 +13,16 @@ npm start
 ```
 
 Then open http://localhost:4700. Press Ctrl+C in the terminal to stop the app. Work in progress is saved, and you can continue it after the next start.
+
+## The office
+
+- **Each project is a building.** You choose the project when you send an idea, or type a new name. A project always keeps the same look.
+- **Each idea is a floor** with its own team. The oldest idea is on floor 1, and the top floor is free for your next idea.
+- **The open idea is in the middle.** Click the name of another floor to open that idea, or click an agent to see its model and what it does now.
+- **See all buildings** shows every project and every floor at once. Click a floor to open it.
+- **Yellow needs you, red had a problem.** The bar above the building names these floors when they are not open. A dark floor has no work now.
+
+The list on the left shows the same projects, floors and states in words. Ideas from an older version are in the project "General".
 
 ## Use a real model in the cloud
 
@@ -56,7 +66,7 @@ After you approve the requirements, press **Make a plan**. The orchestrator spli
 
 ## Let the team do the work
 
-Press **Start the work** after you approve the plan. Each task ends in a document that you can read and copy on the right side of the screen.
+Press **Start the work** after you approve the plan. Each task ends in a document. Open **Documents** above the conversation to read and copy it.
 
 - **How many agents work depends on the plan.** Tasks that don't need each other are done at the same time, by up to three writers and two QA agents. A task that needs an earlier result waits for it. You can change the most for each role with `maxAtOnce` in `roles/team.json`.
 - **A model on this computer does one job at a time,** so then one agent works at a time.

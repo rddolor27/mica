@@ -5,7 +5,7 @@ description: "Build or change the office where agents are seen working: desks, c
 
 # The office view
 
-The office answers three questions at a glance: who is working, on what, and who needs me. The owner chose 2D pixel art seen from above, in the browser (`.claude/docs/PRODUCT.md`).
+The office answers three questions at a glance: who is working, on what, and who needs me. The owner chose 2D pixel art in the browser: each project is a building and each idea is a floor with its own team (`.claude/docs/PRODUCT.md`).
 
 ## Steps
 

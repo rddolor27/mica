@@ -16,7 +16,7 @@ A company of AI agents that the owner oversees. The owner gives a goal. A main o
 | 4 | Business work comes first: research, requirements, reports, planning | Roles, tools and prompts for documents and research come before coding tools |
 | 5 | Cloud models lead; local models do simple jobs | Summaries, drafts, sorting and extraction can run locally. Orchestration doesn't |
 | 6 | One user, API keys only | Claude, OpenAI, Gemini, DeepSeek and others by API key. No subscription login. No accounts or teams |
-| 7 | The office is 2D pixel art, seen from above | Pixel Agents is the closest reference. Record the licence of every piece of art |
+| 7 | The office is 2D pixel art: buildings with floors, big, on the right side of the screen | Each project is a building. Each session (an idea) is a floor with its own team, and the orchestrator is on every floor. The owner can also see the whole office at once. Pixel Agents is the closest reference. Record the licence of every piece of art. See `.claude/docs/requirements/office-building.md` |
 | 8 | The owner approves the plan and the result | The orchestrator shows its plan and waits. After approval the agents work alone. The owner reviews the final result. Sending, buying and deleting always ask |
 | 9 | A local web app | It runs on this computer and opens in the browser. A desktop version can come later. Phone access is not planned |
 | 10 | Version 1 works when it finishes one job: idea to requirements | See the next section |
