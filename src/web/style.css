@@ -103,6 +103,13 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+.goal-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .goal-stage,
 .member-detail,
 .cost {
@@ -117,6 +124,11 @@ h2 {
   border-radius: 4px;
   background: var(--attention);
   color: var(--on-attention);
+  font-weight: 600;
+}
+
+.goal-list a[data-stopped='true'] .goal-stage {
+  color: var(--problem);
   font-weight: 600;
 }
 
@@ -135,7 +147,7 @@ h2 {
   font-weight: 600;
 }
 
-.team-list li:is([data-activity='reading'], [data-activity='thinking'], [data-activity='writing'], [data-activity='checking']) {
+.team-list li:is([data-activity='reading'], [data-activity='searching'], [data-activity='thinking'], [data-activity='writing'], [data-activity='checking']) {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--main);
 }
@@ -164,6 +176,11 @@ h2 {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   font-size: 0.875rem;
+}
+
+.notice a {
+  color: var(--main);
+  font-weight: 600;
 }
 
 .notice-problem {
@@ -244,7 +261,8 @@ h2 {
   padding: 0 24px 40px;
 }
 
-.action-area:focus {
+.action-area:focus,
+.page-panel:focus {
   outline: none;
 }
 
@@ -345,6 +363,10 @@ legend {
 .button-row {
   display: flex;
   gap: 10px;
+}
+
+.read-button {
+  display: none;
 }
 
 .work-bar {
@@ -450,6 +472,10 @@ legend {
   .talk,
   .page-panel {
     height: auto;
+  }
+
+  .read-button {
+    display: block;
   }
 
   .page-panel {

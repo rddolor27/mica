@@ -68,7 +68,7 @@ export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promi
       return endRun(
         run,
         'turnLimit',
-        `${run.role.title} did not finish within ${run.role.maxTurns} turns.`,
+        `${run.role.title} did not finish in ${run.role.maxTurns} steps.`,
       );
     }
 

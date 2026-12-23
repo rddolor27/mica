@@ -1,4 +1,6 @@
 import {
+  hasStoppedByItself,
+  isAtSpendingLimit,
   needsOwner,
   RESTING,
   type GoalView,
@@ -22,14 +24,23 @@ export function showGoalList(goals: GoalView[], selectedId: string | null): void
     ...goals.map((goal) => {
       const link = createElement(
         'a',
-        { href: `#${goal.id}`, data: { waiting: String(needsOwner(goal)) } },
+        {
+          href: `#${goal.id}`,
+          title: goal.title,
+          data: { waiting: String(needsOwner(goal)), stopped: String(hasStoppedByItself(goal)) },
+        },
         createElement('span', { className: 'goal-title', textContent: goal.title }),
-        createElement('span', { className: 'goal-stage', textContent: STAGE_LABELS[goal.stage] }),
+        createElement('span', { className: 'goal-stage', textContent: describeStage(goal) }),
       );
       if (goal.id === selectedId) link.ariaCurrent = 'page';
       return createElement('li', {}, link);
     }),
   );
+}
+
+function describeStage(goal: GoalView): string {
+  if (isAtSpendingLimit(goal)) return 'At a spending limit';
+  return hasStoppedByItself(goal) ? 'Had a problem' : STAGE_LABELS[goal.stage];
 }
 
 export function showTeam(teamInfo: TeamInfo, goal: GoalView | undefined): void {

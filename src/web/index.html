@@ -33,13 +33,20 @@
       <p class="notice notice-problem" id="connection-notice" role="status" hidden>
         The app is not running. Start it again with <code>npm start</code>.
       </p>
+      <p class="notice" id="office-notice" hidden></p>
       <section class="office" id="office" aria-label="Office"></section>
       <div class="talk-scroll">
         <div class="conversation" id="conversation" role="log" aria-label="Conversation"></div>
         <div class="action-area" id="action-area" tabindex="-1"></div>
       </div>
     </main>
-    <section class="page-panel" id="page-panel" aria-label="Plan and requirements" hidden></section>
+    <section
+      class="page-panel"
+      id="page-panel"
+      aria-label="Plan and requirements"
+      tabindex="-1"
+      hidden
+    ></section>
     <dialog class="settings" id="settings" aria-label="Settings"></dialog>
     <noscript>This app needs JavaScript.</noscript>
   </body>

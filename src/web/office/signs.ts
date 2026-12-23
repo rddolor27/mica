@@ -41,6 +41,8 @@ const QUESTION_MARK: Sprite = [
   '...xx..',
 ];
 
+const EXCLAMATION_MARK: Sprite = ['xx', 'xx', 'xx', 'xx', '..', 'xx', 'xx'];
+
 const WARNING_SIGN: Sprite = [
   '.........o.........',
   '........oro........',
@@ -136,6 +138,8 @@ export function drawWallScreen(
       return drawNeedsYouScreen(brush, left);
     case 'problem':
       return drawProblemScreen(brush, left, beat(600, 2) === 0);
+    case 'foundProblems':
+      return drawFindingsScreen(brush, left);
     case 'done':
       return drawDoneScreen(brush, left);
   }
@@ -229,6 +233,21 @@ function drawProblemScreen(brush: Brush, left: number, isBright: boolean): void 
   drawSprite(brush, CROSS, { x: SIGNAL.light }, left + 7, SCREEN_TOP + 3);
 }
 
+function drawFindingsScreen(brush: Brush, left: number): void {
+  for (const [line, colour] of [SIGNAL.good, SIGNAL.problem, SIGNAL.good, SIGNAL.problem].entries()) {
+    const top = SCREEN_TOP + 1 + line * 3;
+    fill(brush, colour, left + 2, top, 2, 2);
+    fill(
+      brush,
+      colour === SIGNAL.problem ? SIGNAL.problem : SIGNAL.screenText,
+      left + 6,
+      top + 1,
+      12 - (line % 2) * 3,
+      1,
+    );
+  }
+}
+
 function drawDoneScreen(brush: Brush, left: number): void {
   fill(brush, SIGNAL.goodShade, left, SCREEN_TOP, SCREEN_WIDTH, SCREEN_HEIGHT);
   drawSprite(brush, TICK, { x: SIGNAL.light }, left + 6, SCREEN_TOP + 3);
@@ -287,6 +306,16 @@ export function drawWarningSign(brush: Brush, left: number, top: number, outline
 export function drawDoneBubble(brush: Brush, left: number, top: number, outline: string): void {
   drawRoundedBox(brush, outline, SIGNAL.good, left, top, 15, 13);
   drawSprite(brush, TICK, { x: SIGNAL.light }, left + 3, top + 3);
+}
+
+export function drawFindingsBubble(
+  brush: Brush,
+  left: number,
+  top: number,
+  outline: string,
+): void {
+  drawRoundedBox(brush, outline, SIGNAL.light, left, top, 10, 13);
+  drawSprite(brush, EXCLAMATION_MARK, { x: SIGNAL.problem }, left + 4, top + 3);
 }
 
 export function drawSmoke(brush: Brush, centre: number, bottom: number, phase: number): void {

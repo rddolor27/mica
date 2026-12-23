@@ -34,6 +34,7 @@ import {
 import type { Brush } from './pixels.ts';
 import {
   drawDoneBubble,
+  drawFindingsBubble,
   drawNeedsYouBubble,
   drawSearchBubble,
   drawSleepMark,
@@ -77,6 +78,7 @@ const FACES: Record<Activity, { eyes: Eyes; mouth: Mouth }> = {
   checking: { eyes: 'down', mouth: 'flat' },
   needsOwner: { eyes: 'ahead', mouth: 'open' },
   problem: { eyes: 'wide', mouth: 'worried' },
+  foundProblems: { eyes: 'ahead', mouth: 'flat' },
   done: { eyes: 'happy', mouth: 'smile' },
 };
 
@@ -162,6 +164,9 @@ function drawDeskWork(brush: Brush, agent: AgentPicture, colours: RoomColours): 
     case 'problem':
       drawOpenLaptop(brush, centre, colours, SIGNAL.problem);
       return;
+    case 'foundProblems':
+      drawQuietDesk(brush, look, centre, colours);
+      return;
     case 'done':
       if (agent.isCelebrating) drawClosedLaptop(brush, centre, colours);
       else drawQuietDesk(brush, look, centre, colours);
@@ -189,6 +194,8 @@ function drawSign(brush: Brush, agent: AgentPicture, colours: RoomColours): void
     case 'problem':
       drawSmoke(brush, centre, DESK_TOP, beat(250, 6));
       return drawWarningSign(brush, centre + 9, 19 - beat(600, 2), colours.outline);
+    case 'foundProblems':
+      return drawFindingsBubble(brush, centre + 13, 22, colours.outline);
     case 'done':
       if (agent.isCelebrating) drawDoneBubble(brush, centre + 13, 22, colours.outline);
       return;

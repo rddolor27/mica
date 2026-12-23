@@ -31,6 +31,7 @@ const HOLD_MS: Record<Activity, number> = {
   checking: 900,
   needsOwner: 0,
   problem: 900,
+  foundProblems: 900,
   done: 700,
 };
 
@@ -55,7 +56,7 @@ type Walk = {
   durationMs: number;
 };
 
-export function hasJustStarted(goal: GoalView): boolean {
+function hasJustStarted(goal: GoalView): boolean {
   return goal.modelCallCount === 0 && goal.conversation.length === 1;
 }
 

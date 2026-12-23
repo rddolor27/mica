@@ -7,10 +7,10 @@ import { createProviderList } from './providerList.ts';
 import { saveSettings } from './settingsRequests.ts';
 
 const MODELS_TEXT =
-  'A new model counts for the next task. A task that has already started stays on its model.';
+  'The team uses a new model from its next task. A task that has already started keeps its model.';
 const PRICE_TEXT =
   '"In" is the text the model reads. "Out" is the text it writes. A million tokens is about 750,000 words.';
-const LIMITS_TEXT = 'The team stops before it goes over a limit. A new limit counts at once.';
+const LIMITS_TEXT = 'The team stops before it goes over a limit. A new limit works right away.';
 const ENGINES_TEXT =
   'An engine is a program that runs a model on this computer, for free. The app checks again each time you open Settings. When an engine is running, you can choose its models above.';
 const CONNECTIONS_TEXT =

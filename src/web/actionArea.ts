@@ -1,6 +1,12 @@
 import type { Answer, ApprovalSubject, Question, RoleId } from '../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../shared/events.ts';
-import { findOpenApproval, findOpenCorrection, type GoalView } from '../shared/goalView.ts';
+import {
+  findOpenApproval,
+  findOpenCorrection,
+  hasStoppedByItself,
+  isAtSpendingLimit,
+  type GoalView,
+} from '../shared/goalView.ts';
 import {
   answerApproval,
   answerQuestions,
@@ -20,9 +26,9 @@ const ROLE_TITLES: Record<RoleId, string> = {
   qa: 'QA',
 };
 
-const APPROVAL_QUESTIONS: Record<ApprovalSubject, string> = {
-  requirements: 'Is this what you meant?',
-  plan: 'Do you agree with this plan?',
+const APPROVAL_TEXTS: Record<ApprovalSubject, { question: string; readFirst: string }> = {
+  requirements: { question: 'Is this what you meant?', readFirst: 'Read the requirements' },
+  plan: { question: 'Do you agree with this plan?', readFirst: 'Read the plan' },
 };
 
 let shownKey = '';
@@ -203,17 +209,18 @@ function createApprovalForm(goal: GoalView): HTMLElement {
   const approval = findOpenApproval(goal);
   if (!approval) throw new Error('Nothing waits for an approval');
   const { subject, version } = approval;
+  const { question, readFirst } = APPROVAL_TEXTS[subject];
   const unresolvedCount = goal.check?.findings.length ?? 0;
   const form = createForm(
     () => answerApproval(goal.id, subject, version, false, comment.value),
-    createElement('h2', { textContent: APPROVAL_QUESTIONS[subject] }),
+    createElement('h2', { textContent: question }),
     subject === 'requirements' &&
       unresolvedCount > 0 &&
       createElement('p', {
         className: 'warning',
         textContent: 'QA still sees problems. Read them above before you approve.',
       }),
-    createButtonRow(approve),
+    createButtonRow(createReadButton(readFirst), approve),
     createElement('label', { htmlFor: 'correction', textContent: 'Or say what should change' }),
     comment,
     addMicrophone(comment),
@@ -230,6 +237,20 @@ function createApprovalForm(goal: GoalView): HTMLElement {
     runCommand(form, () => answerApproval(goal.id, subject, version, true, ''));
   });
   return form;
+}
+
+function createReadButton(label: string): HTMLButtonElement {
+  const button = createElement('button', {
+    type: 'button',
+    className: 'button read-button',
+    textContent: label,
+  });
+  button.addEventListener('click', () => {
+    const panel = findElement('page-panel');
+    panel.scrollIntoView();
+    panel.focus({ preventScroll: true });
+  });
+  return button;
 }
 
 function createPlanStarter(goal: GoalView): HTMLElement {
@@ -251,7 +272,7 @@ function createPausedBar(goal: GoalView): HTMLElement {
     createElement(
       'div',
       { className: 'work-bar' },
-      createElement('p', { textContent: 'The work is paused. What was finished is saved.' }),
+      createElement('p', { textContent: describePause(goal) }),
       createSubmitButton('Continue'),
     ),
     findOpenCorrection(goal) !== null &&
@@ -259,6 +280,15 @@ function createPausedBar(goal: GoalView): HTMLElement {
         createCommandButton('Go back without your last change', () => withdrawCorrection(goal.id)),
       ),
   );
+}
+
+function describePause(goal: GoalView): string {
+  if (isAtSpendingLimit(goal)) {
+    return 'The work stopped at a spending limit. What was finished is saved.';
+  }
+  return hasStoppedByItself(goal)
+    ? 'The work stopped because of a problem. What was finished is saved. Press Continue to try again. If it stops again, choose another model in Settings.'
+    : 'The work is paused. What was finished is saved.';
 }
 
 function addMicrophone(input: HTMLTextAreaElement): HTMLElement {

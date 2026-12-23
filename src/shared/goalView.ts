@@ -26,6 +26,7 @@ export type Activity =
   | 'checking'
   | 'needsOwner'
   | 'problem'
+  | 'foundProblems'
   | 'done';
 
 export type AgentState = { activity: Activity; detail: string };
@@ -64,6 +65,7 @@ export type GoalView = {
   id: string;
   title: string;
   stage: Stage;
+  pauseReason: RunEndReason | null;
   conversation: ConversationItem[];
   ownerWords: string[];
   answers: Answer[];
@@ -82,6 +84,7 @@ export type GoalView = {
   planVersion: number;
   openPlanCorrection: string | null;
   agents: Record<RoleId, AgentState>;
+  agentsSince: Record<RoleId, string>;
   modelCallCount: number;
   openModelCall: { day: string; maxCostUsd: number } | null;
   costUsd: number;
@@ -110,21 +113,31 @@ const TOOL_STATES: Record<string, AgentState> = {
 const FINISHED_DETAILS: Record<TaskKind, string> = {
   understand: 'Wrote the requirements',
   write: 'Wrote the requirements',
-  fix: 'Answered QA',
+  fix: 'Fixed what QA found',
   revise: 'Changed what you asked for',
   check: 'Checked the requirements',
   plan: 'Made the plan',
 };
 
 export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): GoalView {
-  if (event.type === 'goal.created') return createGoalView(event.goalId, event.data.text);
+  if (event.type === 'goal.created') {
+    return createGoalView(event.goalId, event.data.text, event.time);
+  }
   if (!goal) throw new Error(`Event ${event.seq} belongs to a goal that was never created`);
+  const changedGoal = applyGoalChange(goal, event);
+  return { ...changedGoal, agentsSince: findAgentTimes(goal, changedGoal, event.time) };
+}
 
+function applyGoalChange(
+  goal: GoalView,
+  event: Exclude<HarnessEvent, { type: 'goal.created' }>,
+): GoalView {
   switch (event.type) {
     case 'goal.paused':
       return {
         ...goal,
         stage: 'paused',
+        pauseReason: event.data.reason,
         pendingQuestions: null,
         agents: { ...goal.agents, orchestrator: endHandover(goal.agents.orchestrator) },
         conversation: [...goal.conversation, { kind: 'paused', message: event.data.message }],
@@ -340,6 +353,14 @@ export function needsOwner(goal: GoalView): boolean {
   return goal.stage === 'needsAnswers' || findOpenApproval(goal) !== null;
 }
 
+export function hasStoppedByItself({ stage, pauseReason }: GoalView): boolean {
+  return stage === 'paused' && pauseReason !== 'stoppedByOwner' && pauseReason !== 'interrupted';
+}
+
+export function isAtSpendingLimit({ stage, pauseReason }: GoalView): boolean {
+  return stage === 'paused' && (pauseReason === 'goalBudget' || pauseReason === 'dayBudget');
+}
+
 export function findOpenApproval(
   goal: GoalView,
 ): { subject: ApprovalSubject; version: number } | null {
@@ -389,11 +410,12 @@ export function formatUsd(amountUsd: number): string {
   return `$${amount}`;
 }
 
-function createGoalView(id: string, text: string): GoalView {
+function createGoalView(id: string, text: string, time: string): GoalView {
   return {
     id,
     title: shortenToTitle(text),
     stage: 'working',
+    pauseReason: null,
     conversation: [{ kind: 'ownerText', text }],
     ownerWords: [text],
     answers: [],
@@ -412,6 +434,7 @@ function createGoalView(id: string, text: string): GoalView {
     planVersion: 0,
     openPlanCorrection: null,
     agents: { orchestrator: RESTING, 'business-analyst': RESTING, qa: RESTING },
+    agentsSince: { orchestrator: time, 'business-analyst': time, qa: time },
     modelCallCount: 0,
     openModelCall: null,
     costUsd: 0,
@@ -461,6 +484,22 @@ function withAgentState(
   return { ...goal, agents: { ...goal.agents, [roleId]: state } };
 }
 
+function findAgentTimes(
+  before: GoalView,
+  after: GoalView,
+  time: string,
+): Record<RoleId, string> {
+  const findTime = (roleId: RoleId) =>
+    before.agents[roleId].detail === after.agents[roleId].detail
+      ? before.agentsSince[roleId]
+      : time;
+  return {
+    orchestrator: findTime('orchestrator'),
+    'business-analyst': findTime('business-analyst'),
+    qa: findTime('qa'),
+  };
+}
+
 function endHandover(state: AgentState): AgentState {
   return state.activity === 'handingOver' ? RESTING : state;
 }
@@ -473,19 +512,30 @@ function describeModelWait(goal: GoalView, turn: number): AgentState {
   if (goal.openRun?.taskKind === 'check') {
     return { activity: 'checking', detail: 'Comparing the page with your words' };
   }
+  if (goal.openRun?.taskKind === 'fix') {
+    return { activity: 'reading', detail: 'Reading what QA found' };
+  }
   return { activity: 'reading', detail: 'Reading what you said' };
 }
 
 function describeEndedRun(goal: GoalView, reason: RunEndReason): AgentState {
-  if (reason === 'completed' && goal.openRun) {
-    return { activity: 'done', detail: FINISHED_DETAILS[goal.openRun.taskKind] };
-  }
+  if (reason === 'completed' && goal.openRun) return describeFinishedTask(goal, goal.openRun);
   if (reason === 'stoppedByOwner') return { activity: 'resting', detail: 'Stopped by you' };
   if (reason === 'interrupted') return { activity: 'resting', detail: 'Interrupted' };
   if (reason === 'goalBudget' || reason === 'dayBudget') {
     return { activity: 'resting', detail: 'Stopped at a spending limit' };
   }
   return { activity: 'problem', detail: 'Had a problem' };
+}
+
+function describeFinishedTask(goal: GoalView, { taskKind }: OpenRun): AgentState {
+  if (taskKind === 'check' && goal.check && goal.check.findings.length > 0) {
+    return { activity: 'foundProblems', detail: 'Found problems to fix' };
+  }
+  if (taskKind === 'fix' && goal.isCheckDisputed) {
+    return { activity: 'done', detail: 'Told QA why it disagrees' };
+  }
+  return { activity: 'done', detail: FINISHED_DETAILS[taskKind] };
 }
 
 function applyApprovalAnswer(

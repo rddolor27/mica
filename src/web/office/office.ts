@@ -43,7 +43,6 @@ function openOffice(memberIds: RoleId[]): Office {
   const emptyRoom = createBrush(createElement('canvas', {}));
   const darkMode = matchMedia('(prefers-color-scheme: dark)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let shownGoalId: string | undefined;
   let plan: RoomPlan = planRoom(0, seatIds);
   let cancelNextFrame = () => {};
 
@@ -62,9 +61,8 @@ function openOffice(memberIds: RoleId[]): Office {
   return {
     show(teamInfo, goal) {
       for (const member of teamInfo.members) {
-        labels.get(member.id)?.showFacts(member, goal, goal?.id === shownGoalId);
+        labels.get(member.id)?.showFacts(member, goal);
       }
-      shownGoalId = goal?.id;
       const alarmText = goal ? describeAlarm(goal, teamInfo.members) : '';
       if (alarm.textContent !== alarmText) alarm.textContent = alarmText;
       cast.follow(goal, performance.now());
