@@ -16,7 +16,15 @@ Then open http://localhost:4700. Press Ctrl+C in the terminal to stop the app. W
 
 ## Use a real model in the cloud
 
-1. Get an API key from one provider.
+1. Get an API key from one provider:
+
+   | Provider | Before the key works |
+   |---|---|
+   | [Claude](https://platform.claude.com) | Buy credit first, at least $5. When you make the key, set its **Scope** to one workspace. A key for the whole organization doesn't work in this app |
+   | [OpenAI](https://platform.openai.com) | Buy credit when your account has none |
+   | [Gemini](https://aistudio.google.com) | You can start for free, but then Google may train on your text. A new key can need a minute. Google may ask you to verify your project first |
+   | [DeepSeek](https://platform.deepseek.com) | Add money to your balance. DeepSeek keeps your data in China |
+
 2. Make a file named `.env` in this folder. Write one line for each key you have, with your key after the `=`:
 
    ```

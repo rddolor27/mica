@@ -52,6 +52,11 @@ const ERROR_KINDS = new Map<unknown, ModelErrorKind>([
   ['too_many_tool_calls', 'serverError'],
 ]);
 
+const ADVICE = new Map<ModelErrorKind, string>([
+  ['wrongKey', 'A new key can need a minute before it works.'],
+  ['noBalance', 'The daily quota starts again at midnight Pacific time.'],
+]);
+
 export function createGeminiProvider(): ModelProvider {
   return {
     id: 'gemini',
@@ -68,15 +73,16 @@ export function createGeminiProvider(): ModelProvider {
         headers: { 'x-goog-api-key': apiKey },
         body: buildInteractionRequest(request),
         signal: request.signal,
-        findSpecialErrorKind(_status, body) {
+        findSpecialErrorKind(status, body) {
           errorCodes = readErrorCodes(body);
-          return ERROR_KINDS.get(errorCodes.find((code) => ERROR_KINDS.has(code))) ?? null;
+          const knownKind = ERROR_KINDS.get(errorCodes.find((code) => ERROR_KINDS.has(code)));
+          return knownKind ?? (status === 403 ? 'badRequest' : null);
         },
       });
       if (response.ok) return readReply(response.value);
-      return errorCodes.some((code) => BLOCKED_CODES.has(code))
-        ? refuseUnbilled(response.message)
-        : response;
+      if (errorCodes.some((code) => BLOCKED_CODES.has(code))) return refuseUnbilled(response.message);
+      const advice = ADVICE.get(response.kind);
+      return advice ? { ...response, message: `${response.message} ${advice}` } : response;
     },
   };
 }

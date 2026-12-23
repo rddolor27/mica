@@ -20,6 +20,17 @@ const peakHoursSchema: JsonSchema = {
   additionalProperties: false,
 };
 
+const longRequestSchema: JsonSchema = {
+  type: 'object',
+  properties: {
+    aboveInputTokens: { type: 'integer' },
+    inputPriceMultiplier: amount,
+    outputPriceMultiplier: amount,
+  },
+  required: ['aboveInputTokens', 'inputPriceMultiplier', 'outputPriceMultiplier'],
+  additionalProperties: false,
+};
+
 const pricingSchema: JsonSchema = {
   type: 'object',
   properties: {
@@ -28,6 +39,7 @@ const pricingSchema: JsonSchema = {
     cacheWriteUsdPerMillion: amount,
     outputUsdPerMillion: amount,
     peakHours: { type: 'array', items: peakHoursSchema },
+    longRequests: longRequestSchema,
     sourceUrl: text,
     checkedOn: text,
   },

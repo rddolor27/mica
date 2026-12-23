@@ -1,6 +1,6 @@
 import type { RunEndReason, Usage } from '../shared/events.ts';
 import { formatUsd, type Spending } from '../shared/goalView.ts';
-import type { ModelEntry, PeakHours } from '../shared/models.ts';
+import type { ModelEntry, PeakHours, Pricing } from '../shared/models.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
 import type { RunProblem } from './agentLoop.ts';
 import type { ModelErrorKind, ModelRequest, WebSearchRequest } from './model.ts';
@@ -30,12 +30,14 @@ type CheckedLimit = {
 
 export function calculateCostUsd(model: ModelEntry, usage: Usage, time: Date): number {
   if (!model.pricing) return 0;
-  const { pricing } = model;
+  const { inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens } = usage;
+  const allInputTokens = inputTokens + cachedInputTokens + cacheWriteTokens;
+  const pricing = findRequestPricing(model.pricing, allInputTokens);
   const cost =
-    usage.inputTokens * pricing.inputUsdPerMillion +
-    usage.cachedInputTokens * pricing.cachedInputUsdPerMillion +
-    usage.cacheWriteTokens * pricing.cacheWriteUsdPerMillion +
-    usage.outputTokens * pricing.outputUsdPerMillion;
+    inputTokens * pricing.inputUsdPerMillion +
+    cachedInputTokens * pricing.cachedInputUsdPerMillion +
+    cacheWriteTokens * pricing.cacheWriteUsdPerMillion +
+    outputTokens * pricing.outputUsdPerMillion;
   return (cost / TOKENS_PER_PRICE) * findPriceMultiplier(pricing.peakHours, time);
 }
 
@@ -72,13 +74,14 @@ export function estimateMaxSearchCostUsd(
 }
 
 function estimateMaxTokenCostUsd(
-  { pricing }: ModelEntry,
+  model: ModelEntry,
   maxInputTokens: number,
   maxOutputTokens: number,
   startTime: Date,
   latestEndTime: Date,
 ): number {
-  if (!pricing) return 0;
+  if (!model.pricing) return 0;
+  const pricing = findRequestPricing(model.pricing, maxInputTokens);
   const highestInputPrice = Math.max(
     pricing.inputUsdPerMillion,
     pricing.cachedInputUsdPerMillion,
@@ -158,6 +161,19 @@ function countMaxInputTokens({ instructions, messages, tools }: ModelRequest): n
   );
   const sentText = JSON.stringify({ instructions, messages: sentMessages, tools });
   return Buffer.byteLength(sentText) * MAX_TOKENS_PER_BYTE + MAX_TOKENS_ADDED_BY_PROVIDER;
+}
+
+function findRequestPricing(pricing: Pricing, allInputTokens: number): Pricing {
+  const { longRequests } = pricing;
+  if (!longRequests || allInputTokens <= longRequests.aboveInputTokens) return pricing;
+  const { inputPriceMultiplier, outputPriceMultiplier } = longRequests;
+  return {
+    ...pricing,
+    inputUsdPerMillion: pricing.inputUsdPerMillion * inputPriceMultiplier,
+    cachedInputUsdPerMillion: pricing.cachedInputUsdPerMillion * inputPriceMultiplier,
+    cacheWriteUsdPerMillion: pricing.cacheWriteUsdPerMillion * inputPriceMultiplier,
+    outputUsdPerMillion: pricing.outputUsdPerMillion * outputPriceMultiplier,
+  };
 }
 
 function findPriceMultiplier(peakHours: PeakHours[], time: Date): number {

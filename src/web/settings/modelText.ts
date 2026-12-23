@@ -1,4 +1,4 @@
-import type { ModelEntry, PeakHours } from '../../shared/models.ts';
+import type { ModelEntry, PeakHours, Pricing } from '../../shared/models.ts';
 import type { ProviderInfo } from '../../shared/settings.ts';
 
 const priceFormat = new Intl.NumberFormat('en-US', {
@@ -26,10 +26,24 @@ function describeWebSearch({ webSearch }: ModelEntry): string {
 function describePlaceAndPrice({ runsLocally, pricing }: ModelEntry): string {
   const place = runsLocally ? 'On this computer' : 'In the cloud';
   if (!pricing) return `${place}. Free.`;
-  const input = priceFormat.format(pricing.inputUsdPerMillion);
-  const output = priceFormat.format(pricing.outputUsdPerMillion);
-  const price = `${place}. ${input} in / ${output} out per million tokens.`;
-  return [price, ...pricing.peakHours.map(describePeakHours)].join(' ');
+  const { inputUsdPerMillion, outputUsdPerMillion, peakHours } = pricing;
+  const price = `${place}. ${formatPrices(inputUsdPerMillion, outputUsdPerMillion)} per million tokens.`;
+  return [price, ...describeLongRequests(pricing), ...peakHours.map(describePeakHours)].join(' ');
+}
+
+function describeLongRequests(pricing: Pricing): string[] {
+  const { inputUsdPerMillion, outputUsdPerMillion, longRequests } = pricing;
+  if (!longRequests) return [];
+  const { aboveInputTokens, inputPriceMultiplier, outputPriceMultiplier } = longRequests;
+  const prices = formatPrices(
+    inputUsdPerMillion * inputPriceMultiplier,
+    outputUsdPerMillion * outputPriceMultiplier,
+  );
+  return [`When it reads over ${aboveInputTokens.toLocaleString('en-US')} tokens at once: ${prices}.`];
+}
+
+function formatPrices(inputUsd: number, outputUsd: number): string {
+  return `${priceFormat.format(inputUsd)} in / ${priceFormat.format(outputUsd)} out`;
 }
 
 export function describeReadiness({ needsKey, setupProblem }: ProviderInfo): string {

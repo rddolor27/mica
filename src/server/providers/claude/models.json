@@ -53,10 +53,15 @@
       "cacheWriteUsdPerMillion": 0.125,
       "outputUsdPerMillion": 0.5,
       "peakHours": [],
+      "longRequests": {
+        "aboveInputTokens": 100000,
+        "inputPriceMultiplier": 5,
+        "outputPriceMultiplier": 5
+      },
       "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
       "checkedOn": "2026-12-23"
     },
-    "webSearch": { "usdPerSearch": 0.01, "reservedInputTokens": 100000 },
-    "note": "The fastest, and about 40 times cheaper than Opus. Good for trying things out and for simple jobs. Requests with more than 100,000 tokens cost five times this price."
+    "webSearch": { "usdPerSearch": 0.01, "reservedInputTokens": 120000 },
+    "note": "The fastest, and about 40 times cheaper than Opus. Good for trying things out and for simple jobs."
   }
 ]

@@ -1,6 +1,7 @@
 import type { EndState, ToolCall, Usage } from '../../../shared/events.ts';
 import type {
   Message,
+  ModelErrorKind,
   ModelFailure,
   ModelProvider,
   ModelReply,
@@ -22,6 +23,7 @@ const API_VERSION = '2026-10-21';
 const THINKING_EFFORT = 'medium';
 const SEARCH_THINKING_EFFORT = 'low';
 const WEB_SEARCH_TOOL = 'web_search_20260318';
+const SPEND_LIMIT_CODE = 'enforced_spend_limit_reached';
 const FIVE_MINUTE_CACHE = { type: 'ephemeral' };
 
 const END_STATES = new Map<string, EndState>([
@@ -64,7 +66,14 @@ async function postMessages(
     headers: { 'x-api-key': apiKey, 'anthropic-version': API_VERSION },
     body,
     signal,
+    findSpecialErrorKind,
   });
+}
+
+function findSpecialErrorKind(_status: number, body: unknown): ModelErrorKind | null {
+  const error = isRecord(body) ? body.error : null;
+  const details = isRecord(error) ? error.details : null;
+  return isRecord(details) && details.error_code === SPEND_LIMIT_CODE ? 'noBalance' : null;
 }
 
 function buildMessagesRequest(request: ModelRequest) {
@@ -84,7 +93,7 @@ function buildMessagesRequest(request: ModelRequest) {
       })),
     }),
     system: [{ type: 'text', text: instructions, cache_control: FIVE_MINUTE_CACHE }],
-    messages: messages.map(toClaudeMessage),
+    messages: messages.filter(hasContent).map(toClaudeMessage),
     ...(isLaterTurn && { cache_control: FIVE_MINUTE_CACHE }),
   };
 }
@@ -107,6 +116,10 @@ function buildSearchRequest(request: WebSearchRequest) {
     system: instructions,
     messages: [{ role: 'user', content: question }],
   };
+}
+
+function hasContent(message: Message): boolean {
+  return !(message.role === 'assistant' && Array.isArray(message.raw) && message.raw.length === 0);
 }
 
 function toClaudeMessage(message: Message) {
@@ -222,9 +235,14 @@ function findSearchProblem(
 }
 
 function describeUnusableStop(stopReason: string): string {
-  return stopReason === 'schema_enforcement_failed'
-    ? `${LABEL} could not put its answer in the form this step needs. Try again.`
-    : `${LABEL} stopped for a reason that this app does not know: ${stopReason}.`;
+  switch (stopReason) {
+    case 'schema_enforcement_failed':
+      return `${LABEL} could not put its answer in the form this step needs. Try again.`;
+    case 'pause_turn':
+      return `${LABEL} stopped in the middle of this search. Ask a smaller question.`;
+    default:
+      return `${LABEL} stopped for a reason that this app does not know: ${stopReason}.`;
+  }
 }
 
 function readAnswer(value: unknown): ClaudeAnswer | null {

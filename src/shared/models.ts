@@ -5,12 +5,19 @@ export type PeakHours = {
   priceMultiplier: number;
 };
 
+export type LongRequestPrice = {
+  aboveInputTokens: number;
+  inputPriceMultiplier: number;
+  outputPriceMultiplier: number;
+};
+
 export type Pricing = {
   inputUsdPerMillion: number;
   cachedInputUsdPerMillion: number;
   cacheWriteUsdPerMillion: number;
   outputUsdPerMillion: number;
   peakHours: PeakHours[];
+  longRequests?: LongRequestPrice;
   sourceUrl: string;
   checkedOn: string;
 };

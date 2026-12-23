@@ -13,6 +13,11 @@
       "cacheWriteUsdPerMillion": 0.125,
       "outputUsdPerMillion": 0.5,
       "peakHours": [],
+      "longRequests": {
+        "aboveInputTokens": 272000,
+        "inputPriceMultiplier": 2,
+        "outputPriceMultiplier": 1.5
+      },
       "sourceUrl": "https://developers.openai.com/api/docs/pricing",
       "checkedOn": "2026-12-23"
     },
@@ -33,6 +38,11 @@
       "cacheWriteUsdPerMillion": 2.5,
       "outputUsdPerMillion": 10,
       "peakHours": [],
+      "longRequests": {
+        "aboveInputTokens": 272000,
+        "inputPriceMultiplier": 2,
+        "outputPriceMultiplier": 1.5
+      },
       "sourceUrl": "https://developers.openai.com/api/docs/pricing",
       "checkedOn": "2026-12-23"
     },
@@ -53,6 +63,11 @@
       "cacheWriteUsdPerMillion": 10,
       "outputUsdPerMillion": 40,
       "peakHours": [],
+      "longRequests": {
+        "aboveInputTokens": 272000,
+        "inputPriceMultiplier": 2,
+        "outputPriceMultiplier": 1.5
+      },
       "sourceUrl": "https://developers.openai.com/api/docs/pricing",
       "checkedOn": "2026-12-23"
     },
