@@ -1,52 +1,51 @@
 import { findAgentNumber, findRoleId, nameAgent } from '../shared/agents.ts';
-import {
-  hasStoppedByItself,
-  isAtSpendingLimit,
-  listAgentsInOffice,
-  needsOwner,
-  readAgentState,
-  type GoalView,
-  type Stage,
-} from '../shared/goalView.ts';
+import { listAgentsInOffice, readAgentState, type GoalView } from '../shared/goalView.ts';
+import type { Project } from '../shared/projects.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { countOf, createElement, findElement } from './dom.ts';
+import { describeStage, findUrgency } from './stages.ts';
 
-const STAGE_LABELS: Record<Stage, string> = {
-  working: 'Working',
-  needsAnswers: 'Needs your answers',
-  needsApproval: 'Needs your approval',
-  approved: 'Requirements approved',
-  needsPlanApproval: 'Needs your approval',
-  planned: 'Plan approved',
-  needsOwnerTask: 'Needs you for a task',
-  needsDocumentApproval: 'Needs your decision',
-  needsResultApproval: 'Needs your approval',
-  finished: 'Finished',
-  paused: 'Paused',
-};
+let shownListKey = '';
 
-export function showGoalList(goals: GoalView[], selectedId: string | null): void {
+export function showGoalList(projects: Project[], selectedId: string | null): void {
+  const key = JSON.stringify([
+    selectedId,
+    ...projects.flatMap(({ goalsOldestFirst }) =>
+      goalsOldestFirst.map((goal) => [goal.id, goal.title, describeStage(goal)]),
+    ),
+  ]);
+  if (key === shownListKey) return;
+  shownListKey = key;
   findElement('goal-list').replaceChildren(
-    ...goals.map((goal) => {
-      const link = createElement(
-        'a',
-        {
-          href: `#${goal.id}`,
-          title: goal.title,
-          data: { waiting: String(needsOwner(goal)), stopped: String(hasStoppedByItself(goal)) },
-        },
-        createElement('span', { className: 'goal-title', textContent: goal.title }),
-        createElement('span', { className: 'goal-stage', textContent: describeStage(goal) }),
-      );
-      if (goal.id === selectedId) link.ariaCurrent = 'page';
-      return createElement('li', {}, link);
-    }),
+    ...projects.toReversed().map(({ name, goalsOldestFirst }) =>
+      createElement(
+        'li',
+        {},
+        createElement('h2', { className: 'project-name', textContent: name }),
+        createElement(
+          'ul',
+          {},
+          ...goalsOldestFirst
+            .map((goal, index) => createGoalItem(goal, index + 1, goal.id === selectedId))
+            .toReversed(),
+        ),
+      ),
+    ),
   );
 }
 
-function describeStage(goal: GoalView): string {
-  if (isAtSpendingLimit(goal)) return 'At a spending limit';
-  return hasStoppedByItself(goal) ? 'Had a problem' : STAGE_LABELS[goal.stage];
+function createGoalItem(goal: GoalView, floorNumber: number, isSelected: boolean): HTMLElement {
+  const link = createElement(
+    'a',
+    { href: `#${goal.id}`, title: goal.title, data: { urgency: findUrgency(goal) } },
+    createElement('span', { className: 'goal-title', textContent: goal.title }),
+    createElement('span', {
+      className: 'goal-stage',
+      textContent: `Floor ${floorNumber}: ${describeStage(goal)}`,
+    }),
+  );
+  if (isSelected) link.ariaCurrent = 'page';
+  return createElement('li', {}, link);
 }
 
 export function showTeam(teamInfo: TeamInfo, goal: GoalView | undefined): void {

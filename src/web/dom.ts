@@ -22,6 +22,11 @@ export function findElement<T extends HTMLElement = HTMLElement>(id: string): T 
   return element as T;
 }
 
+export function isInView(element: HTMLElement): boolean {
+  const { top, bottom } = element.getBoundingClientRect();
+  return top < window.innerHeight && bottom > 0;
+}
+
 export function createWebLink(url: string, text: string, title = url): HTMLAnchorElement {
   return createElement('a', {
     href: url,

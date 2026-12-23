@@ -23,7 +23,6 @@ export function createDeskLabel(agentId: AgentId): DeskLabel {
   const card = createElement(
     'div',
     {
-      id: `office-card-${agentId}`,
       className: 'office-card',
       popover: 'auto',
       role: 'group',

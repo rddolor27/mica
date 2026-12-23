@@ -45,7 +45,6 @@ function rebuildPanel(goal: GoalView | undefined, key: string): void {
     ...(goal?.plan ? [createPart(createPlanPanel(goal, goal.plan))] : []),
     ...(goal?.page ? [createPart(createPage(goal, goal.page))] : []),
   );
-  panel.scrollTop = 0;
 }
 
 function createPart(content: HTMLElement[]): HTMLElement {

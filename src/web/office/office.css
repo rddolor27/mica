@@ -1,27 +1,234 @@
 .office {
-  --room-height: 176px;
-  --bay-width: 200px;
-  --office-front: light-dark(#8d6446, #2e2320);
-  display: grid;
-  flex: none;
-  overflow: hidden;
-  contain: inline-size;
+  grid-area: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100dvh;
+  border-left: 1px solid var(--line);
+}
+
+.office[data-view='city'] {
+  grid-area: 1 / 2 / 2 / -1;
+  z-index: 2;
+}
+
+body:has(.office[data-view='city']) .talk {
+  visibility: hidden;
+}
+
+.office-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 57px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--line);
-  background: var(--office-front);
+  background: var(--surface);
 }
 
-.office-scrolls {
-  overflow-x: auto;
+.office-calls {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.875rem;
 }
 
-.office-room {
-  grid-area: 1 / 1;
-  height: var(--room-height);
+.office-calls a {
+  padding: 2px 8px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+
+.office-calls a:hover {
+  text-decoration: underline;
+}
+
+.office-calls a[data-urgency='needsOwner'] {
+  background: var(--attention);
+  color: var(--on-attention);
+  font-weight: 600;
+}
+
+.office-calls a[data-urgency='problem'] {
+  background: var(--problem);
+  color: var(--surface);
+  font-weight: 600;
+}
+
+.office-bar .button {
+  flex: none;
+}
+
+.office-street {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden auto;
+  background: linear-gradient(
+    light-dark(#a9d8ef, #0c1330),
+    light-dark(#e3f2f5, #263159)
+  );
+}
+
+.office-buildings {
+  display: flex;
+  align-items: flex-end;
+  width: max-content;
+  min-width: 100%;
+  margin-top: auto;
+}
+
+.office[data-view='city'] .office-street {
+  overflow: auto;
+}
+
+.office[data-view='city'] .office-buildings {
+  justify-content: center;
+  gap: 36px;
+  padding: 16px 36px 0;
+}
+
+.office-pavement {
+  flex: none;
+  height: 14px;
+  border-top: 2px solid light-dark(#7c8791, #11161f);
+  background: light-dark(#b9c1c7, #38414d);
+}
+
+.building {
+  flex: none;
+  overflow: clip;
+}
+
+.building-roof,
+.building-lobby,
+.floor-canvas {
+  display: block;
   max-width: none;
-  image-rendering: pixelated;
 }
 
-.office-desks {
+.building-name {
+  padding: 4px 12px;
+  border-inline: 1px solid var(--outline);
+  background: var(--surface);
+  font-size: 1rem;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.building-floors {
+  padding: 0 var(--wall);
+  list-style: none;
+  background:
+    linear-gradient(90deg, var(--outline) 1px, transparent 1px calc(100% - 1px), var(--outline) calc(100% - 1px)),
+    repeating-linear-gradient(
+      var(--brick-shade) 0 var(--exterior-pixel),
+      var(--brick) var(--exterior-pixel) calc(5 * var(--exterior-pixel))
+    );
+}
+
+.floor {
+  position: relative;
+  background: light-dark(#8d6446, #2e2320);
+}
+
+.floor-plate {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 0;
+  border-block: 1px solid var(--outline);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.floor-plate:focus-visible {
+  outline-offset: -3px;
+}
+
+.floor-number {
+  flex: none;
+  font-weight: 700;
+}
+
+.floor-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.floor-plate:hover .floor-title {
+  text-decoration: underline;
+}
+
+.floor-stage {
+  flex: none;
+}
+
+.floor-stage:empty {
+  display: none;
+}
+
+.floor[data-open='true'] .floor-plate {
+  background: var(--main);
+  color: var(--on-main);
+}
+
+.floor[data-open='true']::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 4px solid var(--main);
+  pointer-events: none;
+  content: '';
+}
+
+.floor[data-urgency='needsOwner'] .floor-plate {
+  background: var(--attention);
+  color: var(--on-attention);
+}
+
+.floor[data-urgency='needsOwner'] .floor-stage {
+  font-weight: 700;
+}
+
+.floor[data-urgency='problem'] .floor-plate {
+  background: var(--problem);
+  color: var(--surface);
+}
+
+.floor-room {
+  display: grid;
+  overflow: clip;
+}
+
+.floor-canvas {
+  grid-area: 1 / 1;
+  min-height: var(--room-height);
+}
+
+.floor[data-lights='off'] .floor-canvas {
+  filter: brightness(0.5) saturate(0.7);
+}
+
+.floor-desks {
   grid-area: 1 / 1;
   display: grid;
   grid-auto-flow: column;
@@ -31,8 +238,35 @@
   list-style: none;
 }
 
-.office-desks li {
+.floor-desks li {
   display: grid;
+}
+
+.office[data-view='city'] .floor-desks {
+  display: none;
+}
+
+.office[data-view='city'] .building-name {
+  padding-block: 0;
+}
+
+.office[data-view='city'] .floor-plate {
+  height: 28px;
+  min-height: 0;
+  padding: 0 8px;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.office[data-view='city'] .floor-plate::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.office[data-view='city'] .floor:hover {
+  outline: 3px solid var(--main);
+  outline-offset: -3px;
 }
 
 .office-desk {
@@ -43,7 +277,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   line-height: 1.3;
   cursor: pointer;
 }
@@ -93,12 +327,21 @@
   font-weight: 700;
 }
 
-.office-narrow-desks .office-desk {
+.floor-narrow-desks .office-desk {
   grid-template-rows: var(--room-height) minmax(calc(3lh + 18px), auto);
+}
+
+.floor-tiny-desks .office-desk {
+  font-size: 0.75rem;
+}
+
+.floor-tiny-desks .office-detail {
+  display: none;
 }
 
 .office-card {
   position-area: bottom;
+  position-try-fallbacks: flip-block;
   width: max-content;
   max-width: min(320px, calc(100vw - 16px));
   margin: 6px;
@@ -137,14 +380,19 @@
   clip-path: inset(50%);
 }
 
-@media (max-width: 1000px) and (min-height: 600px) {
-  html {
-    scroll-padding-top: 260px;
+@media (max-width: 1000px) {
+  .office {
+    grid-area: auto;
+    order: 1;
+    height: min(56vh, 460px);
+    border-left: 0;
+    border-bottom: 1px solid var(--line);
   }
 
-  .office {
-    position: sticky;
-    top: 0;
-    z-index: 1;
+  .office[data-view='city'] {
+    grid-area: auto;
+    position: fixed;
+    inset: 0;
+    height: auto;
   }
 }

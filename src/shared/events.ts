@@ -105,7 +105,7 @@ export type RunEndReason =
   | 'appError';
 
 export type EventDataByType = {
-  'goal.created': { text: string };
+  'goal.created': { text: string; project?: string };
   'goal.paused': { reason: RunEndReason; message: string };
   'task.assigned': {
     toRoleId: RoleId;

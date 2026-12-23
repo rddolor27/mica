@@ -30,6 +30,7 @@ import type {
 } from './events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from './events.ts';
 import { findPageChanges, type PageChanges } from './pageChanges.ts';
+import { FIRST_PROJECT } from './projects.ts';
 import {
   changeWorkTask,
   createWork,
@@ -101,6 +102,7 @@ export type Spending = Cost & { openCallsMaxCostUsd: number };
 
 export type GoalView = {
   id: string;
+  project: string;
   title: string;
   stage: Stage;
   pauseReason: RunEndReason | null;
@@ -155,7 +157,7 @@ const APPROVED_STAGES: Record<ApprovalSubject, Stage> = {
 
 export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): GoalView {
   if (event.type === 'goal.created') {
-    return createGoalView(event.goalId, event.data.text, event.time);
+    return createGoalView(event.goalId, event.data, event.time);
   }
   if (!goal) throw new Error(`Event ${event.seq} belongs to a goal that was never created`);
   const changedGoal = applyGoalChange(goal, event);
@@ -550,9 +552,14 @@ export function formatUsd(amountUsd: number): string {
   return `$${amount}`;
 }
 
-function createGoalView(id: string, text: string, time: string): GoalView {
+function createGoalView(
+  id: string,
+  { text, project }: EventDataByType['goal.created'],
+  time: string,
+): GoalView {
   return {
     id,
+    project: project ?? FIRST_PROJECT,
     title: shortenToTitle(text),
     stage: 'working',
     pauseReason: null,

@@ -26,7 +26,7 @@ body {
   margin: 0;
   height: 100dvh;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) auto;
+  grid-template-columns: 250px minmax(360px, 1fr) minmax(0, 1.4fr);
   background: var(--background);
   color: var(--text);
 }
@@ -58,6 +58,7 @@ h2 {
 }
 
 .sidebar {
+  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -67,15 +68,25 @@ h2 {
 }
 
 .sidebar nav {
-  flex: 1;
-  min-height: 132px;
+  flex: 1 0 40%;
   overflow-y: auto;
 }
 
 .goal-list,
+.goal-list ul,
 .team-list {
   list-style: none;
   padding: 0;
+}
+
+.goal-list > li + li {
+  margin-top: 14px;
+}
+
+.project-name {
+  padding: 0 10px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .goal-list a {
@@ -117,7 +128,7 @@ h2 {
   color: var(--quiet);
 }
 
-.goal-list a[data-waiting='true'] .goal-stage {
+.goal-list a[data-urgency='needsOwner'] .goal-stage {
   width: fit-content;
   margin-top: 2px;
   padding: 0 8px;
@@ -127,13 +138,13 @@ h2 {
   font-weight: 600;
 }
 
-.goal-list a[data-stopped='true'] .goal-stage {
+.goal-list a[data-urgency='problem'] .goal-stage {
   color: var(--problem);
   font-weight: 600;
 }
 
 .team {
-  min-height: 160px;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -143,8 +154,8 @@ h2 {
 }
 
 .team-list li {
-  margin-top: 8px;
-  padding: 6px 10px;
+  margin-top: 4px;
+  padding: 4px 10px;
   border-radius: 6px;
 }
 
@@ -170,10 +181,44 @@ h2 {
 }
 
 .talk {
+  grid-area: 1 / 2;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   height: 100dvh;
+}
+
+.talk-tabs {
+  display: flex;
+  gap: 4px;
+  min-height: 57px;
+  padding: 8px 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.talk-tab {
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--quiet);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.talk-tab:hover {
+  color: var(--text);
+}
+
+.talk-tab[aria-pressed='true'] {
+  border-bottom-color: var(--main);
+  color: var(--text);
+}
+
+.talk-tab:focus-visible {
+  outline-offset: -3px;
 }
 
 .notice {
@@ -200,6 +245,11 @@ h2 {
   min-height: 0;
   overflow-y: auto;
   scroll-padding-top: 16px;
+}
+
+.talk-scroll[data-shows='conversation'] .page-panel,
+.talk-scroll[data-shows='documents'] .conversation {
+  display: none;
 }
 
 .conversation {
@@ -372,8 +422,13 @@ legend {
   gap: 10px;
 }
 
-.read-button {
+.new-project-name {
   display: none;
+  margin-top: 8px;
+}
+
+.project-fields:has(option[value='']:checked) .new-project-name {
+  display: block;
 }
 
 .work-bar {
@@ -394,11 +449,10 @@ legend {
 }
 
 .page-panel {
-  width: min(460px, 36vw);
-  height: 100dvh;
-  overflow-y: auto;
+  width: min(680px, 100% - 48px);
+  margin: 24px auto;
   padding: 24px;
-  border-left: 1px solid var(--line);
+  border-radius: 10px;
   background: var(--surface);
   overflow-wrap: anywhere;
 }
@@ -519,6 +573,7 @@ legend {
   }
 
   .sidebar {
+    grid-area: auto;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
@@ -529,18 +584,9 @@ legend {
     max-height: 180px;
   }
 
-  .talk,
-  .page-panel {
+  .talk {
+    grid-area: auto;
+    order: 2;
     height: auto;
-  }
-
-  .read-button {
-    display: block;
-  }
-
-  .page-panel {
-    width: auto;
-    border-left: 0;
-    border-top: 1px solid var(--line);
   }
 }

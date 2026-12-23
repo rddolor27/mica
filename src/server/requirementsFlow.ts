@@ -95,9 +95,9 @@ export class RequirementsFlow {
     }
   }
 
-  createGoal(text: string): string {
+  createGoal(text: string, project: string): string {
     const goalId = randomUUID();
-    this.#recordOwnerStep(goalId, { type: 'goal.created', data: { text } });
+    this.#recordOwnerStep(goalId, { type: 'goal.created', data: { text, project } });
     this.#letTeamWork(goalId);
     return goalId;
   }

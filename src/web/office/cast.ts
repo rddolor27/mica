@@ -31,15 +31,17 @@ const HOLD_MS: Record<Activity, number> = {
   done: 700,
 };
 
-const MOVING_ACTIVITIES: Activity[] = [
-  'reading',
-  'searching',
-  'thinking',
-  'writing',
-  'checking',
-  'needsOwner',
-  'problem',
-];
+const BUSY_FRAME_MS = 80;
+
+const FRAME_MS: Partial<Record<Activity, number>> = {
+  reading: BUSY_FRAME_MS,
+  searching: BUSY_FRAME_MS,
+  thinking: BUSY_FRAME_MS,
+  writing: BUSY_FRAME_MS,
+  checking: BUSY_FRAME_MS,
+  needsOwner: 300,
+  problem: 250,
+};
 
 type Actor = { shown: AgentState; shownAtMs: number; waiting: AgentState[] };
 
@@ -103,13 +105,13 @@ export class Cast {
     return this.#walk !== null;
   }
 
-  isChanging(nowMs: number, canMove: boolean): boolean {
-    return [...this.#actors.values()].some(
-      (actor) =>
-        actor.waiting.length > 0 ||
-        (canMove &&
-          (MOVING_ACTIVITIES.includes(actor.shown.activity) || isCelebrating(actor, nowMs))),
-    );
+  findNextFrameDelayMs(nowMs: number, canMove: boolean): number | null {
+    const delays = [...this.#actors.values()].flatMap((actor) => {
+      if (actor.waiting.length > 0) return [BUSY_FRAME_MS];
+      if (!canMove) return [];
+      return isCelebrating(actor, nowMs) ? [BUSY_FRAME_MS] : (FRAME_MS[actor.shown.activity] ?? []);
+    });
+    return delays.length > 0 ? Math.min(...delays) : null;
   }
 
   createPictures(nowMs: number, plan: RoomPlan, canMove: boolean): AgentPicture[] {
@@ -149,7 +151,7 @@ export class Cast {
   #canChange(id: AgentId, actor: Actor, nowMs: number): boolean {
     if (this.#walk && this.#walk.leg !== 'returning' && id === COURIER_ID) return false;
     const isWaitingForPaper = this.#walk?.leg === 'carrying' && this.#walk.targetId === id;
-    if (isWaitingForPaper && !MOVING_ACTIVITIES.includes(actor.shown.activity)) return false;
+    if (isWaitingForPaper && !(actor.shown.activity in FRAME_MS)) return false;
     const holdMs = HOLD_MS[actor.shown.activity];
     const shortestHoldMs = actor.waiting.length > 1 ? Math.min(holdMs, HURRIED_HOLD_MS) : holdMs;
     return nowMs - actor.shownAtMs >= shortestHoldMs;

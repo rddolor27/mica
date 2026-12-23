@@ -5,28 +5,30 @@ import {
   needsOwner,
   type GoalView,
 } from '../shared/goalView.ts';
+import { groupByProject } from '../shared/projects.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { showActionArea } from './actionArea.ts';
 import { showConversation } from './conversation.ts';
-import { createElement, findElement } from './dom.ts';
+import { findElement } from './dom.ts';
 import { showOffice } from './office/office.ts';
 import { showPagePanel } from './pagePanel.ts';
+import { chooseProject, readChosenProject } from './projectFields.ts';
 import { prepareSettings } from './settings/settings.ts';
 import { showGoalList, showTeam } from './sidebar.ts';
 import { showSpending } from './spending/spending.ts';
+import { prepareTalkTabs, showTalkTabs } from './talkTabs.ts';
 
 const goals = new Map<string, GoalView>();
 let teamInfo = await fetchTeamInfo();
 let isCaughtUp = false;
+let lastOpenProject: string | undefined;
 
 prepareSettings(async () => {
   teamInfo = await fetchTeamInfo();
   showEverything();
 });
-findElement('new-idea').addEventListener('click', () => {
-  openGoal('');
-  document.getElementById('idea')?.focus();
-});
+prepareTalkTabs();
+findElement('new-idea').addEventListener('click', () => startIdea(lastOpenProject));
 window.addEventListener('hashchange', showEverything);
 
 const events = new EventSource('/api/events');
@@ -56,36 +58,42 @@ function openGoal(goalId: string): void {
   showEverything();
 }
 
+function startIdea(projectName: string | undefined): void {
+  openGoal('');
+  if (projectName !== undefined) {
+    chooseProject(projectName);
+    showEverything();
+  }
+  document.getElementById('idea')?.focus();
+}
+
 function showEverything(): void {
-  const selectedId = location.hash.slice(1);
-  const goal = goals.get(selectedId);
-  const newestFirst = [...goals.values()].reverse();
-  const goalInOffice = goal ?? findBusyGoal(newestFirst);
-  const waitingCount = newestFirst.filter(
+  const goal = goals.get(location.hash.slice(1));
+  const oldestFirst = [...goals.values()];
+  const projects = groupByProject(oldestFirst);
+  const waitingCount = oldestFirst.filter(
     (candidate) => needsOwner(candidate) || hasStoppedByItself(candidate),
   ).length;
   document.title = waitingCount > 0 ? `(${waitingCount}) Agent harness` : 'Agent harness';
-  showGoalList(newestFirst, goal?.id ?? null);
+  if (goal) lastOpenProject = goal.project;
+  showGoalList(projects, goal?.id ?? null);
   findElement('fake-notice').hidden = !teamInfo.usesFakeModel;
-  showOfficeNotice(goal ? undefined : goalInOffice);
-  showTeam(teamInfo, goalInOffice);
-  showOffice(teamInfo, goalInOffice);
-  showSpending(teamInfo.limits, goal, newestFirst);
+  showTeam(teamInfo, goal);
+  showSpending(teamInfo.limits, goal, oldestFirst);
+  showTalkTabs(goal);
   showPagePanel(goal);
-  showActionArea(goal, teamInfo.mostAtOnce, openGoal);
+  showActionArea(goal, {
+    mostAtOnce: teamInfo.mostAtOnce,
+    projectNames: projects.map(({ name }) => name),
+    openGoal,
+    showChosenProject: showEverything,
+  });
   showConversation(goal);
-}
-
-function findBusyGoal(newestFirst: GoalView[]): GoalView | undefined {
-  return newestFirst.find(({ stage }) => stage === 'working') ?? newestFirst.find(needsOwner);
-}
-
-function showOfficeNotice(goal: GoalView | undefined): void {
-  const notice = findElement('office-notice');
-  notice.hidden = !goal;
-  if (!goal) return;
-  notice.replaceChildren(
-    needsOwner(goal) ? 'The team waits for you in this idea: ' : 'The team is working on this idea: ',
-    createElement('a', { href: `#${goal.id}`, textContent: goal.title }),
-  );
+  showOffice({
+    teamInfo,
+    projects,
+    openGoal: goal,
+    openProjectName: goal?.project ?? (readChosenProject() || 'New project'),
+    startIdea,
+  });
 }

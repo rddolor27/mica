@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { stripTypeScriptTypes } from 'node:module';
 import { extname, join } from 'node:path';
 import type { Answer, ApprovalSubject, TaskDoer } from '../shared/events.ts';
+import { MAX_PROJECT_NAME_LENGTH } from '../shared/projects.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
@@ -140,8 +141,11 @@ const ownerText = { type: 'string', maxLength: MAX_TEXT_LENGTH } as const;
 
 const newGoalSchema: ObjectSchema = {
   type: 'object',
-  properties: { text: { ...ownerText, minLength: 1 } },
-  required: ['text'],
+  properties: {
+    text: { ...ownerText, minLength: 1 },
+    project: { type: 'string', minLength: 1, maxLength: MAX_PROJECT_NAME_LENGTH },
+  },
+  required: ['text', 'project'],
   additionalProperties: false,
 };
 
@@ -241,8 +245,11 @@ function createAppCommands({
       {
         schema: newGoalSchema,
         run(body) {
-          const { text } = body as { text: string };
-          return { status: 201, body: { goalId: flow.createGoal(text.trim()) } };
+          const { text, project } = body as { text: string; project: string };
+          const projectName = project.trim();
+          return projectName === ''
+            ? { status: 400, body: { message: 'Give the project a name.' } }
+            : { status: 201, body: { goalId: flow.createGoal(text.trim(), projectName) } };
         },
       },
     ],

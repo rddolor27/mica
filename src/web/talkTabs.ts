@@ -1,0 +1,33 @@
+import type { GoalView } from '../shared/goalView.ts';
+import { findElement } from './dom.ts';
+
+type TalkPart = 'conversation' | 'documents';
+
+let shownGoalId: string | undefined;
+
+export function prepareTalkTabs(): void {
+  findElement('show-conversation').addEventListener('click', () => {
+    showPart('conversation');
+    findElement('action-area').scrollIntoView({ block: 'end' });
+  });
+  findElement('show-documents').addEventListener('click', openDocuments);
+}
+
+export function showTalkTabs(goal: GoalView | undefined): void {
+  findElement('talk-tabs').hidden = !goal?.page;
+  if (goal?.id === shownGoalId) return;
+  shownGoalId = goal?.id;
+  showPart('conversation');
+}
+
+export function openDocuments(): void {
+  showPart('documents');
+  findElement('talk-scroll').scrollTop = 0;
+  findElement('page-panel').focus({ preventScroll: true });
+}
+
+function showPart(part: TalkPart): void {
+  findElement('talk-scroll').dataset.shows = part;
+  findElement('show-conversation').ariaPressed = String(part === 'conversation');
+  findElement('show-documents').ariaPressed = String(part === 'documents');
+}

@@ -4,6 +4,28 @@ export type Sprite = readonly string[];
 
 export type SpriteColours = Readonly<Record<string, string>>;
 
+export function createBrush(canvas: HTMLCanvasElement): Brush {
+  const brush = canvas.getContext('2d');
+  if (!brush) throw new Error('This browser cannot draw the office');
+  return brush;
+}
+
+export function sizeForScreen(
+  brush: Brush,
+  artWidth: number,
+  artHeight: number,
+  pixelSizePx: number,
+): void {
+  const { canvas } = brush;
+  const screenPixels = Math.max(1, Math.ceil(pixelSizePx * devicePixelRatio - 0.01));
+  canvas.width = artWidth * screenPixels;
+  canvas.height = artHeight * screenPixels;
+  canvas.style.width = `${artWidth * pixelSizePx}px`;
+  canvas.style.height = `${artHeight * pixelSizePx}px`;
+  brush.imageSmoothingEnabled = false;
+  brush.setTransform(screenPixels, 0, 0, screenPixels, 0, 0);
+}
+
 export function fill(
   brush: Brush,
   colour: string,

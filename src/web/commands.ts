@@ -1,7 +1,8 @@
 import type { Answer, ApprovalSubject, TaskDoer } from '../shared/events.ts';
 import { request } from './requests.ts';
 
-export const createGoal = (text: string) => request<{ goalId: string }>('/api/goals', { text });
+export const createGoal = (text: string, project: string) =>
+  request<{ goalId: string }>('/api/goals', { text, project });
 
 export const answerQuestions = (
   goalId: string,

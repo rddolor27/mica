@@ -2,7 +2,7 @@ import { describeAgentCounts, nameAgent } from '../shared/agents.ts';
 import type { Finding, WebFinding } from '../shared/events.ts';
 import type { ConversationItem, GoalView } from '../shared/goalView.ts';
 import type { PageChanges } from '../shared/pageChanges.ts';
-import { countOf, createElement, createWebLink, findElement } from './dom.ts';
+import { countOf, createElement, createWebLink, findElement, isInView } from './dom.ts';
 import { createFindingList } from './pageParts.ts';
 
 let shownGoalId: string | null = null;
@@ -11,23 +11,18 @@ let shownCount = 0;
 export function showConversation(goal: GoalView | undefined): void {
   const container = findElement('conversation');
   const isOtherGoal = shownGoalId !== (goal?.id ?? null);
-  const isReadingTheEnd = isInView(findElement('action-area'));
   if (isOtherGoal) {
     container.replaceChildren();
     shownGoalId = goal?.id ?? null;
     shownCount = 0;
   }
   if (!goal || goal.conversation.length === shownCount) return;
+  const isReadingTheEnd = isInView(findElement('action-area'));
   container.append(...goal.conversation.slice(shownCount).map(createConversationItem));
   shownCount = goal.conversation.length;
   if (isOtherGoal || isReadingTheEnd) {
     container.lastElementChild?.scrollIntoView({ block: 'start' });
   }
-}
-
-function isInView(element: HTMLElement): boolean {
-  const { top, bottom } = element.getBoundingClientRect();
-  return top < window.innerHeight && bottom > 0;
 }
 
 function createConversationItem(item: ConversationItem): HTMLElement {

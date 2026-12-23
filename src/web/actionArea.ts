@@ -22,9 +22,11 @@ import {
   stopGoal,
   withdrawCorrection,
 } from './commands.ts';
-import { createElement, findElement } from './dom.ts';
+import { createElement, findElement, isInView } from './dom.ts';
 import { forgetSentDraft, keepDraft, restoreDraft } from './drafts.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
+import { createProjectFields, readChosenProject } from './projectFields.ts';
+import { openDocuments } from './talkTabs.ts';
 import { createDocumentChoice, createDoerFields } from './workForms.ts';
 
 const APPROVAL_TEXTS: Record<ApprovalSubject, { question: string; readFirst: string }> = {
@@ -34,13 +36,20 @@ const APPROVAL_TEXTS: Record<ApprovalSubject, { question: string; readFirst: str
   result: { question: 'Do you approve the documents?', readFirst: 'Read the documents' },
 };
 
+export type ActionAreaParts = {
+  mostAtOnce: AgentCounts;
+  projectNames: string[];
+  openGoal(goalId: string): void;
+  showChosenProject(): void;
+};
+
 let shownKey = '';
+let shownGoalId: string | undefined;
 let microphone: Microphone | null = null;
 
 export function showActionArea(
   goal: GoalView | undefined,
-  mostAtOnce: AgentCounts,
-  openGoal: (goalId: string) => void,
+  { mostAtOnce, projectNames, openGoal, showChosenProject }: ActionAreaParts,
 ): void {
   const key = goal ? createKey(goal, mostAtOnce) : 'new idea';
   const container = findElement('action-area');
@@ -49,14 +58,21 @@ export function showActionArea(
     microphone = null;
     keepDraft(shownKey, container);
     const hadFocus = container.contains(document.activeElement);
-    container.replaceChildren(...createActions(goal, mostAtOnce, openGoal));
+    const isReadingTheEnd = isInView(container);
+    container.replaceChildren(
+      ...(goal
+        ? createActions(goal, mostAtOnce)
+        : [createNewIdeaForm(projectNames, openGoal, showChosenProject)]),
+    );
     restoreDraft(key, container);
     if (hadFocus) container.focus({ preventScroll: true });
-    container.scrollIntoView({ block: 'end' });
+    if (isReadingTheEnd || shownGoalId !== goal?.id) container.scrollIntoView({ block: 'end' });
     shownKey = key;
+    shownGoalId = goal?.id;
   }
   const status = document.getElementById('work-status');
-  if (status && goal) status.textContent = describeWork(goal);
+  const statusText = goal ? describeWork(goal) : '';
+  if (status && status.textContent !== statusText) status.textContent = statusText;
 }
 
 function createKey(goal: GoalView, mostAtOnce: AgentCounts): string {
@@ -70,12 +86,7 @@ function createKey(goal: GoalView, mostAtOnce: AgentCounts): string {
   ].join('/');
 }
 
-function createActions(
-  goal: GoalView | undefined,
-  mostAtOnce: AgentCounts,
-  openGoal: (goalId: string) => void,
-): HTMLElement[] {
-  if (!goal) return [createNewIdeaForm(openGoal)];
+function createActions(goal: GoalView, mostAtOnce: AgentCounts): HTMLElement[] {
   switch (goal.stage) {
     case 'working':
       return [createWorkingBar(goal)];
@@ -106,7 +117,11 @@ function createActions(
   }
 }
 
-function createNewIdeaForm(openGoal: (goalId: string) => void): HTMLElement {
+function createNewIdeaForm(
+  projectNames: string[],
+  openGoal: (goalId: string) => void,
+  showChosenProject: () => void,
+): HTMLElement {
   const input = createElement('textarea', {
     id: 'idea',
     rows: 7,
@@ -116,7 +131,9 @@ function createNewIdeaForm(openGoal: (goalId: string) => void): HTMLElement {
   return createForm(
     async () => {
       if (input.value.trim() === '') return { ok: false, message: 'Say what you want first.' };
-      const reply = await createGoal(input.value);
+      const project = readChosenProject();
+      if (project === '') return { ok: false, message: 'Give the new project a name first.' };
+      const reply = await createGoal(input.value, project);
       if (reply.ok) openGoal(reply.value.goalId);
       return reply;
     },
@@ -127,6 +144,7 @@ function createNewIdeaForm(openGoal: (goalId: string) => void): HTMLElement {
     }),
     input,
     addMicrophone(input),
+    createProjectFields(projectNames, showChosenProject),
     createButtonRow(createSubmitButton('Send to the analyst')),
   );
 }
@@ -310,14 +328,10 @@ function createOwnerTaskForm(goal: GoalView, { task }: WorkTask): HTMLElement {
 function createReadButton(label: string): HTMLButtonElement {
   const button = createElement('button', {
     type: 'button',
-    className: 'button read-button',
+    className: 'button',
     textContent: label,
   });
-  button.addEventListener('click', () => {
-    const panel = findElement('page-panel');
-    panel.scrollIntoView();
-    panel.focus({ preventScroll: true });
-  });
+  button.addEventListener('click', openDocuments);
   return button;
 }
 
