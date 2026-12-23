@@ -10,12 +10,14 @@ import type { EventLog } from './eventLog.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult, RequirementsFlow } from './requirementsFlow.ts';
 import { findSchemaProblem, type ObjectSchema } from './schema.ts';
+import { redactSecrets } from './secrets.ts';
 import { settingsSchema } from './settings.ts';
 import type { SettingsEditor } from './settingsEditor.ts';
 
 const MAX_BODY_BYTES = 500_000;
 const KEEP_ALIVE_MS = 25_000;
 const MAX_TEXT_LENGTH = 100_000;
+const OTHER_SITES = ['cross-site', 'same-site'];
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -72,6 +74,9 @@ export function createWebServer(parts: WebParts): Server {
       return sendJson(response, 403, { message: 'Open the app through localhost.' });
     }
     const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+    if (pathname.startsWith('/api/') && isFromAnotherSite(request)) {
+      return sendJson(response, 403, { message: 'Only this app can do that.' });
+    }
     if (request.method === 'GET') return answerRead(request, response, pathname);
     if (request.method !== 'POST') return sendJson(response, 405, { message: 'Not supported.' });
 
@@ -259,6 +264,10 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
   ]);
 }
 
+function isFromAnotherSite({ headers }: IncomingMessage): boolean {
+  return OTHER_SITES.includes(String(headers['sec-fetch-site']));
+}
+
 function listServedFiles(sourceFolder: string): Map<string, string> {
   const files = ['web', 'shared'].flatMap((folder) =>
     readdirSync(join(sourceFolder, folder), { recursive: true, encoding: 'utf8' })
@@ -308,5 +317,5 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
     ...SECURITY_HEADERS,
     'Content-Type': 'application/json; charset=utf-8',
   });
-  response.end(JSON.stringify(body));
+  response.end(redactSecrets(JSON.stringify(body)));
 }

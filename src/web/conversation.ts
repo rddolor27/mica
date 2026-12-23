@@ -1,5 +1,6 @@
 import type { WebFinding } from '../shared/events.ts';
 import type { ConversationItem, GoalView } from '../shared/goalView.ts';
+import type { PageChanges } from '../shared/pageChanges.ts';
 import { countOf, createElement, createWebLink, findElement } from './dom.ts';
 
 let shownGoalId: string | null = null;
@@ -69,7 +70,7 @@ function createConversationItem(item: ConversationItem): HTMLElement {
     case 'pageSaved':
       return createNote(
         'Business analyst',
-        `Saved version ${item.version} with ${countOf(item.requirementCount, 'requirement')}.`,
+        `Saved version ${item.version} with ${countOf(item.requirementCount, 'requirement')}.${describePageChanges(item.changes)}`,
       );
 
     case 'pageChecked':
@@ -135,9 +136,25 @@ function createWebFinding({ question, text, sources }: WebFinding): HTMLElement 
     createElement(
       'ol',
       { className: 'web-sources', ariaLabel: 'Sources' },
-      ...sources.map(({ url, title }) => createElement('li', {}, createWebLink(url, title))),
+      ...sources.map(({ url, title }) =>
+        createElement('li', {}, createWebLink(url, title), ` (${new URL(url).host})`),
+      ),
     ),
   );
+}
+
+function describePageChanges(changes: PageChanges | null): string {
+  if (!changes) return '';
+  const { added, changed, removed } = changes;
+  const parts = [
+    ['Added', added],
+    ['Changed', changed],
+    ['Removed', removed],
+  ] as const;
+  return parts
+    .filter(([, names]) => names.length > 0)
+    .map(([verb, names]) => ` ${verb}: ${names.join(', ')}.`)
+    .join('');
 }
 
 function createFailedSearch(question: string, reason: string): HTMLElement {

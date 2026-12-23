@@ -14,6 +14,7 @@ import type {
   WebFinding,
 } from './events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from './events.ts';
+import { findPageChanges, type PageChanges } from './pageChanges.ts';
 
 export type Activity =
   | 'resting'
@@ -35,7 +36,7 @@ export type ConversationItem =
   | { kind: 'ownerAnswers'; answers: Answer[]; comment: string }
   | { kind: 'webSearched'; finding: WebFinding; problem: string | null }
   | { kind: 'webSearchFailed'; question: string; message: string }
-  | { kind: 'pageSaved'; version: number; requirementCount: number }
+  | { kind: 'pageSaved'; version: number; requirementCount: number; changes: PageChanges | null }
   | { kind: 'pageChecked'; version: number; findings: Finding[] }
   | { kind: 'pageKept'; reason: string }
   | { kind: 'planRequested' }
@@ -271,7 +272,12 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
         isCheckDisputed: false,
         conversation: [
           ...goal.conversation,
-          { kind: 'pageSaved', version, requirementCount: page.requirements.length },
+          {
+            kind: 'pageSaved',
+            version,
+            requirementCount: page.requirements.length,
+            changes: goal.page && findPageChanges(goal.page, page),
+          },
         ],
       };
     }

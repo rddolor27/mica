@@ -3,14 +3,18 @@ import type { WebSource } from '../../shared/events.ts';
 export type CitedText = { text: string; sources: WebSource[] };
 
 const TAG = /<\/?[a-z][\w-]*>/gi;
+const DIRECTION_MARKS = /\p{Bidi_Control}/gu;
 
 export function joinCitedText(parts: CitedText[]): CitedText {
   const sources: WebSource[] = [];
   const texts = parts.map((part) => {
-    const text = removeTags(part.text);
-    const numbers = part.sources
-      .filter(({ url }) => isWebAddress(url))
-      .map(({ title, url }) => findSourceNumber(sources, { title: removeTags(title), url }));
+    const text = cleanWebText(part.text);
+    const numbers = part.sources.flatMap(({ title, url }) => {
+      const address = readWebAddress(url);
+      return address
+        ? [findSourceNumber(sources, { title: cleanWebText(title), url: address })]
+        : [];
+    });
     if (numbers.length === 0) return text;
     return `${text.trimEnd()} ${[...new Set(numbers)].map((number) => `[${number}]`).join('')}`;
   });
@@ -22,11 +26,11 @@ function findSourceNumber(sources: WebSource[], source: WebSource): number {
   return index >= 0 ? index + 1 : sources.push(source);
 }
 
-function removeTags(text: string): string {
-  return text.replace(TAG, '');
+function cleanWebText(text: string): string {
+  return text.replace(DIRECTION_MARKS, '').replace(TAG, '');
 }
 
-function isWebAddress(address: string): boolean {
-  const protocol = URL.parse(address)?.protocol;
-  return protocol === 'https:' || protocol === 'http:';
+function readWebAddress(text: string): string | null {
+  const address = URL.parse(text);
+  return address && ['https:', 'http:'].includes(address.protocol) ? address.href : null;
 }

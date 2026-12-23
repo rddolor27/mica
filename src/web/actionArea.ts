@@ -125,6 +125,10 @@ function createQuestionForm(goal: GoalView, callId: string, questions: Question[
         comment.value,
       ),
     createElement('h2', { textContent: 'The analyst needs your answers' }),
+    createElement('p', {
+      className: 'quiet',
+      textContent: 'Never type a password, a key or a card number here.',
+    }),
     ...fields.map((field) => field.element),
     createElement('label', {
       htmlFor: 'comment',

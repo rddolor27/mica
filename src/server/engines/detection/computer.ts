@@ -4,7 +4,15 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { ComputerInfo, GraphicsCard } from '../../../shared/engines.ts';
 
-const COMMAND_TIME_LIMIT_MS = 5000;
+const COMMAND_OPTIONS = {
+  timeout: 5000,
+  windowsHide: true,
+  env: {
+    SystemRoot: process.env.SystemRoot,
+    ProgramFiles: process.env.ProgramFiles,
+    PATH: process.env.PATH,
+  },
+};
 const CARD_FIELDS = 'name,memory.total,memory.free,compute_cap,driver_version';
 
 const runCommand = promisify(execFile);
@@ -57,9 +65,11 @@ async function readSystem(): Promise<{ systemName: string; systemVersion: string
     case 'win32':
       return { systemName: version(), systemVersion: release() };
     case 'darwin': {
-      const { stdout } = await runCommand('/usr/bin/sw_vers', ['-productVersion'], {
-        timeout: COMMAND_TIME_LIMIT_MS,
-      });
+      const { stdout } = await runCommand(
+        '/usr/bin/sw_vers',
+        ['-productVersion'],
+        COMMAND_OPTIONS,
+      );
       return { systemName: `macOS ${stdout.trim()}`, systemVersion: stdout.trim() };
     }
     default:
@@ -72,7 +82,7 @@ async function readNvidiaCards(): Promise<Pick<Computer, 'nvidiaCards' | 'cardPr
     const { stdout } = await runCommand(
       findNvidiaCommand(),
       [`--query-gpu=${CARD_FIELDS}`, '--format=csv,noheader,nounits'],
-      { timeout: COMMAND_TIME_LIMIT_MS, windowsHide: true },
+      COMMAND_OPTIONS,
     );
     return { nvidiaCards: stdout.trim().split('\n').map(readNvidiaCard), cardProblem: null };
   } catch (error) {

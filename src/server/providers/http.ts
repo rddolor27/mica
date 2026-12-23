@@ -61,6 +61,7 @@ async function postOnce(request: JsonRequest): Promise<Attempt> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
+      redirect: 'manual',
       signal,
     });
     text = await response.text();

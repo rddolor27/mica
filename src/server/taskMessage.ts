@@ -2,6 +2,19 @@ import type { Answer, TaskKind, WebFinding } from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
 import type { LoadedRole } from './team.ts';
 
+const BLOCK_NAMES = [
+  'owner_words',
+  'answers',
+  'web_findings',
+  'page',
+  'qa_findings',
+  'correction',
+  'team',
+  'plan',
+] as const;
+
+const START_OF_BLOCK_TAG = new RegExp(`<(?=[\\s/]*(?:${BLOCK_NAMES.join('|')})\\b)`, 'gi');
+
 const TASKS: Record<TaskKind, string> = {
   understand:
     'Understand what the owner wants, share your understanding, then write the requirements page.',
@@ -80,6 +93,6 @@ function listAnswers(answers: Answer[]): string {
     .join('\n');
 }
 
-function wrap(tag: string, content: string): string {
-  return `<${tag}>\n${content}\n</${tag}>`;
+function wrap(name: (typeof BLOCK_NAMES)[number], content: string): string {
+  return `<${name}>\n${content.replace(START_OF_BLOCK_TAG, '\u2039')}\n</${name}>`;
 }
