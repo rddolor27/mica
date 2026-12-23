@@ -24,6 +24,7 @@ A company of AI agents that the owner oversees. The owner gives a goal. A main o
 | 12 | TypeScript for the whole app | See `.claude/docs/adr/0001-typescript.md` |
 | 13 | English only, for typing, speaking and documents | An English-only speech model is enough |
 | 14 | The number of agents that work at the same time depends on the work | Tasks that don't need each other run side by side. See `.claude/docs/requirements/carry-out-plan.md` |
+| 15 | The app is called Mica | A mineral made of thin layers, like the floors of the office. The name is on the page, in the README and in `package.json` |
 
 ## The first job: idea to requirements
 

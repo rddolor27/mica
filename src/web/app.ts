@@ -74,7 +74,7 @@ function showEverything(): void {
   const waitingCount = oldestFirst.filter(
     (candidate) => needsOwner(candidate) || hasStoppedByItself(candidate),
   ).length;
-  document.title = waitingCount > 0 ? `(${waitingCount}) Agent harness` : 'Agent harness';
+  document.title = waitingCount > 0 ? `(${waitingCount}) Mica` : 'Mica';
   if (goal) lastOpenProject = goal.project;
   showGoalList(projects, goal?.id ?? null);
   findElement('fake-notice').hidden = !teamInfo.usesFakeModel;

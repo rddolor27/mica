@@ -1,4 +1,4 @@
-# Agent harness: notes for Claude
+# Mica: notes for Claude
 
 We are building our own app where AI agents work as a small company. The user is the overseer. A main orchestrator (a strong cloud model) hands work to business roles such as business analyst and QA, and an office view shows every agent at work. The first work type is business work: research, requirements, reports and planning. It runs on the owner's Windows PC, for one user, with API keys for cloud models and local models for simple jobs.
 

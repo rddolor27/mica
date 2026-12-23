@@ -1,4 +1,4 @@
-# Agent harness
+# Mica
 
 A small company of AI agents that you oversee. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. An office on the right side of the screen shows what each agent is doing.
 

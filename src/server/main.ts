@@ -99,5 +99,5 @@ server.on('error', (error: NodeJS.ErrnoException) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`Agent harness is running. Open http://localhost:${port}`);
+  console.log(`Mica is running. Open http://localhost:${port}`);
 });

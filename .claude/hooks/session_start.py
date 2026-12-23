@@ -36,7 +36,7 @@ def main() -> int:
     root = lib.project_root()
     lib.cleanup_grants(root)
     grants = sorted(lib.effective_grants(root, payload.get("session_id", "")))
-    lines = ["Agent harness project:", branch_line(root),
+    lines = ["Mica project:", branch_line(root),
              "- Owner grants: " + (", ".join(grants) or "none")
              + " (the owner unlocks with #allow-tests, #allow-packages, #allow-docs)."]
     proposed = proposed_decisions(root)
