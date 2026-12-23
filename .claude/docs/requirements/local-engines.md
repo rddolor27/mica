@@ -39,7 +39,7 @@ Left out: Apple's MLX server, because it doesn't tell its name or its text limit
 
 ## Acceptance criteria
 
-Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes with it were checked for real. The others were compared with their source code and checked with pretend engines that answer in the same form.
+Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes with it were checked for real. The others were not installed. For Basalt and Strata, a whole idea ran against a pretend engine that follows their source code. For LM Studio, it follows the official documents and user reports.
 
 - [x] Settings shows this computer: system, processor, memory, graphics card and its free memory.
 - [x] Every engine is in one of five states: running, starting, asks for a key, not running, or can't run here with what it needs.
@@ -56,8 +56,10 @@ Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes 
 
 - One idea took 62 seconds from the owner's words to the approved plan, with Granite 4.2 3B on Ollama.
 - Granite follows the form but loses content. On the test idea it forgot "no online payment" and mixed up who may see the bookings. QA on the same model did not notice. Use it to try the app, not for real requirements.
-- With llama.cpp on the processor only, the analyst asked its question and saved a good page. QA wrote more than 2,500 tokens without an end, so the test was stopped. The same QA request sent again ended correctly, twice. A whole idea in one run on llama.cpp is not checked yet.
-- On llama.cpp, Granite thinks before each answer. With `--reasoning off` a short answer took 0.7 seconds instead of 3.5.
+- With the real llama.cpp server on the processor only, one idea took 557 seconds to the approved plan, next to an open game. It kept "no online payment".
+- QA on Granite sometimes writes a long check in plain text before it reports: 387, 1,421 and more than 2,500 tokens in three runs. On the processor that takes minutes.
+- Many models think before each answer, and that uses up the room for the answer. The app now asks llama.cpp for no thinking, Basalt for little, and LM Studio for none when its model list allows it. Strata thinks a little by default. On the real llama.cpp a short answer took 0.9 seconds instead of 3.5.
+- Strata's desktop app gives up on an answer after 5 minutes, unless the answer comes in pieces. The app now asks Strata for pieces. An answer of 325 seconds arrived through the pretend engine, and the reading of pieces was also checked with the real llama.cpp server.
 - The first start of a model took 51 seconds. Later answers came at about 80 tokens per second. With a game open on the same graphics card it was about 2 to 11 tokens per second.
 
 ## Known limits
@@ -66,7 +68,7 @@ Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes 
 - LM Studio can cut a long text without an error when its context overflow setting allows it. The app can't see that setting.
 - LM Studio's LM Link can run a model on another device of the owner. The app can't tell.
 - An engine that asks for a key can't be used yet. For LM Studio, Settings says so and how to turn the key off. Another engine with a key can look like "not running".
-- Strata opens its address only after its model is loaded, so the app says "not running" while it loads.
+- While Strata loads a model, its desktop app looks like "running, no model ready". With `strata launch`, the app says "not running" until the model is loaded.
 - vLLM can run on Windows inside WSL2. The app doesn't look for it there.
 - For Ollama, only the models in `models/ollama.json` can be chosen.
 

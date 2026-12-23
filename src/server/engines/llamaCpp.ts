@@ -12,6 +12,7 @@ export const llamaCpp = createChatEngine({
       : readOpenAiModelList(response, {
           owner: 'llamacpp',
           readContext: ({ meta }) => isRecord(meta) && meta.n_ctx,
+          requestFields: { chat_template_kwargs: { enable_thinking: false } },
         }),
   tooLongSign: /context size/i,
 });

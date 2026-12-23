@@ -10,7 +10,7 @@
   ],
   "strength": "Works with the most kinds of graphics cards, or with none. You start it in a terminal.",
   "needs": "Windows, Linux, or a Mac with an Apple chip.",
-  "howToStart": "In a terminal: llama-server -m MODEL.gguf -c 16384 (add --reasoning off for quicker answers without thinking)",
+  "howToStart": "In a terminal: llama-server -m MODEL.gguf -c 16384",
   "websiteUrl": "https://github.com/ggml-org/llama.cpp/releases",
   "sourceUrl": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
   "checkedOn": "2026-12-23"

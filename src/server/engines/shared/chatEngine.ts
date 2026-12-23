@@ -20,23 +20,30 @@ const MODEL_LIST_TIME_LIMIT_MS = 30_000;
 const MIN_CHARACTERS_PER_TOKEN = 3;
 const SPARE_CONTEXT_TOKENS = 256;
 const MIN_OUTPUT_TOKENS = 1024;
+const WHOLE_ANSWER = { stream: false };
+const ANSWER_IN_PIECES = { stream: true, stream_options: { include_usage: true } };
 
-type ChatEngineParts = Pick<EngineConnection, 'modelListPath' | 'readModelList'> & {
-  tooLongSign: RegExp;
-};
+type ChatHabits = { tooLongSign: RegExp; sendsAnswerInPieces?: boolean };
 
-export function createChatEngine({ tooLongSign, ...modelList }: ChatEngineParts): EngineConnection {
+type ChatEngineParts = Pick<EngineConnection, 'modelListPath' | 'readModelList'> & ChatHabits;
+
+export function createChatEngine({
+  modelListPath,
+  readModelList,
+  ...habits
+}: ChatEngineParts): EngineConnection {
   return {
-    ...modelList,
+    modelListPath,
+    readModelList,
     createProvider: (engine, detector, { minContextTokens }) =>
-      createChatProvider(engine, minContextTokens, tooLongSign, detector),
+      createChatProvider(engine, habits, minContextTokens, detector),
   };
 }
 
 function createChatProvider(
   engine: Engine,
+  habits: ChatHabits,
   minContextTokens: number,
-  tooLongSign: RegExp,
   detector: EngineDetector,
 ): ModelProvider {
   return {
@@ -56,45 +63,53 @@ function createChatProvider(
         const message = describeSmallContext(model, minContextTokens);
         return { ok: false, kind: 'notSetUp', message };
       }
-      return requestAnswer(engine, address, model, tooLongSign, request);
+      return requestAnswer(engine, habits, address, model, request);
     },
   };
 }
 
 async function requestAnswer(
   engine: Engine,
+  { tooLongSign, sendsAnswerInPieces }: ChatHabits,
   address: string,
   model: ServedModel,
-  tooLongSign: RegExp,
   request: ModelRequest,
 ): Promise<ModelReply> {
   const url = `${address}/v1/chat/completions`;
+  const body = {
+    ...buildChatRequest(request, model),
+    ...(sendsAnswerInPieces ? ANSWER_IN_PIECES : WHOLE_ANSWER),
+  };
   let response: LocalResponse;
   try {
-    response = await postLocally(url, buildChatRequest(request, model), request.signal);
+    response = await postLocally(url, body, request.signal);
   } catch (error) {
     if (request.signal.aborted) throw error;
     return describeLostConnection(engine, error);
   }
-  if (response.status === 400 && saysTooLong(response.value, tooLongSign)) {
+  if (response.status !== 200 && saysTooLong(response.value, tooLongSign)) {
     return failAsTooLong(request.model.label, model.contextTokens);
   }
   if (response.status !== 200) return readFailure(engine, response);
   const reply = readChatReply(response.value, { label: engine.label, readUsage });
-  return reply.ok && reply.endState === 'cutOff' && isContextFull(reply.usage, model.contextTokens)
+  const isUnfinished = reply.ok && reply.endState !== 'toolCalls';
+  return isUnfinished && isContextFull(reply.usage, model.contextTokens)
     ? failAsTooLong(request.model.label, model.contextTokens)
     : reply;
 }
 
-function buildChatRequest(request: ModelRequest, { name, contextTokens }: ServedModel) {
+function buildChatRequest(
+  request: ModelRequest,
+  { name, contextTokens, requestFields }: ServedModel,
+) {
   const parts = buildChatParts(request);
   const mostInputTokens = Math.ceil(JSON.stringify(parts).length / MIN_CHARACTERS_PER_TOKEN);
   const roomForOutput = (contextTokens ?? Infinity) - mostInputTokens - SPARE_CONTEXT_TOKENS;
   return {
     model: name,
     ...parts,
+    ...requestFields,
     max_tokens: Math.min(request.maxOutputTokens, Math.max(roomForOutput, MIN_OUTPUT_TOKENS)),
-    stream: false,
   };
 }
 
@@ -127,9 +142,8 @@ function readFailure(engine: Engine, { status, value }: LocalResponse): ModelFai
     return { ok: false, kind: 'rateLimited', message };
   }
   if (status >= 500) {
-    return failAsServerError(
-      `${label} could not finish the answer (code ${status}). It may still be loading its model. ${detail}`.trim(),
-    );
+    const reason = detail || 'It may still be loading its model.';
+    return failAsServerError(`${label} could not finish the answer (code ${status}). ${reason}`);
   }
   const message = `${label} did not accept the request (code ${status}). ${detail}`.trim();
   return { ok: false, kind: 'badRequest', message };

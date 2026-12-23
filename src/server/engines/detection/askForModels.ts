@@ -32,7 +32,8 @@ async function askAddress(
   signal: AbortSignal,
 ): Promise<EngineAnswer> {
   try {
-    const reading = readModelList(await getLocally(address + modelListPath, signal));
+    const response = await getLocally(address + modelListPath, signal);
+    const reading = readModelList(response, address);
     if (reading === null) return { state: 'silent' };
     if (typeof reading === 'string') return { state: reading };
     return { state: 'running', address, models: reading };

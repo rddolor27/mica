@@ -10,7 +10,9 @@ export const basalt = createChatEngine({
     readOpenAiModelList(response, {
       owner: 'basalt',
       readContext: (row) => row.context_length,
+      requestFields: { reasoning_effort: 'low' },
       isLoading: ({ status }) => isRecord(status) && LOADING_STATUSES.includes(status.value),
+      readLoadProblem: ({ status }) => isRecord(status) && status.error,
     }),
   tooLongSign: /context window/i,
 });

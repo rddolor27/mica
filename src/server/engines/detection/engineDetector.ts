@@ -100,10 +100,18 @@ export class EngineDetector {
     const { minContextTokens } = this.#catalogue;
     const smallModels = models.filter((model) => isContextTooSmall(model, minContextTokens));
     const usableModels = models.filter((model) => !smallModels.includes(model));
-    const usableNames = usableModels.map(({ name }) => shortenModelName(name)).join(', ');
+    const failedModels = usableModels.filter(({ loadProblem }) => loadProblem);
+    const readyNames = usableModels
+      .filter((model) => !failedModels.includes(model))
+      .map(({ name }) => shortenModelName(name))
+      .join(', ');
     const sentences = [
-      usableNames ? `Running with ${usableNames}.` : 'Running.',
-      models.length === 0 && 'It has no model ready. Download or load one first.',
+      readyNames ? `Running with ${readyNames}.` : 'Running.',
+      models.length === 0 &&
+        'It has no model ready. Download or load one. If one is loading now, open Settings again in a minute.',
+      ...failedModels.map(
+        ({ name, loadProblem }) => `${shortenModelName(name)} did not load: ${loadProblem}`,
+      ),
       ...smallModels.map((model) => describeSmallContext(model, minContextTokens)),
     ];
     return {

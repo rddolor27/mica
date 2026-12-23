@@ -1,4 +1,5 @@
 import type { ModelProvider } from '../model.ts';
+import type { JsonRecord } from '../providers/answerParts.ts';
 import type { EngineDetector } from './detection/engineDetector.ts';
 import type { LocalResponse } from './shared/localHttp.ts';
 
@@ -26,13 +27,18 @@ export type EngineFacts = {
 
 export type EngineLimits = { minContextTokens: number; maxOutputTokens: number };
 
-export type ServedModel = { name: string; contextTokens: number | null };
+export type ServedModel = {
+  name: string;
+  contextTokens: number | null;
+  requestFields?: JsonRecord;
+  loadProblem?: string;
+};
 
 export type ModelListReading = ServedModel[] | 'starting' | 'asksForKey' | null;
 
 export type EngineConnection = {
   modelListPath: string;
-  readModelList(response: LocalResponse): ModelListReading;
+  readModelList(response: LocalResponse, address: string): ModelListReading;
   createProvider(engine: Engine, detector: EngineDetector, limits: EngineLimits): ModelProvider;
 };
 

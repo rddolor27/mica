@@ -1,6 +1,9 @@
 import { request as openRequest } from 'node:http';
 import { text as readText } from 'node:stream/consumers';
 import { isRecord, parseJson, type JsonRecord } from '../../providers/answerParts.ts';
+import { joinAnswerPieces } from './answerPieces.ts';
+
+const PIECES_TYPE = 'text/event-stream';
 
 export type LocalResponse = { status: number; value: unknown };
 
@@ -28,7 +31,12 @@ function requestLocally(
     const headers = { 'Content-Type': 'application/json' };
     const request = openRequest(url, { method, headers, agent: false, signal }, (response) => {
       readText(response).then(
-        (text) => resolve({ status: response.statusCode ?? 0, value: parseJson(text) }),
+        (text) =>
+          resolve(
+            response.headers['content-type']?.startsWith(PIECES_TYPE)
+              ? joinAnswerPieces(text)
+              : { status: response.statusCode ?? 0, value: parseJson(text) },
+          ),
         reject,
       );
     });

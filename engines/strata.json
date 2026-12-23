@@ -10,7 +10,7 @@
   ],
   "strength": "Basalt started from this one. It works with more graphics cards, also older NVIDIA cards and AMD.",
   "needs": "Windows with a supported NVIDIA or AMD graphics card, Linux with one of those or an Intel Arc card, or macOS 15 or newer with an Apple chip.",
-  "howToStart": "Start it from its app, or in a terminal with strata launch. Choose a context of at least 16384. It runs only its own list of models, and it shows up here after the model is loaded.",
+  "howToStart": "Start it from its app, or in a terminal with strata launch. Choose a context of 32K or more, because 8K is too little for the team. It runs only its own list of models, and they show up here after they are loaded.",
   "websiteUrl": "https://github.com/Niko1221/Strata",
   "sourceUrl": "https://github.com/Niko1221/Strata/blob/main/docs/INSTALL.md",
   "checkedOn": "2026-12-23"
