@@ -36,6 +36,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.ts': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
 };
 
 const SECURITY_HEADERS = {

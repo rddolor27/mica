@@ -1,3 +1,5 @@
+<img src="src/web/mica.svg" alt="" width="96" height="96">
+
 # Mica
 
 A small company of AI agents that you oversee. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. An office on the right side of the screen shows what each agent is doing.
@@ -98,7 +100,7 @@ Set these in `.env`, or as environment variables, before you start the app.
 | Name | What it does | Without it |
 |---|---|---|
 | `PORT` | The port of the app | `4700` |
-| `HARNESS_DATA_DIR` | The folder for saved work | `data` |
+| `MICA_DATA_DIR` | The folder for saved work | `data` |
 | `FAKE_MODEL_SCENARIO` | Makes the fake model fail on purpose. The names are in `src/server/providers/fake/fake.ts` | `normal` |
 
 The agents' instructions are in `roles/`. Restart the app after you change them.

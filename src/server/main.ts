@@ -14,7 +14,7 @@ import { describeTeamProblem, loadSearchInstructions, loadTeam } from './team.ts
 import { createWebServer } from './web.ts';
 
 const projectFolder = resolve(import.meta.dirname, '../..');
-const dataFolder = resolve(process.env.HARNESS_DATA_DIR ?? join(projectFolder, 'data'));
+const dataFolder = resolve(process.env.MICA_DATA_DIR ?? join(projectFolder, 'data'));
 const databasePath = join(dataFolder, 'harness.db');
 const port = Number(process.env.PORT ?? 4700);
 
