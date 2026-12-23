@@ -232,7 +232,11 @@ const changeRequirements: Tool = {
     const unknownId = [...change.remove, ...change.set.map((requirement) => requirement.id)].find(
       (id) => id !== 'new' && !knownIds.has(id),
     );
-    if (unknownId) return fail(`There is no requirement ${unknownId}. Use an id from the page.`);
+    if (unknownId) {
+      return fail(
+        `Not saved. There is no requirement ${unknownId}. The page has: ${[...knownIds].join(', ')}. To add a requirement, give it the id "new". The app numbers it.`,
+      );
+    }
 
     const page = changePage(current, change);
     if (page.requirements.length === 0) return fail('A page needs at least one requirement.');

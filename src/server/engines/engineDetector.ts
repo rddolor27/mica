@@ -3,7 +3,7 @@ import type { ModelEntry } from '../../shared/models.ts';
 import { describeComputer, readComputer, type Computer } from './computer.ts';
 import type { Engine, EngineCatalogue } from './engineCatalogue.ts';
 import { findMetNeed, isForSpecialHardware } from './hardwareMatch.ts';
-import { readServedModels, type ServedModel } from './servedModels.ts';
+import { askForModels, type EngineAnswer, type ServedModel } from './servedModels.ts';
 
 const CHECK_TIME_LIMIT_MS = 1500;
 
@@ -56,7 +56,7 @@ export class EngineDetector {
   async #checkEngine(engine: Engine, computer: Computer): Promise<EngineInfo> {
     const metNeed = findMetNeed(engine.runsOn, computer);
     const reading = metNeed
-      ? this.#describeServedModels(engine, await readServedModels(engine, CHECK_TIME_LIMIT_MS))
+      ? this.#describeAnswer(engine, await askForModels(engine, CHECK_TIME_LIMIT_MS))
       : describeMisfit(engine);
     this.#readings.set(engine.id, reading);
     const { id, label, strength, websiteUrl } = engine;
@@ -73,14 +73,26 @@ export class EngineDetector {
     };
   }
 
-  #describeServedModels(engine: Engine, models: ServedModel[] | null): Reading {
-    if (!models) {
-      return {
-        state: 'notRunning',
-        stateText: `Works on this computer. It is not running now, or not installed. ${engine.howToStart}`,
-        usableModels: [],
-      };
+  #describeAnswer(engine: Engine, answer: EngineAnswer): Reading {
+    switch (answer.state) {
+      case 'silent':
+        return {
+          state: 'notRunning',
+          stateText: `Works on this computer. It is not running now, or not installed. ${engine.howToStart}`,
+          usableModels: [],
+        };
+      case 'starting':
+        return {
+          state: 'starting',
+          stateText: 'Starting. It is still loading its model. Open Settings again in a minute.',
+          usableModels: [],
+        };
+      case 'running':
+        return this.#describeServedModels(answer.models);
     }
+  }
+
+  #describeServedModels(models: ServedModel[]): Reading {
     const { minContextTokens } = this.#catalogue;
     const smallModels = models.filter((model) => isContextTooSmall(model, minContextTokens));
     const usableModels = models.filter((model) => !smallModels.includes(model));

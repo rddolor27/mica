@@ -3,7 +3,7 @@ import { calculateCostUsd } from './cost.ts';
 import type { ChosenModel } from './modelChooser.ts';
 
 const CLOUD_TIME_LIMIT_MS = 15_000;
-const LOCAL_TIME_LIMIT_MS = 60_000;
+const LOCAL_TIME_LIMIT_MS = 180_000;
 const MAX_OUTPUT_TOKENS = 16;
 
 export async function checkConnection({ model, provider }: ChosenModel): Promise<ConnectionCheck> {

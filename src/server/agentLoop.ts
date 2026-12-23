@@ -11,6 +11,7 @@ import type { RunEvent, Tool, ToolOutcome } from './toolParts.ts';
 import { searchWeb } from './webSearch.ts';
 
 const MAX_IDENTICAL_CALLS = 3;
+const MAX_TOOL_REMINDERS = 1;
 const LOCAL_MODEL_TIME_FACTOR = 4;
 
 export type RunOutcome =
@@ -36,6 +37,7 @@ type RunProgress = {
   toolCalls: ToolCall[];
   openCalls: ToolCall[];
   lastEndState: EndState | null;
+  answersWithoutCall: number;
 };
 
 export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promise<RunOutcome> {
@@ -60,7 +62,7 @@ export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promi
       continue;
     }
 
-    const failure = findEndStateFailure(progress.lastEndState);
+    const failure = canStillUseTool(progress) ? null : findEndStateFailure(progress.lastEndState);
     if (failure) return endRun(run, failure.reason, `${run.role.title} ${failure.message}`);
     if (progress.turnCount >= run.role.maxTurns) {
       return endRun(
@@ -212,6 +214,15 @@ function wasRequestedBeforeAnswers(call: ToolCall, runEvents: HarnessEvent[]): b
   return latest?.type === 'owner.answered' && latest.data.callId !== call.id;
 }
 
+function canStillUseTool({ lastEndState, answersWithoutCall }: RunProgress): boolean {
+  return lastEndState === 'finished' && answersWithoutCall <= MAX_TOOL_REMINDERS;
+}
+
+function remindToUseTool(toolNames: string[]): Message {
+  const text = `Nobody reads this text, and nothing is delivered yet. Only a tool call counts. Call one of your tools now: ${toolNames.join(', ')}.`;
+  return { role: 'user', text };
+}
+
 function findEndStateFailure(endState: EndState | null): RunProblem | null {
   switch (endState) {
     case null:
@@ -233,10 +244,13 @@ function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
     toolCalls: [],
     openCalls: [],
     lastEndState: null,
+    answersWithoutCall: 0,
   };
+  let toolNames: string[] = [];
   for (const event of events) {
     if (event.type === 'run.started') {
       progress.messages.push({ role: 'user', text: event.data.taskMessage });
+      toolNames = event.data.toolNames;
     }
     if (event.type === 'model.responded') {
       const { message, endState } = event.data;
@@ -246,6 +260,10 @@ function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
       progress.toolCalls.push(...usableCalls);
       progress.openCalls.push(...usableCalls);
       progress.lastEndState = endState;
+      if (endState === 'finished') {
+        progress.answersWithoutCall += 1;
+        progress.messages.push(remindToUseTool(toolNames));
+      }
     }
     if (event.type === 'tool.finished') {
       const { callId, succeeded, resultText } = event.data;

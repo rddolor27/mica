@@ -17,6 +17,7 @@ export type Engine = {
   id: string;
   label: string;
   address: string;
+  otherAddresses?: string[];
   api: EngineApi;
   modelOwner?: string;
   runsOn: HardwareNeed[];
@@ -60,6 +61,7 @@ const engineSchema: JsonSchema = {
     id: text,
     label: text,
     address: text,
+    otherAddresses: { type: 'array', items: text },
     api: { type: 'string', enum: ['ollama', 'lmStudio', 'openAi'] },
     modelOwner: text,
     runsOn: { type: 'array', minItems: 1, items: hardwareNeedSchema },
@@ -102,7 +104,9 @@ export function loadEngineCatalogue(filePath: string): EngineCatalogue {
   const problem = findSchemaProblem(value, catalogueSchema, 'engines.json');
   if (problem) throw new Error(problem);
   const catalogue = value as EngineCatalogue;
-  const remote = catalogue.engines.find(({ address }) => new URL(address).hostname !== THIS_COMPUTER);
+  const remote = catalogue.engines.find(({ address, otherAddresses = [] }) =>
+    [address, ...otherAddresses].some((url) => new URL(url).hostname !== THIS_COMPUTER),
+  );
   if (remote) throw new Error(`engines.json: ${remote.label} needs an address on ${THIS_COMPUTER}`);
   return catalogue;
 }

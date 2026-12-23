@@ -91,8 +91,8 @@
         }
       ],
       "strength": "Built only for new NVIDIA cards, and fast on them. Part of a big model can stay in normal memory. Its makers have not measured its quality on Windows.",
-      "needs": "An NVIDIA RTX 50 card or another Blackwell chip, driver 580 or newer, and Windows 10 or Linux.",
-      "howToStart": "In a terminal: basalt serve --config basalt_config.json. Set max-context in that file to at least 16384.",
+      "needs": "An NVIDIA RTX 50 card or another Blackwell chip, driver 580 or newer, NVIDIA's cuBLAS 13 files, and Windows 10 or Linux.",
+      "howToStart": "In a terminal in its folder: .\\bin\\basalt.exe serve --config basalt_config.json. Set max-context for the model in that file to at least 16384, because its standard is 8192.",
       "websiteUrl": "https://github.com/jesdga95/basalt",
       "sourceUrl": "https://github.com/jesdga95/basalt/blob/main/docs/platforms.md",
       "checkedOn": "2026-12-23"
@@ -101,6 +101,7 @@
       "id": "strata",
       "label": "Strata",
       "address": "http://127.0.0.1:8080",
+      "otherAddresses": ["http://127.0.0.1:47831"],
       "api": "openAi",
       "modelOwner": "strata",
       "runsOn": [
@@ -109,9 +110,9 @@
         { "platform": "linux", "arch": "arm64" },
         { "platform": "darwin", "arch": "arm64", "minSystemVersion": "15" }
       ],
-      "strength": "Basalt started from this one. It works with more graphics cards, also older NVIDIA cards, AMD and Intel.",
-      "needs": "Windows or Linux with a supported NVIDIA, AMD or Intel graphics card, or macOS 15 or newer with an Apple chip.",
-      "howToStart": "Start it from its app, or in a terminal with strata launch. Choose a context of at least 32k.",
+      "strength": "Basalt started from this one. It works with more graphics cards, also older NVIDIA cards and AMD.",
+      "needs": "Windows with a supported NVIDIA or AMD graphics card, Linux with one of those or an Intel Arc card, or macOS 15 or newer with an Apple chip.",
+      "howToStart": "Start it from its app, or in a terminal with strata launch. Choose a context of at least 16384. It runs only its own list of models, and it shows up here after the model is loaded.",
       "websiteUrl": "https://github.com/Niko1221/Strata",
       "sourceUrl": "https://github.com/Niko1221/Strata/blob/main/docs/INSTALL.md",
       "checkedOn": "2026-12-23"
@@ -141,13 +142,13 @@
       "runsOn": [
         { "platform": "linux", "arch": "x64" },
         { "platform": "linux", "arch": "arm64" },
-        { "platform": "darwin", "arch": "arm64", "minSystemVersion": "14" }
+        { "platform": "darwin", "arch": "arm64", "minSystemVersion": "15" }
       ],
       "strength": "Made for servers that answer many people at once.",
-      "needs": "Linux, or macOS 14 or newer with an Apple chip. It does not run directly on Windows.",
-      "howToStart": "In a terminal: vllm serve MODEL --max-model-len 16384 --enable-auto-tool-choice --tool-call-parser PARSER",
+      "needs": "Linux, or macOS 15 or newer with an Apple chip. It does not run directly on Windows.",
+      "howToStart": "In a terminal: vllm serve MODEL --host 127.0.0.1 --max-model-len 16384 --enable-auto-tool-choice --tool-call-parser PARSER. For a model that thinks, add --reasoning-parser NAME.",
       "websiteUrl": "https://docs.vllm.ai",
-      "sourceUrl": "https://docs.vllm.ai/en/stable/getting_started/installation/gpu.html",
+      "sourceUrl": "https://github.com/vllm-project/vllm-metal/blob/v0.35.0/README.md",
       "checkedOn": "2026-12-23"
     }
   ]

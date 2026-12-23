@@ -6,7 +6,7 @@ import {
   shortenModelName,
   type EngineDetector,
 } from '../engines/engineDetector.ts';
-import { readServedModels, type ServedModel } from '../engines/servedModels.ts';
+import { askForModels, type ServedModel } from '../engines/servedModels.ts';
 import type { ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../model.ts';
 import { isRecord, isTokenCount } from './answerParts.ts';
 import { buildChatParts, failAsServerError, readChatReply } from './chatFormat.ts';
@@ -20,7 +20,9 @@ import {
 import { postLocally, type LocalResponse } from './localHttp.ts';
 
 const MODEL_LIST_TIME_LIMIT_MS = 30_000;
-const MAX_OUTPUT_SHARE = 0.5;
+const MIN_CHARACTERS_PER_TOKEN = 3;
+const SPARE_CONTEXT_TOKENS = 256;
+const MIN_OUTPUT_TOKENS = 1024;
 
 export function createLocalEngineProvider(
   engine: Engine,
@@ -33,25 +35,28 @@ export function createLocalEngineProvider(
     isFake: false,
     findSetupProblem: () => detector.findSetupProblem(engine.id),
     async requestReply(request) {
-      const models = await readServedModels(engine, MODEL_LIST_TIME_LIMIT_MS, request.signal);
-      if (!models) return failAsNotRunning(engine);
+      const answer = await askForModels(engine, MODEL_LIST_TIME_LIMIT_MS, request.signal);
+      if (answer.state === 'silent') return failAsNotRunning(engine);
+      if (answer.state === 'starting') return failAsStarting(engine);
+      const { address, models } = answer;
       const model = models.find(({ name }) => name === request.model.providerModelId);
       if (!model) return failAsOtherModel(engine, request, models);
       if (isContextTooSmall(model, minContextTokens)) {
         const message = describeSmallContext(model, minContextTokens);
         return { ok: false, kind: 'notSetUp', message };
       }
-      return requestAnswer(engine, model, request);
+      return requestAnswer(engine, address, model, request);
     },
   };
 }
 
 async function requestAnswer(
   engine: Engine,
+  address: string,
   model: ServedModel,
   request: ModelRequest,
 ): Promise<ModelReply> {
-  const url = `${engine.address}/v1/chat/completions`;
+  const url = `${address}/v1/chat/completions`;
   let response: LocalResponse;
   try {
     response = await postLocally(url, buildChatRequest(request, model), request.signal);
@@ -67,11 +72,13 @@ async function requestAnswer(
 }
 
 function buildChatRequest(request: ModelRequest, { name, contextTokens }: ServedModel) {
-  const largestOutput = Math.floor((contextTokens ?? Infinity) * MAX_OUTPUT_SHARE);
+  const parts = buildChatParts(request);
+  const mostInputTokens = Math.ceil(JSON.stringify(parts).length / MIN_CHARACTERS_PER_TOKEN);
+  const roomForOutput = (contextTokens ?? Infinity) - mostInputTokens - SPARE_CONTEXT_TOKENS;
   return {
     model: name,
-    ...buildChatParts(request),
-    max_tokens: Math.min(request.maxOutputTokens, largestOutput),
+    ...parts,
+    max_tokens: Math.min(request.maxOutputTokens, Math.max(roomForOutput, MIN_OUTPUT_TOKENS)),
     stream: false,
   };
 }
@@ -98,12 +105,16 @@ function readFailure(
   { status, value }: LocalResponse,
 ): ModelFailure {
   const detail = findErrorDetail(value);
-  if (status === 400 && /context/i.test(detail)) {
+  if (status === 400 && (/context/i.test(detail) || hasTooLongCode(value))) {
     return failAsTooLong(request.model.label, contextTokens);
   }
   if (status === 401 || status === 403) {
     const message = `${label} asks for a key, and this app can't send one. Start it without a key.`;
     return { ok: false, kind: 'notSetUp', message };
+  }
+  if (status === 429) {
+    const message = `${label} is busy with another request. Wait a moment, then try again.`;
+    return { ok: false, kind: 'rateLimited', message };
   }
   if (status >= 500) {
     return failAsServerError(
@@ -112,6 +123,17 @@ function readFailure(
   }
   const message = `${label} did not accept the request (code ${status}). ${detail}`.trim();
   return { ok: false, kind: 'badRequest', message };
+}
+
+function hasTooLongCode(value: unknown): boolean {
+  return (
+    isRecord(value) && isRecord(value.error) && value.error.code === 'context_length_exceeded'
+  );
+}
+
+function failAsStarting({ label }: Engine): ModelFailure {
+  const message = `${label} is still loading its model. Wait a minute, then try again.`;
+  return { ok: false, kind: 'notSetUp', message };
 }
 
 function failAsOtherModel(
