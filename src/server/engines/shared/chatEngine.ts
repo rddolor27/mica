@@ -3,7 +3,7 @@ import type { ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../.
 import { isRecord, isTokenCount } from '../../providers/answerParts.ts';
 import { buildChatParts, failAsServerError, readChatReply } from '../../providers/chatFormat.ts';
 import { findErrorDetail } from '../../providers/http.ts';
-import { askForModels } from '../detection/askForModels.ts';
+import { askForModels, REQUEST_TIME_LIMIT_MS } from '../detection/askForModels.ts';
 import type { EngineDetector } from '../detection/engineDetector.ts';
 import type { Engine, EngineConnection, ServedModel } from '../engine.ts';
 import {
@@ -14,9 +14,8 @@ import {
   isContextFull,
 } from './localFailures.ts';
 import { postLocally, type LocalResponse } from './localHttp.ts';
-import { describeSmallContext, isContextTooSmall, shortenModelName } from './servedModels.ts';
+import { findUnusableReason, shortenModelName } from './servedModels.ts';
 
-const MODEL_LIST_TIME_LIMIT_MS = 30_000;
 const MIN_CHARACTERS_PER_TOKEN = 3;
 const SPARE_CONTEXT_TOKENS = 256;
 const MIN_OUTPUT_TOKENS = 1024;
@@ -52,17 +51,15 @@ function createChatProvider(
     isFake: false,
     findSetupProblem: () => detector.findSetupProblem(engine.id),
     async requestReply(request) {
-      const answer = await askForModels(engine, MODEL_LIST_TIME_LIMIT_MS, request.signal);
+      const answer = await askForModels(engine, REQUEST_TIME_LIMIT_MS, request.signal);
       if (answer.state === 'silent') return failAsNotRunning(engine);
       if (answer.state === 'starting') return failAsStarting(engine);
       if (answer.state === 'asksForKey') return failAsAskingForKey(engine);
       const { address, models } = answer;
       const model = models.find(({ name }) => name === request.model.providerModelId);
       if (!model) return failAsOtherModel(engine, request, models);
-      if (isContextTooSmall(model, minContextTokens)) {
-        const message = describeSmallContext(model, minContextTokens);
-        return { ok: false, kind: 'notSetUp', message };
-      }
+      const unusableReason = findUnusableReason(model, minContextTokens);
+      if (unusableReason) return { ok: false, kind: 'notSetUp', message: unusableReason };
       return requestAnswer(engine, habits, address, model, request);
     },
   };

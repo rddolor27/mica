@@ -44,10 +44,7 @@ export class SettingsEditor {
             label: provider.label,
             needsKey: models.some((model) => !model.runsLocally),
             setupProblem,
-            models:
-              models.length > 0 || setupProblem === null
-                ? models
-                : this.#listChosenModels(provider.id),
+            models: setupProblem === null ? models : this.#addChosenModels(models, provider.id),
           };
         })
         .filter(({ models }) => models.length > 0),
@@ -56,12 +53,12 @@ export class SettingsEditor {
     };
   }
 
-  #listChosenModels(providerId: string): ModelEntry[] {
+  #addChosenModels(models: ModelEntry[], providerId: string): ModelEntry[] {
     const chosenModels = [...this.#team.values()].flatMap(
       (role) => this.#modelChooser.findRoleModel(role)?.model ?? [],
     );
     const ofProvider = chosenModels.filter((model) => model.providerId === providerId);
-    return [...new Map(ofProvider.map((model) => [model.id, model])).values()];
+    return [...new Map([...models, ...ofProvider].map((model) => [model.id, model])).values()];
   }
 
   save(settings: Settings): CommandResult {

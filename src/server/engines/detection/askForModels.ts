@@ -1,6 +1,8 @@
 import type { Engine, ServedModel } from '../engine.ts';
 import { getLocally } from '../shared/localHttp.ts';
 
+export const REQUEST_TIME_LIMIT_MS = 30_000;
+
 export type EngineAnswer =
   | { state: 'running'; address: string; models: ServedModel[] }
   | { state: 'starting' }

@@ -38,7 +38,7 @@ An engine is a program that runs a model on your own computer, for free. Open **
 
 1. Install one engine from its official page. [Ollama](https://ollama.com/download) is the easiest.
 2. Start it with a model. Settings shows how. The model must be able to read at least 16,384 tokens.
-3. Open Settings again and choose the model for each role.
+3. Open Settings again and choose the model for each role. With Ollama, the list has every downloaded model that can use tools.
 
 The app never installs or starts an engine. It asks only engines on this computer.
 

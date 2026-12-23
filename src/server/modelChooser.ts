@@ -33,10 +33,21 @@ export class ModelChooser {
   }
 
   #listModels(providerId: string): ModelEntry[] {
+    const servedModels = this.#engineDetector
+      .listUsableModels(providerId)
+      .map((model) => this.#preferKnownModel(model));
     const knownModels = [...this.#catalogue.values()].filter(
       (model) => model.providerId === providerId,
     );
-    return knownModels.length > 0 ? knownModels : this.#engineDetector.listUsableModels(providerId);
+    return [...new Set([...servedModels, ...knownModels])];
+  }
+
+  #preferKnownModel(served: ModelEntry): ModelEntry {
+    const knownModel = [...this.#catalogue.values()].find(
+      ({ providerId, providerModelId }) =>
+        providerId === served.providerId && providerModelId === served.providerModelId,
+    );
+    return knownModel ?? served;
   }
 
   hasModel(modelId: string): boolean {
@@ -44,11 +55,15 @@ export class ModelChooser {
   }
 
   #findEntry(modelId: string): ModelEntry | null {
-    return this.#catalogue.get(modelId) ?? this.#engineDetector.findModel(modelId);
+    const servedModel = this.#engineDetector.findModel(modelId);
+    return servedModel
+      ? this.#preferKnownModel(servedModel)
+      : (this.#catalogue.get(modelId) ?? null);
   }
 
   readRoleModelId(role: LoadedRole): string {
-    return this.#settings.findRoleModelId(role.id, role.defaultModelId);
+    const modelId = this.#settings.findRoleModelId(role.id, role.defaultModelId);
+    return this.#findEntry(modelId)?.id ?? modelId;
   }
 
   findRoleModel(role: LoadedRole): ChosenModel | null {

@@ -70,7 +70,7 @@ Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes 
 - An engine that asks for a key can't be used yet. For LM Studio, Settings says so and how to turn the key off. Another engine with a key can look like "not running".
 - While Strata loads a model, its desktop app looks like "running, no model ready". With `strata launch`, the app says "not running" until the model is loaded.
 - vLLM can run on Windows inside WSL2. The app doesn't look for it there.
-- For Ollama, only the models in `models/ollama.json` can be chosen.
+- For Ollama, a downloaded model can be chosen when it runs on this computer, can use tools and can read at least 16,384 tokens. Settings says why another one is left out. The app always gives it 16,384 tokens, also when it can read more.
 
 ## Out of scope
 

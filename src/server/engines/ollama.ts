@@ -11,13 +11,28 @@ import {
   type JsonRecord,
 } from '../providers/answerParts.ts';
 import { failAsServerError } from '../providers/chatFormat.ts';
+import { askForModels, REQUEST_TIME_LIMIT_MS } from './detection/askForModels.ts';
 import type { EngineDetector } from './detection/engineDetector.ts';
-import type { Engine, EngineConnection, ModelListReading } from './engine.ts';
-import { describeLostConnection, failAsTooLong, isContextFull } from './shared/localFailures.ts';
+import type {
+  Engine,
+  EngineConnection,
+  EngineLimits,
+  ModelListReading,
+  ServedModel,
+} from './engine.ts';
+import {
+  describeLostConnection,
+  failAsNotRunning,
+  failAsTooLong,
+  isContextFull,
+} from './shared/localFailures.ts';
 import { postLocally, readBody, type LocalResponse } from './shared/localHttp.ts';
+import { findUnusableReason, readTokenLimit, shortenModelName } from './shared/servedModels.ts';
 
 const LABEL = 'Ollama';
 const RETRY_DELAY_MS = 2000;
+const CLOUD_NAME = /:([^:/]*-)?cloud$/i;
+const NEEDED_CAPABILITIES = ['completion', 'tools'];
 
 type ChatAnswer = {
   doneReason: string;
@@ -35,23 +50,63 @@ export const ollama: EngineConnection = {
 
 function readDownloadedModels(response: LocalResponse): ModelListReading {
   const models = readBody(response)?.models;
-  if (!isRecordList(models)) return null;
-  return models.flatMap(({ name }) =>
-    typeof name === 'string' ? [{ name, contextTokens: null }] : [],
-  );
+  return isRecordList(models) ? models.flatMap(readDownloadedModel) : null;
 }
 
-function createOllamaProvider(engine: Engine, detector: EngineDetector): ModelProvider {
+function readDownloadedModel(row: JsonRecord): ServedModel[] {
+  const { name, details } = row;
+  if (typeof name !== 'string') return [];
+  return [
+    {
+      name,
+      contextTokens: readTokenLimit(isRecord(details) && details.context_length),
+      unusableReason: describeMissingAbility(name, row),
+    },
+  ];
+}
+
+function describeMissingAbility(
+  name: string,
+  { remote_host: remoteHost, remote_model: remoteModel, capabilities }: JsonRecord,
+): string | undefined {
+  const shortName = shortenModelName(name);
+  if (remoteHost || remoteModel || CLOUD_NAME.test(name)) {
+    return `${shortName} runs in the cloud, not on this computer, so the app does not use it.`;
+  }
+  if (!Array.isArray(capabilities)) {
+    return `${LABEL} does not say what ${shortName} can do. Update ${LABEL}, or download the model again.`;
+  }
+  return NEEDED_CAPABILITIES.every((capability) => capabilities.includes(capability))
+    ? undefined
+    : `${shortName} can't answer with tools, and the team needs them.`;
+}
+
+function createOllamaProvider(
+  engine: Engine,
+  detector: EngineDetector,
+  { minContextTokens }: EngineLimits,
+): ModelProvider {
   return {
     id: engine.id,
     label: LABEL,
     isFake: false,
     findSetupProblem: () => detector.findSetupProblem(engine.id),
     async requestReply(request) {
-      const firstReply = await requestOnce(engine, request);
+      const answer = await askForModels(engine, REQUEST_TIME_LIMIT_MS, request.signal);
+      if (answer.state !== 'running') return failAsNotRunning(engine);
+      const downloadedModel = answer.models.find(
+        ({ name }) => name === request.model.providerModelId,
+      );
+      if (!downloadedModel) return failAsNotDownloaded(request.model);
+      const unusableReason = findUnusableReason(downloadedModel, minContextTokens);
+      if (unusableReason) return { ok: false, kind: 'notSetUp', message: unusableReason };
+
+      const contextTokens = request.model.contextTokens ?? minContextTokens;
+      const sizedRequest = { ...request, model: { ...request.model, contextTokens } };
+      const firstReply = await requestOnce(engine, sizedRequest);
       if (firstReply.ok || firstReply.kind !== 'serverError') return firstReply;
       await wait(RETRY_DELAY_MS, undefined, { signal: request.signal });
-      return requestOnce(engine, request);
+      return requestOnce(engine, sizedRequest);
     },
   };
 }
@@ -174,14 +229,13 @@ function readUsage(answer: JsonRecord): Usage | null {
     : null;
 }
 
+function failAsNotDownloaded({ label, providerModelId }: ModelEntry): ModelFailure {
+  const message = `${label} is not downloaded yet. Open a terminal and run: ollama pull ${providerModelId}`;
+  return { ok: false, kind: 'notSetUp', message };
+}
+
 function readFailure({ status, value }: LocalResponse, model: ModelEntry): ModelFailure {
-  if (status === 404) {
-    return {
-      ok: false,
-      kind: 'notSetUp',
-      message: `${model.label} is not downloaded yet. Open a terminal and run: ollama pull ${model.providerModelId}`,
-    };
-  }
+  if (status === 404) return failAsNotDownloaded(model);
   const detail =
     isRecord(value) && typeof value.error === 'string' ? cleanErrorDetail(value.error) : '';
   if (/context (length|size)/i.test(detail)) {

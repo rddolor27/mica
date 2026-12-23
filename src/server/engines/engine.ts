@@ -32,6 +32,7 @@ export type ServedModel = {
   contextTokens: number | null;
   requestFields?: JsonRecord;
   loadProblem?: string;
+  unusableReason?: string;
 };
 
 export type ModelListReading = ServedModel[] | 'starting' | 'asksForKey' | null;

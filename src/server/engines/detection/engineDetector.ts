@@ -2,7 +2,7 @@ import type { ComputerInfo, EngineInfo, EngineState } from '../../../shared/engi
 import type { ModelEntry } from '../../../shared/models.ts';
 import type { Engine, EngineCatalogue, ServedModel } from '../engine.ts';
 import { describeKeyDemand } from '../shared/localFailures.ts';
-import { describeSmallContext, isContextTooSmall, shortenModelName } from '../shared/servedModels.ts';
+import { findUnusableReason, shortenModelName } from '../shared/servedModels.ts';
 import { askForModels, type EngineAnswer } from './askForModels.ts';
 import { describeComputer, readComputer, type Computer } from './computer.ts';
 import { findMetNeed, isForSpecialHardware } from './hardwareMatch.ts';
@@ -98,8 +98,7 @@ export class EngineDetector {
 
   #describeServedModels(models: ServedModel[]): Reading {
     const { minContextTokens } = this.#catalogue;
-    const smallModels = models.filter((model) => isContextTooSmall(model, minContextTokens));
-    const usableModels = models.filter((model) => !smallModels.includes(model));
+    const usableModels = models.filter((model) => !findUnusableReason(model, minContextTokens));
     const failedModels = usableModels.filter(({ loadProblem }) => loadProblem);
     const readyNames = usableModels
       .filter((model) => !failedModels.includes(model))
@@ -112,11 +111,11 @@ export class EngineDetector {
       ...failedModels.map(
         ({ name, loadProblem }) => `${shortenModelName(name)} did not load: ${loadProblem}`,
       ),
-      ...smallModels.map((model) => describeSmallContext(model, minContextTokens)),
+      ...models.map((model) => findUnusableReason(model, minContextTokens)),
     ];
     return {
       state: 'running',
-      stateText: sentences.filter((sentence) => sentence !== false).join(' '),
+      stateText: sentences.filter(Boolean).join(' '),
       usableModels,
     };
   }
