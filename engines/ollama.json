@@ -1,0 +1,18 @@
+{
+  "label": "Ollama",
+  "address": "http://127.0.0.1:11434",
+  "runsOn": [
+    { "platform": "win32", "arch": "x64", "minSystemVersion": "10.0.19045" },
+    { "platform": "win32", "arch": "arm64", "minSystemVersion": "10.0.19045" },
+    { "platform": "darwin", "arch": "arm64", "minSystemVersion": "14" },
+    { "platform": "darwin", "arch": "x64", "minSystemVersion": "14" },
+    { "platform": "linux", "arch": "x64" },
+    { "platform": "linux", "arch": "arm64" }
+  ],
+  "strength": "The easiest one to set up, and it works on almost every computer.",
+  "needs": "Windows 10 (22H2) or newer, macOS 14 or newer, or Linux.",
+  "howToStart": "Install it and open it. It then runs in the background.",
+  "websiteUrl": "https://ollama.com/download",
+  "sourceUrl": "https://docs.ollama.com/windows",
+  "checkedOn": "2026-12-23"
+}

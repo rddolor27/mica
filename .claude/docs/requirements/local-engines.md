@@ -23,7 +23,7 @@ An engine is a program that runs a model on this computer. The app knows the top
 
 ## The list
 
-Checked in the official documents on 23 December 2026. The rules and the sources are in `engines/engines.json`.
+Checked in the official documents on 23 December 2026. The rules and the sources are in `engines/`, one file per engine. Each engine also has its own code file in `src/server/engines/`.
 
 | Engine | Runs on | On this computer |
 |---|---|---|

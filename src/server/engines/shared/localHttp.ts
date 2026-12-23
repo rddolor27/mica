@@ -1,6 +1,6 @@
 import { request as openRequest } from 'node:http';
 import { text as readText } from 'node:stream/consumers';
-import { parseJson } from './answerParts.ts';
+import { isRecord, parseJson, type JsonRecord } from '../../providers/answerParts.ts';
 
 export type LocalResponse = { status: number; value: unknown };
 
@@ -9,6 +9,10 @@ export const getLocally = (url: string, signal: AbortSignal) =>
 
 export const postLocally = (url: string, body: unknown, signal: AbortSignal) =>
   requestLocally('POST', url, JSON.stringify(body), signal);
+
+export function readBody({ status, value }: LocalResponse): JsonRecord | null {
+  return status === 200 && isRecord(value) ? value : null;
+}
 
 export function wasNothingListening(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === 'ECONNREFUSED';

@@ -1,7 +1,7 @@
 import type { RoleId } from '../shared/events.ts';
 import type { ModelEntry } from '../shared/models.ts';
 import type { Settings, SettingsInfo } from '../shared/settings.ts';
-import type { EngineDetector } from './engines/engineDetector.ts';
+import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult } from './requirementsFlow.ts';
 import type { SettingsStore } from './settings.ts';

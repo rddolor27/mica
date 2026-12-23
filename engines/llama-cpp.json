@@ -1,0 +1,17 @@
+{
+  "label": "llama.cpp",
+  "address": "http://127.0.0.1:9931",
+  "runsOn": [
+    { "platform": "win32", "arch": "x64" },
+    { "platform": "win32", "arch": "arm64" },
+    { "platform": "darwin", "arch": "arm64" },
+    { "platform": "linux", "arch": "x64" },
+    { "platform": "linux", "arch": "arm64" }
+  ],
+  "strength": "Works with the most kinds of graphics cards, or with none. You start it in a terminal.",
+  "needs": "Windows, Linux, or a Mac with an Apple chip.",
+  "howToStart": "In a terminal: llama-server -m MODEL.gguf -c 16384",
+  "websiteUrl": "https://github.com/ggml-org/llama.cpp/releases",
+  "sourceUrl": "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+  "checkedOn": "2026-12-23"
+}

@@ -1,0 +1,13 @@
+{
+  "label": "Splash",
+  "address": "http://127.0.0.1:8000",
+  "runsOn": [
+    { "platform": "darwin", "arch": "arm64", "minSystemVersion": "26.4", "minAppleChip": 3 }
+  ],
+  "strength": "Built only for new Macs, and fast on them.",
+  "needs": "A Mac with an M3 chip or newer, and macOS 26.4 or newer.",
+  "howToStart": "In a terminal: splash serve --model MODEL",
+  "websiteUrl": "https://github.com/incoai/splash",
+  "sourceUrl": "https://github.com/incoai/splash",
+  "checkedOn": "2026-12-23"
+}

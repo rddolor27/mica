@@ -1,16 +1,11 @@
-import type { Usage } from '../../shared/events.ts';
-import type { Engine } from '../engines/engineCatalogue.ts';
-import {
-  describeSmallContext,
-  isContextTooSmall,
-  shortenModelName,
-  type EngineDetector,
-} from '../engines/engineDetector.ts';
-import { askForModels, type ServedModel } from '../engines/servedModels.ts';
-import type { ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../model.ts';
-import { isRecord, isTokenCount } from './answerParts.ts';
-import { buildChatParts, failAsServerError, readChatReply } from './chatFormat.ts';
-import { findErrorDetail } from './http.ts';
+import type { Usage } from '../../../shared/events.ts';
+import type { ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../../model.ts';
+import { isRecord, isTokenCount } from '../../providers/answerParts.ts';
+import { buildChatParts, failAsServerError, readChatReply } from '../../providers/chatFormat.ts';
+import { findErrorDetail } from '../../providers/http.ts';
+import { askForModels } from '../detection/askForModels.ts';
+import type { EngineDetector } from '../detection/engineDetector.ts';
+import type { Engine, EngineConnection, ServedModel } from '../engine.ts';
 import {
   describeLostConnection,
   failAsNotRunning,
@@ -18,15 +13,29 @@ import {
   isContextFull,
 } from './localFailures.ts';
 import { postLocally, type LocalResponse } from './localHttp.ts';
+import { describeSmallContext, isContextTooSmall, shortenModelName } from './servedModels.ts';
 
 const MODEL_LIST_TIME_LIMIT_MS = 30_000;
 const MIN_CHARACTERS_PER_TOKEN = 3;
 const SPARE_CONTEXT_TOKENS = 256;
 const MIN_OUTPUT_TOKENS = 1024;
 
-export function createLocalEngineProvider(
+type ChatEngineParts = Pick<EngineConnection, 'modelListPath' | 'readModelList'> & {
+  tooLongSign: RegExp;
+};
+
+export function createChatEngine({ tooLongSign, ...modelList }: ChatEngineParts): EngineConnection {
+  return {
+    ...modelList,
+    createProvider: (engine, detector, { minContextTokens }) =>
+      createChatProvider(engine, minContextTokens, tooLongSign, detector),
+  };
+}
+
+function createChatProvider(
   engine: Engine,
   minContextTokens: number,
+  tooLongSign: RegExp,
   detector: EngineDetector,
 ): ModelProvider {
   return {
@@ -45,7 +54,7 @@ export function createLocalEngineProvider(
         const message = describeSmallContext(model, minContextTokens);
         return { ok: false, kind: 'notSetUp', message };
       }
-      return requestAnswer(engine, address, model, request);
+      return requestAnswer(engine, address, model, tooLongSign, request);
     },
   };
 }
@@ -54,6 +63,7 @@ async function requestAnswer(
   engine: Engine,
   address: string,
   model: ServedModel,
+  tooLongSign: RegExp,
   request: ModelRequest,
 ): Promise<ModelReply> {
   const url = `${address}/v1/chat/completions`;
@@ -64,7 +74,10 @@ async function requestAnswer(
     if (request.signal.aborted) throw error;
     return describeLostConnection(engine, error);
   }
-  if (response.status !== 200) return readFailure(engine, model, request, response);
+  if (response.status === 400 && saysTooLong(response.value, tooLongSign)) {
+    return failAsTooLong(request.model.label, model.contextTokens);
+  }
+  if (response.status !== 200) return readFailure(engine, response);
   const reply = readChatReply(response.value, { label: engine.label, readUsage });
   return reply.ok && reply.endState === 'cutOff' && isContextFull(reply.usage, model.contextTokens)
     ? failAsTooLong(request.model.label, model.contextTokens)
@@ -98,16 +111,13 @@ function readUsage(usage: unknown): Usage | null {
     : null;
 }
 
-function readFailure(
-  { label }: Engine,
-  { contextTokens }: ServedModel,
-  request: ModelRequest,
-  { status, value }: LocalResponse,
-): ModelFailure {
+function saysTooLong(value: unknown, tooLongSign: RegExp): boolean {
+  const code = isRecord(value) && isRecord(value.error) ? value.error.code : '';
+  return tooLongSign.test(`${code} ${findErrorDetail(value)}`);
+}
+
+function readFailure({ label }: Engine, { status, value }: LocalResponse): ModelFailure {
   const detail = findErrorDetail(value);
-  if (status === 400 && (/context/i.test(detail) || hasTooLongCode(value))) {
-    return failAsTooLong(request.model.label, contextTokens);
-  }
   if (status === 401 || status === 403) {
     const message = `${label} asks for a key, and this app can't send one. Start it without a key.`;
     return { ok: false, kind: 'notSetUp', message };
@@ -123,12 +133,6 @@ function readFailure(
   }
   const message = `${label} did not accept the request (code ${status}). ${detail}`.trim();
   return { ok: false, kind: 'badRequest', message };
-}
-
-function hasTooLongCode(value: unknown): boolean {
-  return (
-    isRecord(value) && isRecord(value.error) && value.error.code === 'context_length_exceeded'
-  );
 }
 
 function failAsStarting({ label }: Engine): ModelFailure {

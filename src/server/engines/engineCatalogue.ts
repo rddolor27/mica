@@ -1,39 +1,26 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { findSchemaProblem, type JsonSchema } from '../schema.ts';
+import { basalt } from './basalt.ts';
+import type { EngineCatalogue, EngineConnection, EngineFacts, EngineLimits } from './engine.ts';
+import { llamaCpp } from './llamaCpp.ts';
+import { lmStudio } from './lmStudio.ts';
+import { ollama } from './ollama.ts';
+import { splash } from './splash.ts';
+import { strata } from './strata.ts';
+import { vllm } from './vllm.ts';
+
+const CONNECTIONS: Record<string, EngineConnection> = {
+  ollama,
+  'lm-studio': lmStudio,
+  'llama-cpp': llamaCpp,
+  basalt,
+  strata,
+  splash,
+  vllm,
+};
 
 const THIS_COMPUTER = '127.0.0.1';
-
-export type HardwareNeed = {
-  platform: string;
-  arch: string;
-  minSystemVersion?: string;
-  minAppleChip?: number;
-  nvidia?: { minComputeCapability: string; minDriverVersion: string };
-};
-
-export type EngineApi = 'ollama' | 'lmStudio' | 'openAi';
-
-export type Engine = {
-  id: string;
-  label: string;
-  address: string;
-  otherAddresses?: string[];
-  api: EngineApi;
-  modelOwner?: string;
-  runsOn: HardwareNeed[];
-  strength: string;
-  needs: string;
-  howToStart: string;
-  websiteUrl: string;
-  sourceUrl: string;
-  checkedOn: string;
-};
-
-export type EngineCatalogue = {
-  minContextTokens: number;
-  maxOutputTokens: number;
-  engines: Engine[];
-};
 
 const text: JsonSchema = { type: 'string', minLength: 1 };
 
@@ -55,15 +42,12 @@ const hardwareNeedSchema: JsonSchema = {
   additionalProperties: false,
 };
 
-const engineSchema: JsonSchema = {
+const factsSchema: JsonSchema = {
   type: 'object',
   properties: {
-    id: text,
     label: text,
     address: text,
     otherAddresses: { type: 'array', items: text },
-    api: { type: 'string', enum: ['ollama', 'lmStudio', 'openAi'] },
-    modelOwner: text,
     runsOn: { type: 'array', minItems: 1, items: hardwareNeedSchema },
     strength: text,
     needs: text,
@@ -73,10 +57,8 @@ const engineSchema: JsonSchema = {
     checkedOn: text,
   },
   required: [
-    'id',
     'label',
     'address',
-    'api',
     'runsOn',
     'strength',
     'needs',
@@ -88,25 +70,35 @@ const engineSchema: JsonSchema = {
   additionalProperties: false,
 };
 
-const catalogueSchema: JsonSchema = {
+const limitsSchema: JsonSchema = {
   type: 'object',
-  properties: {
-    minContextTokens: { type: 'integer' },
-    maxOutputTokens: { type: 'integer' },
-    engines: { type: 'array', items: engineSchema },
-  },
-  required: ['minContextTokens', 'maxOutputTokens', 'engines'],
+  properties: { minContextTokens: { type: 'integer' }, maxOutputTokens: { type: 'integer' } },
+  required: ['minContextTokens', 'maxOutputTokens'],
   additionalProperties: false,
 };
 
-export function loadEngineCatalogue(filePath: string): EngineCatalogue {
-  const value: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
-  const problem = findSchemaProblem(value, catalogueSchema, 'engines.json');
-  if (problem) throw new Error(problem);
-  const catalogue = value as EngineCatalogue;
-  const remote = catalogue.engines.find(({ address, otherAddresses = [] }) =>
-    [address, ...otherAddresses].some((url) => new URL(url).hostname !== THIS_COMPUTER),
+export function loadEngineCatalogue(folder: string): EngineCatalogue {
+  const limits = readChecked(join(folder, 'limits.json'), limitsSchema) as EngineLimits;
+  const engines = Object.entries(CONNECTIONS).map(([id, connection]) => ({
+    id,
+    ...readFacts(join(folder, `${id}.json`)),
+    ...connection,
+  }));
+  return { ...limits, engines };
+}
+
+function readFacts(filePath: string): EngineFacts {
+  const facts = readChecked(filePath, factsSchema) as EngineFacts;
+  const isRemote = [facts.address, ...(facts.otherAddresses ?? [])].some(
+    (url) => new URL(url).hostname !== THIS_COMPUTER,
   );
-  if (remote) throw new Error(`engines.json: ${remote.label} needs an address on ${THIS_COMPUTER}`);
-  return catalogue;
+  if (isRemote) throw new Error(`${filePath}: ${facts.label} needs an address on ${THIS_COMPUTER}`);
+  return facts;
+}
+
+function readChecked(filePath: string, schema: JsonSchema): unknown {
+  const value: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
+  const problem = findSchemaProblem(value, schema, filePath);
+  if (problem) throw new Error(problem);
+  return value;
 }

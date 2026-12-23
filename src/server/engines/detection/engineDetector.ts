@@ -1,9 +1,10 @@
-import type { ComputerInfo, EngineInfo, EngineState } from '../../shared/engines.ts';
-import type { ModelEntry } from '../../shared/models.ts';
+import type { ComputerInfo, EngineInfo, EngineState } from '../../../shared/engines.ts';
+import type { ModelEntry } from '../../../shared/models.ts';
+import type { Engine, EngineCatalogue, ServedModel } from '../engine.ts';
+import { describeSmallContext, isContextTooSmall, shortenModelName } from '../shared/servedModels.ts';
+import { askForModels, type EngineAnswer } from './askForModels.ts';
 import { describeComputer, readComputer, type Computer } from './computer.ts';
-import type { Engine, EngineCatalogue } from './engineCatalogue.ts';
 import { findMetNeed, isForSpecialHardware } from './hardwareMatch.ts';
-import { askForModels, type EngineAnswer, type ServedModel } from './servedModels.ts';
 
 const CHECK_TIME_LIMIT_MS = 1500;
 
@@ -108,21 +109,6 @@ export class EngineDetector {
       usableModels,
     };
   }
-}
-
-export function isContextTooSmall(model: ServedModel, minContextTokens: number): boolean {
-  return model.contextTokens !== null && model.contextTokens < minContextTokens;
-}
-
-export function describeSmallContext(model: ServedModel, minContextTokens: number): string {
-  const limit = (model.contextTokens ?? 0).toLocaleString('en-US');
-  const minimum = minContextTokens.toLocaleString('en-US');
-  return `${shortenModelName(model.name)} can read only ${limit} tokens, which is too little for the team. Start it with a context of at least ${minimum}.`;
-}
-
-export function shortenModelName(modelName: string): string {
-  const fileName = modelName.split(/[\\/]/).at(-1) ?? modelName;
-  return fileName.replace(/\.(gguf|basalt)$/i, '');
 }
 
 function describeMisfit({ needs }: Engine): Reading {

@@ -1,0 +1,40 @@
+import type { ModelProvider } from '../model.ts';
+import type { EngineDetector } from './detection/engineDetector.ts';
+import type { LocalResponse } from './shared/localHttp.ts';
+
+export type HardwareNeed = {
+  platform: string;
+  arch: string;
+  minSystemVersion?: string;
+  minAppleChip?: number;
+  nvidia?: { minComputeCapability: string; minDriverVersion: string };
+};
+
+export type EngineFacts = {
+  label: string;
+  address: string;
+  otherAddresses?: string[];
+  runsOn: HardwareNeed[];
+  strength: string;
+  needs: string;
+  howToStart: string;
+  websiteUrl: string;
+  sourceUrl: string;
+  checkedOn: string;
+};
+
+export type EngineLimits = { minContextTokens: number; maxOutputTokens: number };
+
+export type ServedModel = { name: string; contextTokens: number | null };
+
+export type ModelListReading = ServedModel[] | 'starting' | null;
+
+export type EngineConnection = {
+  modelListPath: string;
+  readModelList(response: LocalResponse): ModelListReading;
+  createProvider(engine: Engine, detector: EngineDetector, limits: EngineLimits): ModelProvider;
+};
+
+export type Engine = { id: string } & EngineFacts & EngineConnection;
+
+export type EngineCatalogue = EngineLimits & { engines: Engine[] };

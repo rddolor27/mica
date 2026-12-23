@@ -1,0 +1,4 @@
+{
+  "minContextTokens": 16384,
+  "maxOutputTokens": 8192
+}

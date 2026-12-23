@@ -1,0 +1,17 @@
+{
+  "label": "Strata",
+  "address": "http://127.0.0.1:8080",
+  "otherAddresses": ["http://127.0.0.1:47831"],
+  "runsOn": [
+    { "platform": "win32", "arch": "x64" },
+    { "platform": "linux", "arch": "x64" },
+    { "platform": "linux", "arch": "arm64" },
+    { "platform": "darwin", "arch": "arm64", "minSystemVersion": "15" }
+  ],
+  "strength": "Basalt started from this one. It works with more graphics cards, also older NVIDIA cards and AMD.",
+  "needs": "Windows with a supported NVIDIA or AMD graphics card, Linux with one of those or an Intel Arc card, or macOS 15 or newer with an Apple chip.",
+  "howToStart": "Start it from its app, or in a terminal with strata launch. Choose a context of at least 16384. It runs only its own list of models, and it shows up here after the model is loaded.",
+  "websiteUrl": "https://github.com/Niko1221/Strata",
+  "sourceUrl": "https://github.com/Niko1221/Strata/blob/main/docs/INSTALL.md",
+  "checkedOn": "2026-12-23"
+}

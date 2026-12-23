@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { arch, cpus, platform, release, totalmem, version } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { ComputerInfo, GraphicsCard } from '../../shared/engines.ts';
+import type { ComputerInfo, GraphicsCard } from '../../../shared/engines.ts';
 
 const COMMAND_TIME_LIMIT_MS = 5000;
 const CARD_FIELDS = 'name,memory.total,memory.free,compute_cap,driver_version';

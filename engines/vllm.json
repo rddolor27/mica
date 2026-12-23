@@ -1,0 +1,15 @@
+{
+  "label": "vLLM",
+  "address": "http://127.0.0.1:8000",
+  "runsOn": [
+    { "platform": "linux", "arch": "x64" },
+    { "platform": "linux", "arch": "arm64" },
+    { "platform": "darwin", "arch": "arm64", "minSystemVersion": "15" }
+  ],
+  "strength": "Made for servers that answer many people at once.",
+  "needs": "Linux, or macOS 15 or newer with an Apple chip. It does not run directly on Windows.",
+  "howToStart": "In a terminal: vllm serve MODEL --host 127.0.0.1 --max-model-len 16384 --enable-auto-tool-choice --tool-call-parser PARSER. For a model that thinks, add --reasoning-parser NAME.",
+  "websiteUrl": "https://docs.vllm.ai",
+  "sourceUrl": "https://github.com/vllm-project/vllm-metal/blob/v0.35.0/README.md",
+  "checkedOn": "2026-12-23"
+}

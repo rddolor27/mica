@@ -2,13 +2,19 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { EndState, ToolCall, Usage } from '../../shared/events.ts';
 import type { ModelEntry } from '../../shared/models.ts';
-import type { Engine } from '../engines/engineCatalogue.ts';
-import type { EngineDetector } from '../engines/engineDetector.ts';
 import type { Message, ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../model.ts';
-import { cleanErrorDetail, isRecord, isTokenCount, type JsonRecord } from './answerParts.ts';
-import { failAsServerError } from './chatFormat.ts';
-import { describeLostConnection, failAsTooLong, isContextFull } from './localFailures.ts';
-import { postLocally, type LocalResponse } from './localHttp.ts';
+import {
+  cleanErrorDetail,
+  isRecord,
+  isRecordList,
+  isTokenCount,
+  type JsonRecord,
+} from '../providers/answerParts.ts';
+import { failAsServerError } from '../providers/chatFormat.ts';
+import type { EngineDetector } from './detection/engineDetector.ts';
+import type { Engine, EngineConnection, ModelListReading } from './engine.ts';
+import { describeLostConnection, failAsTooLong, isContextFull } from './shared/localFailures.ts';
+import { postLocally, readBody, type LocalResponse } from './shared/localHttp.ts';
 
 const LABEL = 'Ollama';
 const RETRY_DELAY_MS = 2000;
@@ -21,7 +27,21 @@ type ChatAnswer = {
   usage: Usage;
 };
 
-export function createOllamaProvider(engine: Engine, detector: EngineDetector): ModelProvider {
+export const ollama: EngineConnection = {
+  modelListPath: '/api/tags',
+  readModelList: readDownloadedModels,
+  createProvider: createOllamaProvider,
+};
+
+function readDownloadedModels(response: LocalResponse): ModelListReading {
+  const models = readBody(response)?.models;
+  if (!isRecordList(models)) return null;
+  return models.flatMap(({ name }) =>
+    typeof name === 'string' ? [{ name, contextTokens: null }] : [],
+  );
+}
+
+function createOllamaProvider(engine: Engine, detector: EngineDetector): ModelProvider {
   return {
     id: engine.id,
     label: LABEL,

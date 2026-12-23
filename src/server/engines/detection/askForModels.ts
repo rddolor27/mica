@@ -1,0 +1,40 @@
+import type { Engine, ServedModel } from '../engine.ts';
+import { getLocally } from '../shared/localHttp.ts';
+
+export type EngineAnswer =
+  | { state: 'running'; address: string; models: ServedModel[] }
+  | { state: 'starting' }
+  | { state: 'silent' };
+
+export async function askForModels(
+  engine: Engine,
+  timeLimitMs: number,
+  stopSignal?: AbortSignal,
+): Promise<EngineAnswer> {
+  const timeLimit = AbortSignal.timeout(timeLimitMs);
+  const signal = stopSignal ? AbortSignal.any([stopSignal, timeLimit]) : timeLimit;
+  const answers = await Promise.all(
+    [engine.address, ...(engine.otherAddresses ?? [])].map((address) =>
+      askAddress(engine, address, signal),
+    ),
+  );
+  stopSignal?.throwIfAborted();
+  return (
+    answers.find(({ state }) => state === 'running') ??
+    answers.find(({ state }) => state === 'starting') ?? { state: 'silent' }
+  );
+}
+
+async function askAddress(
+  { modelListPath, readModelList }: Engine,
+  address: string,
+  signal: AbortSignal,
+): Promise<EngineAnswer> {
+  try {
+    const models = readModelList(await getLocally(address + modelListPath, signal));
+    if (models === 'starting') return { state: 'starting' };
+    return models ? { state: 'running', address, models } : { state: 'silent' };
+  } catch {
+    return { state: 'silent' };
+  }
+}

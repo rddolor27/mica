@@ -1,0 +1,17 @@
+{
+  "label": "LM Studio",
+  "address": "http://127.0.0.1:1234",
+  "runsOn": [
+    { "platform": "win32", "arch": "x64" },
+    { "platform": "win32", "arch": "arm64" },
+    { "platform": "darwin", "arch": "arm64", "minSystemVersion": "14" },
+    { "platform": "linux", "arch": "x64" },
+    { "platform": "linux", "arch": "arm64" }
+  ],
+  "strength": "A desktop app where you find and load models with the mouse. Free, but not open source. With its LM Link feature, a model can run on another device of yours.",
+  "needs": "Windows, Linux, or macOS 14 or newer with an Apple chip.",
+  "howToStart": "Open it, load a model with a context length of at least 16384, and start its local server. Set its context overflow to \"Stop at Limit\", or it can cut long texts without telling you.",
+  "websiteUrl": "https://lmstudio.ai/download",
+  "sourceUrl": "https://lmstudio.ai/docs/app/system-requirements",
+  "checkedOn": "2026-12-23"
+}

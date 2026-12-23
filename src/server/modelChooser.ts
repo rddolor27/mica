@@ -1,5 +1,5 @@
 import type { ModelEntry } from '../shared/models.ts';
-import type { EngineDetector } from './engines/engineDetector.ts';
+import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import type { ModelProvider } from './model.ts';
 import type { SettingsStore } from './settings.ts';
 import type { LoadedRole } from './team.ts';

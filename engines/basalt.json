@@ -1,0 +1,16 @@
+{
+  "label": "Basalt",
+  "address": "http://127.0.0.1:8080",
+  "runsOn": [
+    { "platform": "win32", "arch": "x64", "minSystemVersion": "10.0.18362", "nvidia": { "minComputeCapability": "12.0", "minDriverVersion": "580" } },
+    { "platform": "linux", "arch": "x64", "nvidia": { "minComputeCapability": "12.0", "minDriverVersion": "580" } },
+    { "platform": "win32", "arch": "arm64", "nvidia": { "minComputeCapability": "12.1", "minDriverVersion": "616" } },
+    { "platform": "linux", "arch": "arm64", "nvidia": { "minComputeCapability": "12.1", "minDriverVersion": "580" } }
+  ],
+  "strength": "Built only for new NVIDIA cards, and fast on them. Part of a big model can stay in normal memory. Its makers have not measured its quality on Windows.",
+  "needs": "An NVIDIA RTX 50 card or another Blackwell chip, driver 580 or newer, NVIDIA's cuBLAS 13 files, and Windows 10 or Linux.",
+  "howToStart": "In a terminal in its folder: .\\bin\\basalt.exe serve --config basalt_config.json. Set max-context for the model in that file to at least 16384, because its standard is 8192.",
+  "websiteUrl": "https://github.com/jesdga95/basalt",
+  "sourceUrl": "https://github.com/jesdga95/basalt/blob/main/docs/platforms.md",
+  "checkedOn": "2026-12-23"
+}

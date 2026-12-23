@@ -1,5 +1,5 @@
+import type { HardwareNeed } from '../engine.ts';
 import type { Computer, NvidiaCard } from './computer.ts';
-import type { HardwareNeed } from './engineCatalogue.ts';
 
 export function findMetNeed(needs: HardwareNeed[], computer: Computer): HardwareNeed | null {
   return needs.find((need) => isMet(need, computer)) ?? null;

@@ -1,6 +1,6 @@
-import type { Usage } from '../../shared/events.ts';
-import type { Engine } from '../engines/engineCatalogue.ts';
-import type { ModelFailure } from '../model.ts';
+import type { Usage } from '../../../shared/events.ts';
+import type { ModelFailure } from '../../model.ts';
+import type { Engine } from '../engine.ts';
 import { wasNothingListening } from './localHttp.ts';
 
 const FULL_CONTEXT_SHARE = 0.99;

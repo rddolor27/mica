@@ -76,7 +76,7 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 |---|---|
 | `roles/` | Who is on the team, their limits and their instructions |
 | `models/` | The models you can choose, with their prices and limits |
-| `engines/` | The programs that run a model on this computer, and what each one needs |
+| `engines/` | The programs that run a model on this computer: one file for each, with what it needs. `limits.json` holds what we ask of them all |
 | `src/server/` | The event log, the agent loop, the tools, the workflow and the model providers |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the office, the conversation, the settings and the microphone |
