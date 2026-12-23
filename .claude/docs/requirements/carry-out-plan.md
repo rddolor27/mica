@@ -21,7 +21,7 @@ After the owner approves a plan, the team does the work. Each task ends in a doc
 - One QA joins for every two writers, at most two.
 - The most for each role is `maxAtOnce` in `roles/team.json`.
 - Tasks that need the result of another task wait for it.
-- A model on this computer does one job at a time, so then one agent works at a time.
+- A model on this computer does one job at a time, also across ideas. The other agents wait, and waiting does not use their time limit.
 - The number is fixed when the work starts and is saved with it.
 
 ## Acceptance criteria

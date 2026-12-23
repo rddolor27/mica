@@ -175,7 +175,7 @@ function applyGoalChange(
         stage: 'paused',
         pauseReason: event.data.reason,
         pendingQuestions: null,
-        agents: { ...goal.agents, orchestrator: endHandover(goal.agents.orchestrator) },
+        agents: { ...goal.agents, orchestrator: endOpenRequest(goal.agents.orchestrator) },
         conversation: [...goal.conversation, { kind: 'paused', message: event.data.message }],
       };
 
@@ -332,6 +332,7 @@ function applyGoalChange(
         title: page.title,
         page,
         pageVersion: version,
+        failedCheckCount: goal.openCorrection === null ? goal.failedCheckCount : 0,
         openCorrection: null,
         isCheckDisputed: false,
         conversation: [
@@ -426,7 +427,12 @@ function applyGoalChange(
         stage: 'working',
         waitingTaskId: null,
         agents: endProblems(goal),
-        work: changeWorkTask(goal.work, planTaskId, (task) => ({ ...task, doer: 'nobody' })),
+        work: changeWorkTask(goal.work, planTaskId, (task) => ({
+          ...task,
+          doer: 'nobody',
+          hasFailed: false,
+          openCorrection: null,
+        })),
         conversation: [...goal.conversation, { kind: 'taskLeftOut', planTaskId, title }],
       };
     }
@@ -456,7 +462,13 @@ function applyGoalChange(
           : goal.ownerWords,
         openCorrection: null,
         openPlanCorrection: null,
-        work: goal.work?.map((task) => ({ ...task, openCorrection: null })) ?? null,
+        work:
+          goal.work?.map((task) => ({
+            ...task,
+            hasFailed: false,
+            openCorrection: null,
+            ownerWords: task.openCorrection === null ? task.ownerWords : task.ownerWords.slice(0, -1),
+          })) ?? null,
         conversation: [...goal.conversation, { kind: 'correctionWithdrawn', comment }],
       };
     }
@@ -486,15 +498,15 @@ export function isAtSpendingLimit({ stage, pauseReason }: GoalView): boolean {
 
 export function findOpenApproval(
   goal: GoalView,
-): { subject: ApprovalSubject; version: number } | null {
+): { subject: ApprovalSubject; version: number; planTaskId?: string } | null {
   if (goal.stage === 'needsApproval') return { subject: 'requirements', version: goal.pageVersion };
   if (goal.stage === 'needsPlanApproval') return { subject: 'plan', version: goal.planVersion };
   if (goal.stage === 'needsResultApproval') {
     return { subject: 'result', version: findResultVersion(goal.work ?? []) };
   }
   if (goal.stage === 'needsDocumentApproval') {
-    const { version } = findWorkTask(goal.work ?? [], goal.waitingTaskId);
-    return { subject: 'document', version };
+    const { task, version } = findWorkTask(goal.work ?? [], goal.waitingTaskId);
+    return { subject: 'document', version, planTaskId: task.id };
   }
   return null;
 }
@@ -713,8 +725,8 @@ function findAgentTimes(
   return { ...before.agentsSince, ...Object.fromEntries(changedIds.map((id) => [id, time])) };
 }
 
-function endHandover(state: AgentState): AgentState {
-  return state.activity === 'handingOver' ? RESTING : state;
+function endOpenRequest(state: AgentState): AgentState {
+  return state.activity === 'handingOver' || state.activity === 'needsOwner' ? RESTING : state;
 }
 
 function applyApprovalAnswer(
@@ -742,6 +754,7 @@ function applyApprovalAnswer(
       work: changeWorkTask(goal.work, planTaskId, (task) => ({
         ...task,
         openCorrection: comment,
+        ownerWords: [...task.ownerWords, comment],
       })),
       conversation: [
         ...goal.conversation,
@@ -760,7 +773,6 @@ function applyApprovalAnswer(
   return {
     ...goal,
     stage: 'working',
-    failedCheckCount: 0,
     openCorrection: answer.comment,
     ownerWords: [...goal.ownerWords, answer.comment],
     conversation: [...goal.conversation, { kind: 'ownerText', text: answer.comment }],

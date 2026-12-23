@@ -21,6 +21,7 @@ export type WorkTask = {
   failedCheckCount: number;
   isAccepted: boolean;
   openCorrection: string | null;
+  ownerWords: string[];
   hasFailed: boolean;
 };
 
@@ -35,6 +36,7 @@ export function createWork(plan: Plan, doers: Record<string, TaskDoer>): WorkTas
     failedCheckCount: 0,
     isAccepted: false,
     openCorrection: null,
+    ownerWords: [],
     hasFailed: false,
   }));
 }

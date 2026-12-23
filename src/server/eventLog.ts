@@ -29,6 +29,7 @@ export class EventLog {
     this.#database.exec(`
       PRAGMA locking_mode = EXCLUSIVE;
       PRAGMA journal_mode = WAL;
+      PRAGMA synchronous = NORMAL;
       CREATE TABLE IF NOT EXISTS events (
         seq INTEGER PRIMARY KEY AUTOINCREMENT,
         id TEXT NOT NULL UNIQUE,
@@ -90,6 +91,13 @@ export class EventLog {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
   }
+}
+
+export function describeSaveProblem(error: unknown): string | null {
+  const { code, errstr } = error as { code?: string; errstr?: string };
+  return code === 'ERR_SQLITE_ERROR'
+    ? `The app could not save this (${errstr}). Check the free space on the disk, then try again.`
+    : null;
 }
 
 export function describeLogProblem(filePath: string, error: unknown): string {

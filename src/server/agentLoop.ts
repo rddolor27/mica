@@ -46,23 +46,27 @@ export type AgentRun = RunRecord & {
   planTaskId: string | null;
   readGoal(): GoalView;
   findLimitProblem(maxCostUsd: number): LimitProblem | null;
+  isComputerBusy(): boolean;
   waitForFinishedCall(signal: AbortSignal): Promise<void>;
 };
 
 type RunProgress = {
   messages: Message[];
   turnCount: number;
-  toolCalls: ToolCall[];
+  finishedCalls: ToolCall[];
   openCalls: ToolCall[];
   lastEndState: EndState | null;
   answersWithoutCall: number;
+  isWaiting: boolean;
 };
 
+type TurnOutcome = 'answered' | 'waited' | RunProblem;
+
 export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promise<RunOutcome> {
-  const timeSignal = AbortSignal.timeout(findMaxDurationMs(run));
-  const signal = AbortSignal.any([stopSignal, timeSignal]);
+  let timeSignal = AbortSignal.timeout(findMaxDurationMs(run));
 
   while (true) {
+    const signal = AbortSignal.any([stopSignal, timeSignal]);
     if (stopSignal.aborted) return endRun(run, STOPPED_BY_OWNER.reason, STOPPED_BY_OWNER.message);
     if (timeSignal.aborted) {
       return endRun(run, 'timeLimit', `${run.agentName} took longer than its time limit.`);
@@ -71,7 +75,7 @@ export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promi
     const progress = rebuildRunProgress(run.log.readRun(run.runId));
     const openCall = progress.openCalls[0];
     if (openCall) {
-      if (countIdenticalCalls(progress.toolCalls, openCall) >= MAX_IDENTICAL_CALLS) {
+      if (countIdenticalCalls(progress.finishedCalls, openCall) + 1 >= MAX_IDENTICAL_CALLS) {
         return endRun(run, 'repeatedCall', `${run.agentName} kept repeating the same step.`);
       }
       const outcome = await runToolCall(run, openCall, signal);
@@ -90,8 +94,11 @@ export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promi
       );
     }
 
-    const problem = await requestModelTurn(run, progress, signal);
-    if (problem) return endRun(run, problem.reason, problem.message);
+    const turnOutcome = await requestModelTurn(run, progress, signal);
+    if (turnOutcome === 'waited') timeSignal = AbortSignal.timeout(findMaxDurationMs(run));
+    else if (turnOutcome !== 'answered') {
+      return endRun(run, turnOutcome.reason, turnOutcome.message);
+    }
   }
 }
 
@@ -115,7 +122,7 @@ async function requestModelTurn(
   run: AgentRun,
   progress: RunProgress,
   signal: AbortSignal,
-): Promise<RunProblem | null> {
+): Promise<TurnOutcome> {
   const request: ModelRequest = {
     model: run.model,
     instructions: run.role.instructions,
@@ -131,15 +138,15 @@ async function requestModelTurn(
   const startTime = new Date();
   const latestEndTime = new Date(startTime.getTime() + findMaxDurationMs(run));
   const maxCostUsd = estimateMaxCostUsd(request, startTime, latestEndTime);
-  let isWaitingForRoom = false;
-  let limitProblem = run.findLimitProblem(maxCostUsd);
-  while (limitProblem) {
-    if (!limitProblem.canPass) return limitProblem;
-    if (!isWaitingForRoom) recordWaitForRoom(run);
-    isWaitingForRoom = true;
+  const limitProblem = run.findLimitProblem(maxCostUsd);
+  if (limitProblem && !limitProblem.canPass) return limitProblem;
+  if (limitProblem || run.isComputerBusy()) {
+    const message = limitProblem
+      ? 'Waiting for room under a spending limit'
+      : 'Waiting for the model on this computer';
+    if (!progress.isWaiting) appendRunEvent(run, { type: 'run.waiting', data: { message } });
     await run.waitForFinishedCall(signal);
-    if (signal.aborted) return null;
-    limitProblem = run.findLimitProblem(maxCostUsd);
+    return 'waited';
   }
 
   const turn = progress.turnCount + 1;
@@ -154,17 +161,12 @@ async function requestModelTurn(
     const { message, endState, usage } = reply;
     const costUsd = calculateCostUsd(run.model, usage, new Date());
     appendRunEvent(run, { type: 'model.responded', data: { message, endState, usage, costUsd } });
-    return null;
+    return 'answered';
   } catch (error) {
     if (!signal.aborted) throw error;
     recordFailedCall(run, 'Stopped before the answer came.', maxCostUsd);
-    return null;
+    return 'answered';
   }
-}
-
-function recordWaitForRoom(run: AgentRun): void {
-  const message = 'Waiting for room under a spending limit';
-  appendRunEvent(run, { type: 'run.waiting', data: { message } });
 }
 
 function recordFailedCall(run: AgentRun, message: string, unconfirmedCostUsd: number): void {
@@ -273,13 +275,15 @@ function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
   const progress: RunProgress = {
     messages: [],
     turnCount: 0,
-    toolCalls: [],
+    finishedCalls: [],
     openCalls: [],
     lastEndState: null,
     answersWithoutCall: 0,
+    isWaiting: false,
   };
   let toolNames: string[] = [];
   for (const event of events) {
+    progress.isWaiting = event.type === 'run.waiting';
     if (event.type === 'run.started') {
       progress.messages.push({ role: 'user', text: event.data.taskMessage });
       toolNames = event.data.toolNames;
@@ -289,7 +293,6 @@ function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
       const usableCalls = endState === 'toolCalls' ? message.toolCalls : [];
       progress.messages.push(message);
       progress.turnCount += 1;
-      progress.toolCalls.push(...usableCalls);
       progress.openCalls.push(...usableCalls);
       progress.lastEndState = endState;
       if (endState === 'finished') {
@@ -303,6 +306,7 @@ function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
       const lastMessage = progress.messages.at(-1);
       if (lastMessage?.role === 'toolResults') lastMessage.results.push(result);
       else progress.messages.push({ role: 'toolResults', results: [result] });
+      progress.finishedCalls.push(...progress.openCalls.filter((call) => call.id === callId));
       progress.openCalls = progress.openCalls.filter((call) => call.id !== callId);
     }
   }

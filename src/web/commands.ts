@@ -17,14 +17,14 @@ export const answerApproval = (
   version: number,
   approved: boolean,
   comment: string,
-  correctedTaskId?: string,
+  planTaskId?: string,
 ) =>
   request(`/api/goals/${goalId}/approval`, {
     subject,
     version,
     approved,
     comment,
-    correctedTaskId,
+    planTaskId,
   });
 
 export const startPlan = (goalId: string) => request(`/api/goals/${goalId}/plan`, {});

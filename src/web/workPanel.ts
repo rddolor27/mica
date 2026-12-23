@@ -42,10 +42,12 @@ export function createWorkPanel(): WorkPanel {
         const key = JSON.stringify([state, version, findings, openCorrection]);
         const shown = shownTasks.get(id);
         if (shown?.key === key) continue;
+        const hadFocus = shown?.element.contains(document.activeElement);
         const element = createTask(workTask, state);
         element.open = state.look === 'needsOwner' || shown?.element.open === true;
         if (shown) shown.element.replaceWith(element);
         else list.append(element);
+        if (hadFocus) element.querySelector('summary')?.focus({ preventScroll: true });
         shownTasks.set(id, { key, element });
       }
     },

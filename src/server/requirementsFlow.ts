@@ -55,6 +55,8 @@ const CALL_ENDINGS: HarnessEvent['type'][] = [
 
 export type CommandResult = { ok: true } | { ok: false; message: string };
 
+export type TaskChoice = { planTaskId: string; doer: TaskDoer };
+
 type FinishedRun = { runId: string; outcome: RunOutcome };
 
 export class RequirementsFlow {
@@ -134,17 +136,17 @@ export class RequirementsFlow {
     return { ok: true };
   }
 
-  startWork(
-    goalId: string,
-    planVersion: number,
-    doers: Record<string, TaskDoer>,
-  ): CommandResult {
+  startWork(goalId: string, planVersion: number, choices: TaskChoice[]): CommandResult {
     const goal = this.#goals.get(goalId);
     if (goal?.stage !== 'planned' || !goal.plan || goal.planVersion !== planVersion) {
       return reject('The work needs an approved plan.');
     }
+    const doers = Object.fromEntries(choices.map(({ planTaskId, doer }) => [planTaskId, doer]));
     const undecidedTask = findUndecidedTask(goal.plan, doers);
     if (undecidedTask) return reject(`Choose who does ${undecidedTask.id}.`);
+    if (choices.length !== goal.plan.tasks.length) {
+      return reject('Name each task of the plan once, and no other task.');
+    }
     if (goal.plan.tasks.every(({ id }) => doers[id] === 'nobody')) {
       return reject('Leave at least one task in.');
     }
@@ -219,16 +221,21 @@ export class RequirementsFlow {
     version: number,
     approved: boolean,
     comment: string,
-    correctedTaskId?: string,
+    chosenTaskId?: string,
   ): CommandResult {
     const goal = this.#goals.get(goalId);
     const openApproval = goal ? findOpenApproval(goal) : null;
-    if (openApproval?.subject !== subject || openApproval.version !== version) {
+    const isOtherDocument = openApproval?.planTaskId && openApproval.planTaskId !== chosenTaskId;
+    if (
+      openApproval?.subject !== subject ||
+      openApproval.version !== version ||
+      isOtherDocument
+    ) {
       return reject('This version is not waiting for your approval anymore.');
     }
     if (!approved && comment.trim() === '') return reject('Say what should change.');
     const isResultCorrection = subject === 'result' && !approved;
-    const planTaskId = isResultCorrection ? correctedTaskId : (goal?.waitingTaskId ?? undefined);
+    const planTaskId = isResultCorrection ? chosenTaskId : openApproval.planTaskId;
     const isWrittenByTeam = goal?.work?.some(
       ({ task, doer }) => task.id === planTaskId && doer === 'writer',
     );
@@ -324,7 +331,7 @@ export class RequirementsFlow {
   #giveOutTasks(goalId: string, startAgent: (run: AgentRun) => void): RunProblem | null {
     while (true) {
       const goal = this.#readGoal(goalId);
-      const step = chooseNextStep(goal, (roleId) => this.#canStartNow(goal, roleId));
+      const step = chooseNextStep(goal);
       if (step.kind === 'wait') return null;
       if (step.kind === 'askApproval') {
         const { subject, version, planTaskId } = step;
@@ -351,15 +358,13 @@ export class RequirementsFlow {
     }
   }
 
-  #canStartNow(goal: GoalView, roleId: RoleId): boolean {
-    const chosen = this.#modelChooser.findRoleModel(this.#findRole(roleId));
-    return (
-      !chosen ||
-      !doesOneJobAtATime(chosen) ||
-      !goal.openRuns.some(({ modelId }) =>
-        doesOneJobAtATime(this.#modelChooser.findModel(modelId)),
-      )
-    );
+  #isComputerBusy(): boolean {
+    return [...this.#goals.values()]
+      .flatMap(({ openRuns }) => openRuns)
+      .some(
+        ({ openCall, modelId }) =>
+          openCall && doesOneJobAtATime(this.#modelChooser.findModel(modelId)),
+      );
   }
 
   #assignTask(
@@ -431,6 +436,7 @@ export class RequirementsFlow {
           findGoalSpending(this.#readGoal(goalId)),
           addUpDaySpending([...this.#goals.values()], findLocalDay(new Date())),
         ),
+      isComputerBusy: () => doesOneJobAtATime(chosen) && this.#isComputerBusy(),
       waitForFinishedCall: (signal) => this.#waitForFinishedCall(signal),
     };
   }

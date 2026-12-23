@@ -12,7 +12,7 @@ You need Node.js 24 or newer. There is nothing to install.
 npm start
 ```
 
-Then open http://localhost:4700. Press Ctrl+C in the terminal to stop the app. Work in progress is saved, and you can continue it after the next start.
+Then open http://localhost:4700. Keep at most five tabs of the app open: a browser allows only six connections to one address, and each tab uses one. Press Ctrl+C in the terminal to stop the app. Work in progress is saved, and you can continue it after the next start.
 
 ## The office
 
@@ -69,7 +69,7 @@ After you approve the requirements, press **Make a plan**. The orchestrator spli
 Press **Start the work** after you approve the plan. Each task ends in a document. Open **Documents** above the conversation to read and copy it.
 
 - **How many agents work depends on the plan.** Tasks that don't need each other are done at the same time, by up to three writers and two QA agents. A task that needs an earlier result waits for it. You can change the most for each role with `maxAtOnce` in `roles/team.json`.
-- **A model on this computer does one job at a time,** so then one agent works at a time.
+- **A model on this computer does one job at a time,** also when several ideas are open. The other agents wait for it, and that time does not count for their time limit.
 - **When a task needs a role that the team doesn't have,** you choose: the Writer does it, you do it yourself, or it is left out.
 - **QA checks every document.** After two failed corrections, you decide.
 - **You approve all documents at the end.** You can also choose one document and say what should change. Documents that were built on it stay as they are.

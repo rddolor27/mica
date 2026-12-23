@@ -17,6 +17,8 @@ const BLOCK_NAMES = [
   'earlier_document',
 ] as const;
 
+type BlockName = (typeof BLOCK_NAMES)[number];
+
 const START_OF_BLOCK_TAG = new RegExp(`<(?=[\\s/]*(?:${BLOCK_NAMES.join('|')})\\b)`, 'gi');
 
 const TASKS: Record<TaskKind, string> = {
@@ -25,12 +27,14 @@ const TASKS: Record<TaskKind, string> = {
   write: 'Write the requirements page. The owner has already answered your questions.',
   fix: 'QA found problems on the page. Fix the ones that are right, and leave everything else as it is.',
   revise: 'The owner wants a change to the page. Make it, and leave everything else as it is. Ask first only if you cannot tell what they want.',
-  check: 'Compare the page with what the owner said, and report every problem.',
+  check:
+    'Follow "Checking a page". Compare the page with what the owner said, and report every problem.',
   plan: 'Turn the approved requirements into a plan. When there is a correction, change the saved plan.',
   writeDocument: 'Write the document for the task below.',
   fixDocument:
     'Change your document. Fix what QA found, or do what the correction asks, and leave everything else as it is.',
-  checkDocument: 'Check the document against the task, and report every problem.',
+  checkDocument:
+    'Follow "Checking a document". Compare the document with its task, and report every problem in it. The page is approved, so use it only to compare facts.',
 };
 
 export function buildTaskMessage(
@@ -64,29 +68,37 @@ function listDocumentInputs(
   taskKind: TaskKind,
   planTaskId: string,
 ): (string | false | null)[] {
-  const { task, document, findings, openCorrection } = findWorkTask(work, planTaskId);
+  const { task, document, findings, isAccepted, openCorrection, ownerWords } = findWorkTask(
+    work,
+    planTaskId,
+  );
   const { id, title, result, doneWhen, covers, waitsFor } = task;
   return [
-    wrap('page', JSON.stringify(goal.page, null, 2)),
+    wrapData('page', goal.page),
     ...waitsFor.map((earlierId) => describeEarlierTask(findWorkTask(work, earlierId))),
-    wrap('task', JSON.stringify({ id, title, result, doneWhen, covers }, null, 2)),
-    document && wrap('document', JSON.stringify(document, null, 2)),
-    taskKind === 'fixDocument' && findings && findings.length > 0 && wrapFindings(findings),
+    wrapData('task', { id, title, result, doneWhen, covers }),
+    document && wrapData('document', document),
+    ownerWords.length > 0 && wrap('owner_words', ownerWords.join('\n\n')),
+    taskKind === 'fixDocument' &&
+      !isAccepted &&
+      findings &&
+      findings.length > 0 &&
+      wrapFindings(findings),
     openCorrection && wrap('correction', openCorrection),
   ];
 }
 
 function describeEarlierTask({ task, doer, document }: WorkTask): string {
   return document && doer !== 'nobody'
-    ? wrap('earlier_document', JSON.stringify({ task: task.id, ...document }, null, 2))
-    : `The owner left out ${task.id}, so nobody delivered this: ${task.result}`;
+    ? wrapData('earlier_document', { task: task.id, ...document })
+    : `The owner left out ${task.id}, so nobody delivered this: ${escapeTags(task.result)}`;
 }
 
 function listPlanInputs(goal: GoalView, team: LoadedRole[]): (string | null)[] {
   return [
-    wrap('page', JSON.stringify(goal.page, null, 2)),
+    wrapData('page', goal.page),
     wrap('team', team.map(({ id, canDo }) => `${id}: ${canDo}`).join('\n')),
-    goal.plan && wrap('plan', JSON.stringify(goal.plan, null, 2)),
+    goal.plan && wrapData('plan', goal.plan),
     goal.openPlanCorrection && wrap('correction', goal.openPlanCorrection),
   ];
 }
@@ -96,7 +108,7 @@ function listPageInputs(goal: GoalView, taskKind: TaskKind): (string | false | n
     wrap('owner_words', goal.ownerWords.join('\n\n')),
     goal.answers.length > 0 && wrap('answers', listAnswers(goal.answers)),
     goal.webFindings.length > 0 && describeWebFindings(goal.webFindings),
-    goal.page && wrap('page', JSON.stringify(goal.page, null, 2)),
+    goal.page && wrapData('page', goal.page),
     taskKind === 'fix' && goal.check && wrapFindings(goal.check.findings),
     goal.openCorrection && wrap('correction', goal.openCorrection),
   ];
@@ -138,6 +150,14 @@ function listAnswers(answers: Answer[]): string {
     .join('\n');
 }
 
-function wrap(name: (typeof BLOCK_NAMES)[number], content: string): string {
-  return `<${name}>\n${content.replace(START_OF_BLOCK_TAG, '\u2039')}\n</${name}>`;
+function wrapData(name: BlockName, data: unknown): string {
+  return wrap(name, JSON.stringify(data));
+}
+
+function wrap(name: BlockName, content: string): string {
+  return `<${name}>\n${escapeTags(content)}\n</${name}>`;
+}
+
+function escapeTags(text: string): string {
+  return text.replace(START_OF_BLOCK_TAG, '\u2039');
 }

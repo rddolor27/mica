@@ -18,21 +18,23 @@ type AgentRole = {
 
 export type LoadedRole = AgentRole & { instructions: string; instructionsHash: string };
 
+const ROLE_IDS: RoleId[] = ['orchestrator', 'business-analyst', 'writer', 'qa'];
+
 const teamSchema: JsonSchema = {
   type: 'array',
-  minItems: 1,
+  maxItems: ROLE_IDS.length,
   items: {
     type: 'object',
     properties: {
-      id: { type: 'string', enum: ['orchestrator', 'business-analyst', 'writer', 'qa'] },
+      id: { type: 'string', enum: ROLE_IDS },
       title: { type: 'string', minLength: 1 },
       canDo: { type: 'string', minLength: 1 },
       defaultModelId: { type: 'string', minLength: 1 },
-      maxOutputTokens: { type: 'integer' },
-      maxTurns: { type: 'integer' },
-      maxMinutes: { type: 'integer' },
-      maxWebSearches: { type: 'integer' },
-      maxAtOnce: { type: 'integer' },
+      maxOutputTokens: { type: 'integer', minimum: 1 },
+      maxTurns: { type: 'integer', minimum: 1 },
+      maxMinutes: { type: 'integer', minimum: 1 },
+      maxWebSearches: { type: 'integer', minimum: 0 },
+      maxAtOnce: { type: 'integer', minimum: 1 },
     },
     required: [
       'id',
@@ -53,7 +55,15 @@ export function loadTeam(folder: string): Map<RoleId, LoadedRole> {
   const team: unknown = JSON.parse(readFileSync(join(folder, 'team.json'), 'utf8'));
   const problem = findSchemaProblem(team, teamSchema, 'team.json');
   if (problem) throw new Error(problem);
-  return new Map((team as AgentRole[]).map((role) => [role.id, loadInstructions(folder, role)]));
+  const roles = team as AgentRole[];
+  const missingId = ROLE_IDS.find((roleId) => roles.every(({ id }) => id !== roleId));
+  if (missingId) throw new Error(`team.json has no role "${missingId}"`);
+  return new Map(roles.map((role) => [role.id, loadInstructions(folder, role)]));
+}
+
+export function describeTeamProblem(folder: string, error: unknown): string {
+  const reason = error instanceof Error ? error.message : String(error);
+  return `The app cannot read the team in ${folder}: ${reason}. Correct that file, then start the app again.`;
 }
 
 export function loadSearchInstructions(folder: string): string {

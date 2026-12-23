@@ -2,14 +2,19 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
 import { extname, join } from 'node:path';
-import type { Answer, ApprovalSubject, TaskDoer } from '../shared/events.ts';
+import type {
+  Answer,
+  ApprovalSubject,
+  EventDataByType,
+  HarnessEvent,
+} from '../shared/events.ts';
 import { MAX_PROJECT_NAME_LENGTH } from '../shared/projects.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
-import type { EventLog } from './eventLog.ts';
+import { describeSaveProblem, type EventLog } from './eventLog.ts';
 import type { ModelChooser } from './modelChooser.ts';
-import type { CommandResult, RequirementsFlow } from './requirementsFlow.ts';
+import type { CommandResult, RequirementsFlow, TaskChoice } from './requirementsFlow.ts';
 import { findSchemaProblem, type ObjectSchema } from './schema.ts';
 import { redactSecrets } from './secrets.ts';
 import { settingsSchema } from './settings.ts';
@@ -19,6 +24,13 @@ const MAX_BODY_BYTES = 500_000;
 const KEEP_ALIVE_MS = 25_000;
 const MAX_TEXT_LENGTH = 100_000;
 const OTHER_SITES = ['cross-site', 'same-site'];
+
+const UNREAD_BY_PAGE: { [T in HarnessEvent['type']]?: (keyof EventDataByType[T])[] } = {
+  'run.started': ['taskMessage', 'toolNames', 'instructionsHash'],
+  'model.responded': ['message', 'usage'],
+  'tool.requested': ['input'],
+  'tool.finished': ['resultText'],
+};
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -65,8 +77,9 @@ export function createWebServer(parts: WebParts): Server {
   return createServer((request, response) => {
     answerRequest(request, response).catch((error: unknown) => {
       console.error(error);
-      if (!response.headersSent) sendJson(response, 500, { message: 'The app had an error.' });
-      else response.end();
+      if (response.headersSent) return response.end();
+      const message = describeSaveProblem(error) ?? 'The app had an error.';
+      return sendJson(response, 500, { message });
     });
   });
 
@@ -228,7 +241,7 @@ const approvalSchema: ObjectSchema = {
     version: { type: 'integer' },
     approved: { type: 'boolean' },
     comment: ownerText,
-    correctedTaskId: taskId,
+    planTaskId: taskId,
   },
   required: ['subject', 'version', 'approved', 'comment'],
   additionalProperties: false,
@@ -294,14 +307,14 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
       {
         schema: approvalSchema,
         run(goalId, body) {
-          const { subject, version, approved, comment, correctedTaskId } = body as {
+          const { subject, version, approved, comment, planTaskId } = body as {
             subject: ApprovalSubject;
             version: number;
             approved: boolean;
             comment: string;
-            correctedTaskId?: string;
+            planTaskId?: string;
           };
-          return flow.answerApproval(goalId, subject, version, approved, comment, correctedTaskId);
+          return flow.answerApproval(goalId, subject, version, approved, comment, planTaskId);
         },
       },
     ],
@@ -310,12 +323,8 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
       {
         schema: workSchema,
         run(goalId, body) {
-          const { planVersion, doers } = body as {
-            planVersion: number;
-            doers: { planTaskId: string; doer: TaskDoer }[];
-          };
-          const doerByTask = doers.map(({ planTaskId, doer }) => [planTaskId, doer] as const);
-          return flow.startWork(goalId, planVersion, Object.fromEntries(doerByTask));
+          const { planVersion, doers } = body as { planVersion: number; doers: TaskChoice[] };
+          return flow.startWork(goalId, planVersion, doers);
         },
       },
     ],
@@ -365,8 +374,8 @@ function listServedFiles(sourceFolder: string): Map<string, string> {
 function streamEvents(request: IncomingMessage, response: ServerResponse, log: EventLog): void {
   const lastSeenSeq = Number(request.headers['last-event-id'] ?? 0) || 0;
   response.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/event-stream' });
-  const send = (event: { seq: number }) =>
-    response.write(`id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`);
+  const send = (event: HarnessEvent) =>
+    response.write(`id: ${event.seq}\ndata: ${JSON.stringify(leaveOutUnread(event))}\n\n`);
   for (const event of log.readAfter(lastSeenSeq)) send(event);
   response.write('event: caughtUp\ndata: {}\n\n');
   const unsubscribe = log.subscribe(send);
@@ -375,6 +384,12 @@ function streamEvents(request: IncomingMessage, response: ServerResponse, log: E
     unsubscribe();
     clearInterval(keepAlive);
   });
+}
+
+function leaveOutUnread(event: HarnessEvent): unknown {
+  const unread: string[] = UNREAD_BY_PAGE[event.type] ?? [];
+  const readFields = Object.entries(event.data).filter(([name]) => !unread.includes(name));
+  return { ...event, data: Object.fromEntries(readFields) };
 }
 
 async function readJsonBody(

@@ -282,7 +282,9 @@ const reportCheck: Tool = {
         items: {
           type: 'object',
           properties: {
-            where: shortText('A requirement id such as R3, a heading, or "missing".'),
+            where: shortText(
+              'On a page: the requirement id, such as R3. In a document: the heading. Or "missing".',
+            ),
             problem: shortText('What is wrong, with the words that show it.'),
           },
           required: ['where', 'problem'],

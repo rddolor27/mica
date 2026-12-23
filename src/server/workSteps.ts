@@ -33,11 +33,8 @@ export type NextStep =
   | { kind: 'askApproval'; subject: ApprovalSubject; version: number; planTaskId?: string }
   | { kind: 'askOwnerTask'; planTaskId: string };
 
-export function chooseNextStep(
-  goal: GoalView,
-  canStartNow: (roleId: RoleId) => boolean,
-): NextStep {
-  if (goal.work) return chooseWorkStep(goal, goal.work, canStartNow);
+export function chooseNextStep(goal: GoalView): NextStep {
+  if (goal.work) return chooseWorkStep(goal, goal.work);
   if (goal.openRuns.length > 0) return { kind: 'wait' };
   const taskKind = goal.isPageApproved ? choosePlanTask(goal) : choosePageTask(goal);
   if (taskKind) return { kind: 'run', taskKind, agentId: TASK_SETUPS[taskKind].roleId };
@@ -58,11 +55,7 @@ function choosePageTask(goal: GoalView): TaskKind | null {
   return goal.check.findings.length > 0 && canSendBack ? 'fix' : null;
 }
 
-function chooseWorkStep(
-  goal: GoalView,
-  work: WorkTask[],
-  canStartNow: (roleId: RoleId) => boolean,
-): NextStep {
+function chooseWorkStep(goal: GoalView, work: WorkTask[]): NextStep {
   const readyTasks = work.filter(
     (workTask) =>
       isReady(workTask, work) &&
@@ -73,7 +66,7 @@ function chooseWorkStep(
     if (!taskKind) continue;
     const { roleId } = TASK_SETUPS[taskKind];
     const agentId = findFreeAgent(goal, roleId, workTask.authorId);
-    if (agentId && canStartNow(roleId)) {
+    if (agentId) {
       return { kind: 'run', taskKind, agentId, planTaskId: workTask.task.id };
     }
   }

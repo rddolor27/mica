@@ -10,7 +10,7 @@ import { createProviders } from './providers/index.ts';
 import { RequirementsFlow } from './requirementsFlow.ts';
 import { SettingsStore } from './settings.ts';
 import { SettingsEditor } from './settingsEditor.ts';
-import { loadSearchInstructions, loadTeam } from './team.ts';
+import { describeTeamProblem, loadSearchInstructions, loadTeam } from './team.ts';
 import { createWebServer } from './web.ts';
 
 const projectFolder = resolve(import.meta.dirname, '../..');
@@ -18,7 +18,7 @@ const dataFolder = resolve(process.env.HARNESS_DATA_DIR ?? join(projectFolder, '
 const databasePath = join(dataFolder, 'harness.db');
 const port = Number(process.env.PORT ?? 4700);
 
-mkdirSync(dataFolder, { recursive: true });
+startOrExplain(() => mkdirSync(dataFolder, { recursive: true }), describeFolderProblem);
 
 const settings = new SettingsStore(join(dataFolder, 'settings.json'));
 const engineCatalogue = loadEngineCatalogue();
@@ -30,24 +30,39 @@ const modelChooser = new ModelChooser(
   settings,
 );
 const rolesFolder = join(projectFolder, 'roles');
-const team = loadTeam(rolesFolder);
-const log = useSavedWork(() => new EventLog(databasePath));
+const { team, searchInstructions } = startOrExplain(
+  () => ({
+    team: loadTeam(rolesFolder),
+    searchInstructions: loadSearchInstructions(rolesFolder),
+  }),
+  (error) => describeTeamProblem(rolesFolder, error),
+);
+const log = startOrExplain(() => new EventLog(databasePath), describeSavedWorkProblem);
 const flow = new RequirementsFlow(
   log,
   team,
   modelChooser,
   () => settings.read().limits,
-  loadSearchInstructions(rolesFolder),
+  searchInstructions,
 );
-useSavedWork(() => flow.loadSavedGoals());
+startOrExplain(() => flow.loadSavedGoals(), describeSavedWorkProblem);
 
-function useSavedWork<T>(use: () => T): T {
+function startOrExplain<T>(start: () => T, explain: (error: unknown) => string): T {
   try {
-    return use();
+    return start();
   } catch (error) {
-    console.error(describeLogProblem(databasePath, error));
+    console.error(explain(error));
     process.exit(1);
   }
+}
+
+function describeFolderProblem(error: unknown): string {
+  const reason = error instanceof Error ? error.message : String(error);
+  return `The app cannot use the data folder ${dataFolder}: ${reason}. Check that it is a folder and that you may write in it.`;
+}
+
+function describeSavedWorkProblem(error: unknown): string {
+  return describeLogProblem(databasePath, error);
 }
 
 function readTeamInfo(): TeamInfo {

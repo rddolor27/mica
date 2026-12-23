@@ -38,15 +38,19 @@ export function createDoerFields(plan: Plan, mostAtOnce: AgentCounts): DoerField
 export function createDocumentChoice(work: WorkTask[]): HTMLSelectElement {
   return createElement(
     'select',
-    { id: 'corrected-task', required: true },
+    { id: 'corrected-task', required: true, ariaLabel: 'Document to change' },
     createElement('option', { value: '', textContent: 'Choose a document' }),
-    ...work.map(({ task, document }) =>
+    ...work.map((workTask) =>
       createElement('option', {
-        value: task.id,
-        textContent: `${task.id}: ${document?.title ?? task.title}`,
+        value: workTask.task.id,
+        textContent: nameDocument(workTask),
       }),
     ),
   );
+}
+
+export function nameDocument({ task, document }: WorkTask): string {
+  return `${task.id}: ${document?.title ?? task.title}`;
 }
 
 function findPlannedDoer({ worker }: PlanTask): TaskDoer | null {

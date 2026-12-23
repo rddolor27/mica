@@ -3,7 +3,7 @@ type Described = { description?: string };
 export type JsonSchema =
   | (Described & { type: 'string'; enum?: string[]; minLength?: number; maxLength?: number })
   | (Described & { type: 'boolean' })
-  | (Described & { type: 'integer' })
+  | (Described & { type: 'integer'; minimum?: number })
   | (Described & { type: 'number' })
   | (Described & { type: 'array'; items: JsonSchema; minItems?: number; maxItems?: number })
   | ObjectSchema;
@@ -22,7 +22,7 @@ export function findSchemaProblem(value: unknown, schema: JsonSchema, place: str
     case 'boolean':
       return typeof value === 'boolean' ? null : `${place} must be true or false`;
     case 'integer':
-      return Number.isInteger(value) ? null : `${place} must be a whole number`;
+      return findIntegerProblem(value, schema, place);
     case 'number':
       return Number.isFinite(value) ? null : `${place} must be a number`;
     case 'array':
@@ -46,6 +46,15 @@ function findStringProblem(
     return `${place} is longer than ${schema.maxLength} characters`;
   }
   return null;
+}
+
+function findIntegerProblem(
+  value: unknown,
+  { minimum = -Infinity }: Extract<JsonSchema, { type: 'integer' }>,
+  place: string,
+): string | null {
+  if (!Number.isInteger(value)) return `${place} must be a whole number`;
+  return Number(value) < minimum ? `${place} must be at least ${minimum}` : null;
 }
 
 function findArrayProblem(

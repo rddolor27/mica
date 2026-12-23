@@ -27,7 +27,7 @@ import { forgetSentDraft, keepDraft, restoreDraft } from './drafts.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
 import { createProjectFields, readChosenProject } from './projectFields.ts';
 import { openDocuments } from './talkTabs.ts';
-import { createDocumentChoice, createDoerFields } from './workForms.ts';
+import { createDocumentChoice, createDoerFields, nameDocument } from './workForms.ts';
 
 const APPROVAL_TEXTS: Record<ApprovalSubject, { question: string; readFirst: string }> = {
   requirements: { question: 'Is this what you meant?', readFirst: 'Read the requirements' },
@@ -83,6 +83,7 @@ function createKey(goal: GoalView, mostAtOnce: AgentCounts): string {
     findOpenApproval(goal)?.version,
     goal.waitingTaskId,
     goal.stage === 'planned' && Object.values(mostAtOnce),
+    goal.stage === 'paused' && goal.conversation.length,
   ].join('/');
 }
 
@@ -238,18 +239,24 @@ function createQuestionField(
 
 function createApprovalForm(goal: GoalView): HTMLElement {
   const comment = createElement('textarea', { id: 'correction', rows: 3, required: true });
-  const approve = createElement('button', {
-    type: 'button',
-    className: 'button button-main',
-    textContent: 'Approve',
-  });
   const approval = findOpenApproval(goal);
   if (!approval) throw new Error('Nothing waits for an approval');
-  const { subject, version } = approval;
+  const { subject, version, planTaskId } = approval;
   const { question, readFirst } = APPROVAL_TEXTS[subject];
   const documentsByTeam = goal.work?.filter(({ doer }) => doer === 'writer') ?? [];
   const documentChoice = subject === 'result' ? createDocumentChoice(documentsByTeam) : null;
   const canChange = documentChoice === null || documentsByTeam.length > 0;
+  const waitingTask = goal.work?.find(({ task }) => task.id === planTaskId);
+  const approve = createCommandButton(
+    'Approve',
+    () => answerApproval(goal.id, subject, version, true, '', planTaskId),
+    {
+      input: comment,
+      warning:
+        'Not approved yet, because you typed a change. Press "Send the change", or empty the box and approve.',
+    },
+  );
+  approve.classList.add('button-main');
   const changeFields = [
     createElement('label', { htmlFor: 'correction', textContent: 'Or say what should change' }),
     ...(documentChoice
@@ -265,28 +272,27 @@ function createApprovalForm(goal: GoalView): HTMLElement {
     addMicrophone(comment),
     createButtonRow(createSubmitButton('Send the change', 'quiet')),
   ];
-  const form = createForm(
-    () => answerApproval(goal.id, subject, version, false, comment.value, documentChoice?.value),
+  return createForm(
+    () =>
+      answerApproval(
+        goal.id,
+        subject,
+        version,
+        false,
+        comment.value,
+        planTaskId ?? documentChoice?.value,
+      ),
     createElement('h2', { textContent: question }),
+    waitingTask !== undefined &&
+      createElement('p', { textContent: nameDocument(waitingTask) }),
     hasOpenProblems(goal, subject) &&
       createElement('p', {
         className: 'warning',
-        textContent: 'QA still sees problems. Read them above before you approve.',
+        textContent: `QA still sees problems. Read them in the ${subject === 'document' ? 'document' : 'conversation'} before you approve.`,
       }),
     createButtonRow(createReadButton(readFirst), approve),
     ...(canChange ? changeFields : []),
   );
-  approve.addEventListener('click', () => {
-    if (microphone?.keepUnfinishedWords()) return;
-    if (comment.value.trim() !== '') {
-      return showFormProblem(
-        form,
-        'Not approved yet, because you typed a change. Press "Send the change", or empty the box and approve.',
-      );
-    }
-    runCommand(form, () => answerApproval(goal.id, subject, version, true, ''));
-  });
-  return form;
 }
 
 function hasOpenProblems(goal: GoalView, subject: ApprovalSubject): boolean {
@@ -320,7 +326,11 @@ function createOwnerTaskForm(goal: GoalView, { task }: WorkTask): HTMLElement {
     addMicrophone(result),
     createButtonRow(
       createSubmitButton('Give it to the team'),
-      createCommandButton('Leave this task out', () => leaveTaskOut(goal.id, task.id)),
+      createCommandButton('Leave this task out', () => leaveTaskOut(goal.id, task.id), {
+        input: result,
+        warning:
+          'Not left out yet, because you typed a result. Press "Give it to the team", or empty the box and leave the task out.',
+      }),
     ),
   );
 }
@@ -385,9 +395,12 @@ function addMicrophone(input: HTMLTextAreaElement): HTMLElement {
   return microphone.element;
 }
 
+type TypedText = { input: HTMLTextAreaElement; warning: string };
+
 function createCommandButton(
   label: string,
   command: () => Promise<CommandReply>,
+  typedText?: TypedText,
 ): HTMLButtonElement {
   const button = createElement('button', {
     type: 'button',
@@ -395,9 +408,17 @@ function createCommandButton(
     textContent: label,
   });
   button.addEventListener('click', () => {
-    if (button.form) runCommand(button.form, command);
+    if (!button.form || (typedText && warnAboutTypedText(button.form, typedText))) return;
+    runCommand(button.form, command);
   });
   return button;
+}
+
+function warnAboutTypedText(form: HTMLFormElement, { input, warning }: TypedText): boolean {
+  if (microphone?.keepUnfinishedWords()) return true;
+  if (input.value.trim() === '') return false;
+  showFormProblem(form, warning);
+  return true;
 }
 
 type CommandReply = { ok: true } | { ok: false; message: string };
