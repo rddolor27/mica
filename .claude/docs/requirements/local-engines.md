@@ -56,6 +56,8 @@ Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes 
 
 - One idea took 62 seconds from the owner's words to the approved plan, with Granite 4.2 3B on Ollama.
 - Granite follows the form but loses content. On the test idea it forgot "no online payment" and mixed up who may see the bookings. QA on the same model did not notice. Use it to try the app, not for real requirements.
+- With llama.cpp on the processor only, the analyst asked its question and saved a good page. QA wrote more than 2,500 tokens without an end, so the test was stopped. The same QA request sent again ended correctly, twice. A whole idea in one run on llama.cpp is not checked yet.
+- On llama.cpp, Granite thinks before each answer. With `--reasoning off` a short answer took 0.7 seconds instead of 3.5.
 - The first start of a model took 51 seconds. Later answers came at about 80 tokens per second. With a game open on the same graphics card it was about 2 to 11 tokens per second.
 
 ## Known limits
