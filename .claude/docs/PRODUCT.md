@@ -4,7 +4,9 @@ This file records what the owner decided. Only the owner changes it. An open que
 
 ## The idea
 
-A company of AI agents that the owner oversees. The owner gives a goal. A main orchestrator breaks it into tasks and hands them to roles such as business analyst and QA. An office view shows each agent working, so the owner can see what is happening at a glance.
+Mica is a harness that can run every engine, or the one the owner chooses. The office at the side is for watching the agents.
+
+The agents are a company that the owner oversees. The owner gives a goal. A main orchestrator breaks it into tasks and hands them to roles such as business analyst and QA. An office view shows each agent working, so the owner can see what is happening at a glance.
 
 ## Decided (22 and 23 December 2026)
 

@@ -2,7 +2,11 @@
 
 # Mica
 
-A small company of AI agents that you oversee. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. An office on the right side of the screen shows what each agent is doing.
+Mica is an agent harness that works with 7 engines, and you choose which one to use. An engine is a program that runs AI models on your own computer. Mica knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM, and shows which ones your computer can run. It also connects to Claude, OpenAI, Gemini and DeepSeek in the cloud. You choose the model for each agent, and you can mix them.
+
+The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one.
+
+At the side is an office where you can watch the agents work.
 
 The app starts with a fake model. It is free and needs no API key, but it only repeats your sentences. Choose a real model in Settings when you are ready.
 
