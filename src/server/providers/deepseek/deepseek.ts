@@ -1,9 +1,9 @@
-import type { Usage } from '../../shared/events.ts';
-import type { ModelProvider, ModelRequest } from '../model.ts';
-import { readApiKey } from '../secrets.ts';
-import { isRecord, isTokenCount } from './answerParts.ts';
-import { buildChatParts, readChatReply } from './chatFormat.ts';
-import { postJson } from './http.ts';
+import type { Usage } from '../../../shared/events.ts';
+import type { ModelProvider, ModelRequest } from '../../model.ts';
+import { readApiKey } from '../../secrets.ts';
+import { isRecord, isTokenCount } from '../shared/answerParts.ts';
+import { buildChatParts, readChatReply } from '../shared/chatFormat.ts';
+import { postJson } from '../shared/http.ts';
 
 const LABEL = 'DeepSeek';
 const KEY_NAME = 'DEEPSEEK_API_KEY';

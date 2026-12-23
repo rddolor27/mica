@@ -8,8 +8,8 @@ import type {
   Question,
   RequirementContent,
   RequirementsPage,
-} from '../../shared/events.ts';
-import { OWNER_LEAVES_IT_TO_ANALYST } from '../../shared/events.ts';
+} from '../../../shared/events.ts';
+import { OWNER_LEAVES_IT_TO_ANALYST } from '../../../shared/events.ts';
 import type {
   Message,
   ModelProvider,
@@ -17,7 +17,7 @@ import type {
   ModelRequest,
   WebSearchReply,
   WebSearchRequest,
-} from '../model.ts';
+} from '../../model.ts';
 
 const REPLY_DELAY_MS = 1200;
 const MAX_SENTENCES = 12;

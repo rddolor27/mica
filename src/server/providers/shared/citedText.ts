@@ -1,4 +1,4 @@
-import type { WebSource } from '../../shared/events.ts';
+import type { WebSource } from '../../../shared/events.ts';
 
 export type CitedText = { text: string; sources: WebSource[] };
 

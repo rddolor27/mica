@@ -1,6 +1,6 @@
-import { isRecord } from '../providers/answerParts.ts';
-import { createChatEngine } from './shared/chatEngine.ts';
-import { readOpenAiModelList } from './shared/openAiModelList.ts';
+import { isRecord } from '../../providers/shared/answerParts.ts';
+import { createChatEngine } from '../shared/chatEngine.ts';
+import { readOpenAiModelList } from '../shared/openAiModelList.ts';
 
 const LOADING_STATUSES: unknown[] = ['starting', 'loading'];
 

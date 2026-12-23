@@ -1,11 +1,11 @@
 import type { EngineDetector } from '../engines/detection/engineDetector.ts';
 import type { EngineCatalogue } from '../engines/engine.ts';
 import type { ModelProvider } from '../model.ts';
-import { createClaudeProvider } from './claude.ts';
-import { createDeepSeekProvider } from './deepseek.ts';
-import { createFakeProvider } from './fake.ts';
-import { createGeminiProvider } from './gemini.ts';
-import { createOpenAiProvider } from './openai.ts';
+import { createClaudeProvider } from './claude/claude.ts';
+import { createDeepSeekProvider } from './deepseek/deepseek.ts';
+import { createFakeProvider } from './fake/fake.ts';
+import { createGeminiProvider } from './gemini/gemini.ts';
+import { createOpenAiProvider } from './openai/openai.ts';
 
 export function createProviders(
   fakeScenario: string,

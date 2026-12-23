@@ -1,4 +1,4 @@
-import { redactSecrets } from '../secrets.ts';
+import { redactSecrets } from '../../secrets.ts';
 
 const MAX_DETAIL_LENGTH = 400;
 

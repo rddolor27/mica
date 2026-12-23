@@ -1,5 +1,5 @@
 import type { ModelProvider } from '../model.ts';
-import type { JsonRecord } from '../providers/answerParts.ts';
+import type { JsonRecord } from '../providers/shared/answerParts.ts';
 import type { EngineDetector } from './detection/engineDetector.ts';
 import type { LocalResponse } from './shared/localHttp.ts';
 

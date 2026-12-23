@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findSchemaProblem, type JsonSchema } from '../schema.ts';
-import { basalt } from './basalt.ts';
+import { basalt } from './basalt/basalt.ts';
 import type { EngineCatalogue, EngineConnection, EngineFacts, EngineLimits } from './engine.ts';
-import { llamaCpp } from './llamaCpp.ts';
-import { lmStudio } from './lmStudio.ts';
-import { ollama } from './ollama.ts';
-import { splash } from './splash.ts';
-import { strata } from './strata.ts';
-import { vllm } from './vllm.ts';
+import { llamaCpp } from './llama-cpp/llamaCpp.ts';
+import { lmStudio } from './lm-studio/lmStudio.ts';
+import { ollama } from './ollama/ollama.ts';
+import { splash } from './splash/splash.ts';
+import { strata } from './strata/strata.ts';
+import { vllm } from './vllm/vllm.ts';
 
 const CONNECTIONS: Record<string, EngineConnection> = {
   ollama,
@@ -78,11 +78,12 @@ const limitsSchema: JsonSchema = {
   additionalProperties: false,
 };
 
-export function loadEngineCatalogue(folder: string): EngineCatalogue {
+export function loadEngineCatalogue(): EngineCatalogue {
+  const folder = import.meta.dirname;
   const limits = readChecked(join(folder, 'limits.json'), limitsSchema) as EngineLimits;
   const engines = Object.entries(CONNECTIONS).map(([id, connection]) => ({
     id,
-    ...readFacts(join(folder, `${id}.json`)),
+    ...readFacts(join(folder, id, 'engine.json')),
     ...connection,
   }));
   return { ...limits, engines };

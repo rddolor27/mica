@@ -56,7 +56,7 @@ Speaking works in an up-to-date Chrome. Press **Speak**. The first time, Chrome 
 
 ## Spending limits
 
-The app stops before it can spend more than $2 on one idea or $5 in one day. You can change both limits in Settings. Prices are in `models/`, with the source and the date they were checked.
+The app stops before it can spend more than $2 on one idea or $5 in one day. You can change both limits in Settings. Prices are in the `models.json` file of each provider, such as `src/server/providers/claude/models.json`, with the source and the date they were checked.
 
 ## Other settings
 
@@ -66,7 +66,7 @@ Set these in `.env`, or as environment variables, before you start the app.
 |---|---|---|
 | `PORT` | The port of the app | `4700` |
 | `HARNESS_DATA_DIR` | The folder for saved work | `data` |
-| `FAKE_MODEL_SCENARIO` | Makes the fake model fail on purpose. The names are in `src/server/providers/fake.ts` | `normal` |
+| `FAKE_MODEL_SCENARIO` | Makes the fake model fail on purpose. The names are in `src/server/providers/fake/fake.ts` | `normal` |
 
 The agents' instructions are in `roles/`. Restart the app after you change them.
 
@@ -75,9 +75,9 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | Folder | Content |
 |---|---|
 | `roles/` | Who is on the team, their limits and their instructions |
-| `models/` | The models you can choose, with their prices and limits |
-| `engines/` | The programs that run a model on this computer: one file for each, with what it needs. `limits.json` holds what we ask of them all |
-| `src/server/` | The event log, the agent loop, the tools, the workflow and the model providers |
+| `src/server/` | The event log, the agent loop, the tools and the workflow |
+| `src/server/providers/` | One folder for each cloud provider and the fake model: its code, and `models.json` with its models, prices and limits |
+| `src/server/engines/` | One folder for each engine on this computer: its code, and `engine.json` with what it needs. `limits.json` holds what we ask of them all |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the office, the conversation, the settings and the microphone |
 | `data/` | Your saved work and settings. It stays on this computer and out of git |

@@ -28,6 +28,6 @@ Option 1 is proposed for now.
 ## Looked again (2026-12-23)
 
 - **The office needed no drawing library.** The room and the people are drawn with the browser's own canvas.
-- **Claude, OpenAI, Gemini, DeepSeek and Ollama are called with direct web requests,** not through their SDKs. One file, `src/server/providers/http.ts`, holds the time limits, the retries and the error messages for the cloud providers.
+- **Claude, OpenAI, Gemini, DeepSeek and Ollama are called with direct web requests,** not through their SDKs. One file, `src/server/providers/shared/http.ts`, holds the time limits, the retries and the error messages for the cloud providers.
 - **The price of this:** we follow API changes ourselves. An SDK would bring them with an update. Anthropic recommends its SDK for TypeScript projects.
-- **For the owner to decide:** keep direct requests, or allow `@anthropic-ai/sdk` for Claude. Only `src/server/providers/claude.ts` would change much.
+- **For the owner to decide:** keep direct requests, or allow `@anthropic-ai/sdk` for Claude. Only `src/server/providers/claude/claude.ts` would change much.

@@ -1,5 +1,5 @@
-import type { EndState, ToolCall, Usage } from '../../shared/events.ts';
-import type { Message, ModelFailure, ModelReply, ModelRequest, ToolDescription } from '../model.ts';
+import type { EndState, ToolCall, Usage } from '../../../shared/events.ts';
+import type { Message, ModelFailure, ModelReply, ModelRequest, ToolDescription } from '../../model.ts';
 import { isRecord, parseToolArguments, type JsonRecord } from './answerParts.ts';
 
 const END_STATES = new Map<string, EndState>([

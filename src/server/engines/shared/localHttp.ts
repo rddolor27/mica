@@ -1,6 +1,6 @@
 import { request as openRequest } from 'node:http';
 import { text as readText } from 'node:stream/consumers';
-import { isRecord, parseJson, type JsonRecord } from '../../providers/answerParts.ts';
+import { isRecord, parseJson, type JsonRecord } from '../../providers/shared/answerParts.ts';
 import { joinAnswerPieces } from './answerPieces.ts';
 
 const PIECES_TYPE = 'text/event-stream';

@@ -1,5 +1,5 @@
-import type { EndState, ToolCall, Usage } from '../../shared/events.ts';
-import type { ModelEntry } from '../../shared/models.ts';
+import type { EndState, ToolCall, Usage } from '../../../shared/events.ts';
+import type { ModelEntry } from '../../../shared/models.ts';
 import type {
   Message,
   ModelErrorKind,
@@ -7,17 +7,17 @@ import type {
   ModelProvider,
   ModelReply,
   ModelRequest,
-} from '../model.ts';
-import type { JsonSchema } from '../schema.ts';
-import { readApiKey } from '../secrets.ts';
+} from '../../model.ts';
+import type { JsonSchema } from '../../schema.ts';
+import { readApiKey } from '../../secrets.ts';
 import {
   cleanErrorDetail,
   isRecord,
   isRecordList,
   isTokenCount,
   type JsonRecord,
-} from './answerParts.ts';
-import { postJson } from './http.ts';
+} from '../shared/answerParts.ts';
+import { postJson } from '../shared/http.ts';
 
 const LABEL = 'Gemini';
 const KEY_NAME = 'GEMINI_API_KEY';

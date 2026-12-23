@@ -1,4 +1,4 @@
-import { cleanErrorDetail, isRecordList, type JsonRecord } from '../../providers/answerParts.ts';
+import { cleanErrorDetail, isRecordList, type JsonRecord } from '../../providers/shared/answerParts.ts';
 import type { ModelListReading } from '../engine.ts';
 import { readBody, type LocalResponse } from './localHttp.ts';
 import { readTokenLimit } from './servedModels.ts';

@@ -1,7 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelEntry } from '../shared/models.ts';
 import { findSchemaProblem, type JsonSchema } from './schema.ts';
+
+const MODEL_FILES = '{providers,engines}/*/models.json';
 
 const text: JsonSchema = { type: 'string', minLength: 1 };
 const amount: JsonSchema = { type: 'number' };
@@ -81,10 +83,10 @@ const catalogueSchema: JsonSchema = {
 type CatalogueEntry = Omit<ModelEntry, 'pricing' | 'webSearch'> &
   Partial<Pick<ModelEntry, 'pricing' | 'webSearch'>>;
 
-export function loadModelCatalogue(folder: string): Map<string, ModelEntry> {
+export function loadModelCatalogue(): Map<string, ModelEntry> {
   const catalogue = new Map<string, ModelEntry>();
-  for (const fileName of readdirSync(folder).filter((name) => name.endsWith('.json'))) {
-    for (const model of readCatalogueFile(folder, fileName)) {
+  for (const fileName of globSync(MODEL_FILES, { cwd: import.meta.dirname }).sort()) {
+    for (const model of readCatalogueFile(fileName)) {
       if (catalogue.has(model.id)) throw new Error(`${fileName}: ${model.id} is listed twice`);
       catalogue.set(model.id, model);
     }
@@ -92,8 +94,8 @@ export function loadModelCatalogue(folder: string): Map<string, ModelEntry> {
   return catalogue;
 }
 
-function readCatalogueFile(folder: string, fileName: string): ModelEntry[] {
-  const entries: unknown = JSON.parse(readFileSync(join(folder, fileName), 'utf8'));
+function readCatalogueFile(fileName: string): ModelEntry[] {
+  const entries: unknown = JSON.parse(readFileSync(join(import.meta.dirname, fileName), 'utf8'));
   const problem = findSchemaProblem(entries, catalogueSchema, fileName);
   if (problem) throw new Error(problem);
   return (entries as CatalogueEntry[]).map((entry) => {

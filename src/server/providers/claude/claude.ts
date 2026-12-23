@@ -1,4 +1,4 @@
-import type { EndState, ToolCall, Usage } from '../../shared/events.ts';
+import type { EndState, ToolCall, Usage } from '../../../shared/events.ts';
 import type {
   Message,
   ModelFailure,
@@ -7,12 +7,12 @@ import type {
   ModelRequest,
   WebSearchReply,
   WebSearchRequest,
-} from '../model.ts';
-import type { JsonSchema, ObjectSchema } from '../schema.ts';
-import { readApiKey } from '../secrets.ts';
-import { isRecord, isRecordList, isTokenCount, type JsonRecord } from './answerParts.ts';
-import { joinCitedText, type CitedText } from './citedText.ts';
-import { postJson } from './http.ts';
+} from '../../model.ts';
+import type { JsonSchema, ObjectSchema } from '../../schema.ts';
+import { readApiKey } from '../../secrets.ts';
+import { isRecord, isRecordList, isTokenCount, type JsonRecord } from '../shared/answerParts.ts';
+import { joinCitedText, type CitedText } from '../shared/citedText.ts';
+import { postJson } from '../shared/http.ts';
 
 const LABEL = 'Claude';
 const KEY_NAME = 'ANTHROPIC_API_KEY';

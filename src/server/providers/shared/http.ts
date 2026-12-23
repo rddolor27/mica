@@ -1,5 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises';
-import type { ModelErrorKind, ModelFailure } from '../model.ts';
+import type { ModelErrorKind, ModelFailure } from '../../model.ts';
 import { cleanErrorDetail, isRecord, parseJson } from './answerParts.ts';
 
 const MAX_RETRIES = 2;

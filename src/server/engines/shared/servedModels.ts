@@ -1,4 +1,4 @@
-import { isTokenCount } from '../../providers/answerParts.ts';
+import { isTokenCount } from '../../providers/shared/answerParts.ts';
 import type { ServedModel } from '../engine.ts';
 
 export function readTokenLimit(value: unknown): number | null {

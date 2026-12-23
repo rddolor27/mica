@@ -3,7 +3,7 @@ import {
   isRecordList,
   parseJson,
   type JsonRecord,
-} from '../../providers/answerParts.ts';
+} from '../../providers/shared/answerParts.ts';
 import type { LocalResponse } from './localHttp.ts';
 
 const PIECE_PREFIX = 'data:';

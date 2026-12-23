@@ -1,8 +1,8 @@
 import type { Usage } from '../../../shared/events.ts';
 import type { ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../../model.ts';
-import { isRecord, isTokenCount } from '../../providers/answerParts.ts';
-import { buildChatParts, failAsServerError, readChatReply } from '../../providers/chatFormat.ts';
-import { findErrorDetail } from '../../providers/http.ts';
+import { isRecord, isTokenCount } from '../../providers/shared/answerParts.ts';
+import { buildChatParts, failAsServerError, readChatReply } from '../../providers/shared/chatFormat.ts';
+import { findErrorDetail } from '../../providers/shared/http.ts';
 import { askForModels, REQUEST_TIME_LIMIT_MS } from '../detection/askForModels.ts';
 import type { EngineDetector } from '../detection/engineDetector.ts';
 import type { Engine, EngineConnection, ServedModel } from '../engine.ts';

@@ -1,33 +1,33 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
-import type { EndState, ToolCall, Usage } from '../../shared/events.ts';
-import type { ModelEntry } from '../../shared/models.ts';
-import type { Message, ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../model.ts';
+import type { EndState, ToolCall, Usage } from '../../../shared/events.ts';
+import type { ModelEntry } from '../../../shared/models.ts';
+import type { Message, ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../../model.ts';
 import {
   cleanErrorDetail,
   isRecord,
   isRecordList,
   isTokenCount,
   type JsonRecord,
-} from '../providers/answerParts.ts';
-import { failAsServerError } from '../providers/chatFormat.ts';
-import { askForModels, REQUEST_TIME_LIMIT_MS } from './detection/askForModels.ts';
-import type { EngineDetector } from './detection/engineDetector.ts';
+} from '../../providers/shared/answerParts.ts';
+import { failAsServerError } from '../../providers/shared/chatFormat.ts';
+import { askForModels, REQUEST_TIME_LIMIT_MS } from '../detection/askForModels.ts';
+import type { EngineDetector } from '../detection/engineDetector.ts';
 import type {
   Engine,
   EngineConnection,
   EngineLimits,
   ModelListReading,
   ServedModel,
-} from './engine.ts';
+} from '../engine.ts';
 import {
   describeLostConnection,
   failAsNotRunning,
   failAsTooLong,
   isContextFull,
-} from './shared/localFailures.ts';
-import { postLocally, readBody, type LocalResponse } from './shared/localHttp.ts';
-import { findUnusableReason, readTokenLimit, shortenModelName } from './shared/servedModels.ts';
+} from '../shared/localFailures.ts';
+import { postLocally, readBody, type LocalResponse } from '../shared/localHttp.ts';
+import { findUnusableReason, readTokenLimit, shortenModelName } from '../shared/servedModels.ts';
 
 const LABEL = 'Ollama';
 const RETRY_DELAY_MS = 2000;

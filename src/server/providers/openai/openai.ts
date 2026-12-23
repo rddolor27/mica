@@ -1,4 +1,4 @@
-import type { EndState, ToolCall, Usage } from '../../shared/events.ts';
+import type { EndState, ToolCall, Usage } from '../../../shared/events.ts';
 import type {
   Message,
   ModelErrorKind,
@@ -9,9 +9,9 @@ import type {
   ToolDescription,
   WebSearchReply,
   WebSearchRequest,
-} from '../model.ts';
-import type { JsonSchema } from '../schema.ts';
-import { readApiKey } from '../secrets.ts';
+} from '../../model.ts';
+import type { JsonSchema } from '../../schema.ts';
+import { readApiKey } from '../../secrets.ts';
 import {
   cleanErrorDetail,
   isRecord,
@@ -19,9 +19,9 @@ import {
   isTokenCount,
   parseToolArguments,
   type JsonRecord,
-} from './answerParts.ts';
-import { joinCitedText, type CitedText } from './citedText.ts';
-import { postJson } from './http.ts';
+} from '../shared/answerParts.ts';
+import { joinCitedText, type CitedText } from '../shared/citedText.ts';
+import { postJson } from '../shared/http.ts';
 
 const LABEL = 'OpenAI';
 const KEY_NAME = 'OPENAI_API_KEY';

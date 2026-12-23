@@ -1,6 +1,6 @@
-import { createChatEngine } from './shared/chatEngine.ts';
-import { readBody, type LocalResponse } from './shared/localHttp.ts';
-import { readOpenAiModelList } from './shared/openAiModelList.ts';
+import { createChatEngine } from '../shared/chatEngine.ts';
+import { readBody, type LocalResponse } from '../shared/localHttp.ts';
+import { readOpenAiModelList } from '../shared/openAiModelList.ts';
 
 const DESKTOP_APP_PORT = '47831';
 

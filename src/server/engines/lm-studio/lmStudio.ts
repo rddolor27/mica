@@ -1,8 +1,8 @@
-import { isRecord, isRecordList, type JsonRecord } from '../providers/answerParts.ts';
-import type { ModelListReading, ServedModel } from './engine.ts';
-import { createChatEngine } from './shared/chatEngine.ts';
-import { readBody, type LocalResponse } from './shared/localHttp.ts';
-import { readTokenLimit } from './shared/servedModels.ts';
+import { isRecord, isRecordList, type JsonRecord } from '../../providers/shared/answerParts.ts';
+import type { ModelListReading, ServedModel } from '../engine.ts';
+import { createChatEngine } from '../shared/chatEngine.ts';
+import { readBody, type LocalResponse } from '../shared/localHttp.ts';
+import { readTokenLimit } from '../shared/servedModels.ts';
 
 export const lmStudio = createChatEngine({
   modelListPath: '/api/v1/models',

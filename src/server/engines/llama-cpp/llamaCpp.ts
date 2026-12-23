@@ -1,8 +1,8 @@
-import { isRecord } from '../providers/answerParts.ts';
-import { findErrorDetail } from '../providers/http.ts';
-import { createChatEngine } from './shared/chatEngine.ts';
-import type { LocalResponse } from './shared/localHttp.ts';
-import { readOpenAiModelList } from './shared/openAiModelList.ts';
+import { isRecord } from '../../providers/shared/answerParts.ts';
+import { findErrorDetail } from '../../providers/shared/http.ts';
+import { createChatEngine } from '../shared/chatEngine.ts';
+import type { LocalResponse } from '../shared/localHttp.ts';
+import { readOpenAiModelList } from '../shared/openAiModelList.ts';
 
 export const llamaCpp = createChatEngine({
   modelListPath: '/v1/models',

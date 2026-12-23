@@ -20,10 +20,10 @@ const port = Number(process.env.PORT ?? 4700);
 mkdirSync(dataFolder, { recursive: true });
 
 const settings = new SettingsStore(join(dataFolder, 'settings.json'));
-const engineCatalogue = loadEngineCatalogue(join(projectFolder, 'engines'));
+const engineCatalogue = loadEngineCatalogue();
 const engineDetector = new EngineDetector(engineCatalogue);
 const modelChooser = new ModelChooser(
-  loadModelCatalogue(join(projectFolder, 'models')),
+  loadModelCatalogue(),
   createProviders(process.env.FAKE_MODEL_SCENARIO ?? 'normal', engineCatalogue, engineDetector),
   engineDetector,
   settings,

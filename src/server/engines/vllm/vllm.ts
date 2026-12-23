@@ -1,5 +1,5 @@
-import { createChatEngine } from './shared/chatEngine.ts';
-import { readOpenAiModelList } from './shared/openAiModelList.ts';
+import { createChatEngine } from '../shared/chatEngine.ts';
+import { readOpenAiModelList } from '../shared/openAiModelList.ts';
 
 export const vllm = createChatEngine({
   modelListPath: '/v1/models',
