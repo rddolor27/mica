@@ -210,6 +210,33 @@
   color: var(--quiet);
 }
 
+.computer-facts {
+  margin-top: 10px;
+}
+
+.engine-state {
+  margin-top: 2px;
+}
+
+.provider-list a {
+  color: var(--main);
+}
+
+.engine-match {
+  color: var(--main);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.provider-list [data-engine-state='cannotRunHere'] {
+  color: var(--quiet);
+}
+
+.provider-list [data-engine-state='cannotRunHere'] .provider-label::after {
+  content: ' (off)';
+  font-weight: 400;
+}
+
 .check-result:not(:empty) {
   margin-top: 4px;
   font-weight: 600;

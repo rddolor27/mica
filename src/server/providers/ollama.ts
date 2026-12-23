@@ -1,23 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { request as openRequest } from 'node:http';
-import { delimiter, join } from 'node:path';
-import { text as readText } from 'node:stream/consumers';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { EndState, ToolCall, Usage } from '../../shared/events.ts';
 import type { ModelEntry } from '../../shared/models.ts';
+import type { Engine } from '../engines/engineCatalogue.ts';
+import type { EngineDetector } from '../engines/engineDetector.ts';
 import type { Message, ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../model.ts';
-import { cleanErrorDetail, isRecord, isTokenCount, parseJson, type JsonRecord } from './answerParts.ts';
+import { cleanErrorDetail, isRecord, isTokenCount, type JsonRecord } from './answerParts.ts';
+import { failAsServerError } from './chatFormat.ts';
+import { describeLostConnection, failAsTooLong, isContextFull } from './localFailures.ts';
+import { postLocally, type LocalResponse } from './localHttp.ts';
 
 const LABEL = 'Ollama';
-const CHAT_URL = 'http://127.0.0.1:11434/api/chat';
-const NOT_INSTALLED_TEXT = 'Ollama is not installed. Install it from https://ollama.com/download.';
-const NOT_RUNNING_TEXT =
-  'Ollama is not running. Open Ollama from the Windows Start menu, then try again.';
 const RETRY_DELAY_MS = 2000;
-const FULL_CONTEXT_SHARE = 0.99;
-
-type OllamaResponse = { status: number; value: unknown };
 
 type ChatAnswer = {
   doneReason: string;
@@ -27,53 +21,33 @@ type ChatAnswer = {
   usage: Usage;
 };
 
-export function createOllamaProvider(): ModelProvider {
+export function createOllamaProvider(engine: Engine, detector: EngineDetector): ModelProvider {
   return {
-    id: 'ollama',
+    id: engine.id,
     label: LABEL,
     isFake: false,
-    findSetupProblem: () => (isInstalled() ? null : NOT_INSTALLED_TEXT),
+    findSetupProblem: () => detector.findSetupProblem(engine.id),
     async requestReply(request) {
-      const firstReply = await requestOnce(request);
+      const firstReply = await requestOnce(engine, request);
       if (firstReply.ok || firstReply.kind !== 'serverError') return firstReply;
       await wait(RETRY_DELAY_MS, undefined, { signal: request.signal });
-      return requestOnce(request);
+      return requestOnce(engine, request);
     },
   };
 }
 
-function isInstalled(): boolean {
-  const { LOCALAPPDATA = '', PATH = '' } = process.env;
-  const folders = [join(LOCALAPPDATA, 'Programs', 'Ollama'), ...PATH.split(delimiter)];
-  return folders.some((folder) => existsSync(join(folder, 'ollama.exe')));
-}
-
-async function requestOnce(request: ModelRequest): Promise<ModelReply> {
-  let response: OllamaResponse;
+async function requestOnce(engine: Engine, request: ModelRequest): Promise<ModelReply> {
+  const url = `${engine.address}/api/chat`;
+  let response: LocalResponse;
   try {
-    response = await postChat(buildChatRequest(request), request.signal);
+    response = await postLocally(url, buildChatRequest(request), request.signal);
   } catch (error) {
     if (request.signal.aborted) throw error;
-    return describeLostConnection(error);
+    return describeLostConnection(engine, error);
   }
   return response.status === 200
     ? readReply(response.value, request.model)
     : readFailure(response, request.model);
-}
-
-function postChat(body: unknown, signal: AbortSignal): Promise<OllamaResponse> {
-  return new Promise((resolve, reject) => {
-    const headers = { 'Content-Type': 'application/json' };
-    const options = { method: 'POST', headers, agent: false, signal };
-    const request = openRequest(CHAT_URL, options, (response) => {
-      readText(response).then(
-        (text) => resolve({ status: response.statusCode ?? 0, value: parseJson(text) }),
-        reject,
-      );
-    });
-    request.on('error', reject);
-    request.end(JSON.stringify(body));
-  });
 }
 
 function buildChatRequest({ model, instructions, messages, tools, maxOutputTokens }: ModelRequest) {
@@ -124,7 +98,9 @@ function readReply(value: unknown, model: ModelEntry): ModelReply {
       `${LABEL} stopped for a reason that this app does not know: ${doneReason}.`,
     );
   }
-  if (endState === 'cutOff' && isContextFull(usage, model)) return failAsTooLong(model);
+  if (endState === 'cutOff' && isContextFull(usage, model.contextTokens)) {
+    return failAsTooLong(model.label, model.contextTokens);
+  }
   return {
     ok: true,
     message: { role: 'assistant', text, toolCalls, raw: message },
@@ -137,11 +113,6 @@ function findEndState(doneReason: string, toolCalls: ToolCall[]): EndState | nul
   if (doneReason === 'length') return 'cutOff';
   if (doneReason !== 'stop') return null;
   return toolCalls.length > 0 ? 'toolCalls' : 'finished';
-}
-
-function isContextFull(usage: Usage, { contextTokens }: ModelEntry): boolean {
-  const usedTokens = usage.inputTokens + usage.cachedInputTokens + usage.outputTokens;
-  return usedTokens >= contextTokens * FULL_CONTEXT_SHARE;
 }
 
 function readChatAnswer(value: unknown): ChatAnswer | null {
@@ -183,7 +154,7 @@ function readUsage(answer: JsonRecord): Usage | null {
     : null;
 }
 
-function readFailure({ status, value }: OllamaResponse, model: ModelEntry): ModelFailure {
+function readFailure({ status, value }: LocalResponse, model: ModelEntry): ModelFailure {
   if (status === 404) {
     return {
       ok: false,
@@ -193,7 +164,9 @@ function readFailure({ status, value }: OllamaResponse, model: ModelEntry): Mode
   }
   const detail =
     isRecord(value) && typeof value.error === 'string' ? cleanErrorDetail(value.error) : '';
-  if (/context (length|size)/i.test(detail)) return failAsTooLong(model);
+  if (/context (length|size)/i.test(detail)) {
+    return failAsTooLong(model.label, model.contextTokens);
+  }
   if (status >= 500) {
     return failAsServerError(`${LABEL} could not finish the answer (code ${status}). ${detail}`);
   }
@@ -202,26 +175,4 @@ function readFailure({ status, value }: OllamaResponse, model: ModelEntry): Mode
     kind: 'badRequest',
     message: `${LABEL} did not accept the request (code ${status}). ${detail}`,
   };
-}
-
-function describeLostConnection(error: unknown): ModelFailure {
-  if ((error as NodeJS.ErrnoException).code !== 'ECONNREFUSED') {
-    const message = `${LABEL} closed before it finished its answer. Check that it is running, then try again.`;
-    return { ok: false, kind: 'noConnection', message };
-  }
-  const message = isInstalled() ? NOT_RUNNING_TEXT : NOT_INSTALLED_TEXT;
-  return { ok: false, kind: 'notSetUp', message };
-}
-
-function failAsTooLong({ label, contextTokens }: ModelEntry): ModelFailure {
-  const limit = contextTokens.toLocaleString('en-US');
-  return {
-    ok: false,
-    kind: 'tooLong',
-    message: `This task is too long for ${label}. The task and the answer together can have at most ${limit} tokens. Choose a model that can read more for this role in Settings.`,
-  };
-}
-
-function failAsServerError(message: string): ModelFailure {
-  return { ok: false, kind: 'serverError', message };
 }

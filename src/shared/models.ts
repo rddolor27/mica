@@ -23,7 +23,7 @@ export type ModelEntry = {
   providerId: string;
   providerModelId: string;
   runsLocally: boolean;
-  contextTokens: number;
+  contextTokens: number | null;
   maxOutputTokens: number;
   pricing: Pricing | null;
   webSearch: WebSearchPrice | null;

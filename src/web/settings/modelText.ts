@@ -34,8 +34,7 @@ function describePlaceAndPrice({ runsLocally, pricing }: ModelEntry): string {
 
 export function describeReadiness({ needsKey, setupProblem }: ProviderInfo): string {
   if (!setupProblem) return needsKey ? 'Key set' : 'No key needed';
-  const status = needsKey ? 'Key not set' : 'Not ready';
-  return `${status}. ${setupProblem} Then start the app again.`;
+  return needsKey ? `Key not set. ${setupProblem} Then start the app again.` : setupProblem;
 }
 
 export function describeCheckCost(costUsd: number): string {

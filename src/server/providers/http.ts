@@ -109,7 +109,7 @@ function findErrorKind(status: number): ModelErrorKind {
   return status >= 500 ? 'serverError' : 'badRequest';
 }
 
-function findErrorDetail(value: unknown): string {
+export function findErrorDetail(value: unknown): string {
   const body: unknown = Array.isArray(value) ? value[0] : value;
   const error = isRecord(body) ? body.error : null;
   const detail = isRecord(error) ? error.message : error;

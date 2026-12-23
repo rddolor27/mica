@@ -80,11 +80,15 @@ export function createWebServer(parts: WebParts): Server {
     return answerCommand(request, response, pathname);
   }
 
-  function answerRead(request: IncomingMessage, response: ServerResponse, pathname: string): void {
+  async function answerRead(
+    request: IncomingMessage,
+    response: ServerResponse,
+    pathname: string,
+  ): Promise<void> {
     if (pathname === '/api/events') return streamEvents(request, response, parts.log);
     if (pathname === '/api/team') return sendJson(response, 200, parts.readTeamInfo());
     if (pathname === '/api/settings') {
-      return sendJson(response, 200, parts.settingsEditor.readInfo());
+      return sendJson(response, 200, await parts.settingsEditor.readInfo());
     }
     const filePath = files.get(pathname);
     if (!filePath) return sendJson(response, 404, { message: 'Not found.' });

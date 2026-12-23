@@ -34,7 +34,13 @@ Never share the `.env` file or paste a key into a chat. Git ignores the file, an
 
 ## Use a model on this computer
 
-Install [Ollama](https://ollama.com/download), download one of the models listed in Settings, and choose it there. It is free, and your text stays on this computer.
+An engine is a program that runs a model on your own computer, for free. Open **Settings** and look at **Engines on this computer**. The app checks your system and your graphics card, and turns off the engines that can't run here. It knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM.
+
+1. Install one engine from its official page. [Ollama](https://ollama.com/download) is the easiest.
+2. Start it with a model. Settings shows how. The model must be able to read at least 16,384 tokens.
+3. Open Settings again and choose the model for each role.
+
+The app never installs or starts an engine. It asks only engines on this computer.
 
 ## Make a plan
 
@@ -70,6 +76,7 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 |---|---|
 | `roles/` | Who is on the team, their limits and their instructions |
 | `models/` | The models you can choose, with their prices and limits |
+| `engines/` | The programs that run a model on this computer, and what each one needs |
 | `src/server/` | The event log, the agent loop, the tools, the workflow and the model providers |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the office, the conversation, the settings and the microphone |

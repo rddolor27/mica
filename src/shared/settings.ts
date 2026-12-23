@@ -1,3 +1,4 @@
+import type { ComputerInfo, EngineInfo } from './engines.ts';
 import type { RoleId } from './events.ts';
 import type { ModelEntry } from './models.ts';
 
@@ -23,6 +24,8 @@ export type SettingsInfo = {
   roles: RoleModel[];
   limits: SpendingLimits;
   providers: ProviderInfo[];
+  computer: ComputerInfo;
+  engines: EngineInfo[];
 };
 
 export type ConnectionCheck =
