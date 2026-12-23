@@ -1,4 +1,4 @@
-import type { Answer } from '../shared/events.ts';
+import type { Answer, ApprovalSubject } from '../shared/events.ts';
 import { request } from './requests.ts';
 
 export const createGoal = (text: string) => request<{ goalId: string }>('/api/goals', { text });
@@ -12,10 +12,13 @@ export const answerQuestions = (
 
 export const answerApproval = (
   goalId: string,
+  subject: ApprovalSubject,
   version: number,
   approved: boolean,
   comment: string,
-) => request(`/api/goals/${goalId}/approval`, { version, approved, comment });
+) => request(`/api/goals/${goalId}/approval`, { subject, version, approved, comment });
+
+export const startPlan = (goalId: string) => request(`/api/goals/${goalId}/plan`, {});
 
 export const stopGoal = (goalId: string) => request(`/api/goals/${goalId}/stop`, {});
 

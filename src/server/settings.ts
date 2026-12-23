@@ -15,6 +15,7 @@ export const settingsSchema: ObjectSchema = {
     roleModels: {
       type: 'object',
       properties: {
+        orchestrator: { type: 'string', minLength: 1 },
         'business-analyst': { type: 'string', minLength: 1 },
         qa: { type: 'string', minLength: 1 },
       },

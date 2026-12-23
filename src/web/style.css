@@ -417,6 +417,12 @@ legend {
   color: var(--quiet);
 }
 
+.panel-part + .panel-part {
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 2px solid var(--line);
+}
+
 .requirements li[data-basis='assumed'] .support strong {
   padding: 0 6px;
   border-radius: 4px;

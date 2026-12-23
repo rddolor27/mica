@@ -3,7 +3,7 @@ import type { AgentRun } from './agentLoop.ts';
 import { calculateSearchCostUsd, canFailedCallCost, estimateMaxSearchCostUsd } from './cost.ts';
 import type { WebSearchRequest } from './model.ts';
 import type { ChosenModel } from './modelChooser.ts';
-import type { RunEvent } from './tools.ts';
+import type { RunEvent } from './toolParts.ts';
 
 const MAX_SEARCHES_PER_QUESTION = 2;
 const MAX_ANSWER_TOKENS = 6000;

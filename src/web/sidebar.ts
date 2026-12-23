@@ -11,7 +11,9 @@ const STAGE_LABELS: Record<Stage, string> = {
   working: 'Working',
   needsAnswers: 'Needs your answers',
   needsApproval: 'Needs your approval',
-  approved: 'Approved',
+  approved: 'Requirements approved',
+  needsPlanApproval: 'Needs your approval',
+  planned: 'Plan approved',
   paused: 'Paused',
 };
 
@@ -31,17 +33,16 @@ export function showGoalList(goals: GoalView[], selectedId: string | null): void
 }
 
 export function showTeam(teamInfo: TeamInfo, goal: GoalView | undefined): void {
-  const members = teamInfo.members.map(({ id, title, modelLabel, needsModel }) => {
+  const members = teamInfo.members.map(({ id, title, modelLabel }) => {
     const state = goal?.agents[id] ?? RESTING;
     return createElement(
       'li',
       { data: { activity: state.activity } },
       createElement('span', { className: 'member-title', textContent: title }),
-      needsModel &&
-        createElement('span', {
-          className: 'member-model',
-          textContent: modelLabel ?? 'No model. Choose one in Settings.',
-        }),
+      createElement('span', {
+        className: 'member-model',
+        textContent: modelLabel ?? 'No model. Choose one in Settings.',
+      }),
       createElement('span', { className: 'member-detail', textContent: state.detail }),
     );
   });

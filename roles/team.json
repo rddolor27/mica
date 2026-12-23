@@ -1,7 +1,18 @@
 [
   {
+    "id": "orchestrator",
+    "title": "Orchestrator",
+    "canDo": "Plans the work and hands it out.",
+    "defaultModelId": "fake-1",
+    "maxOutputTokens": 16000,
+    "maxTurns": 4,
+    "maxMinutes": 5,
+    "maxWebSearches": 0
+  },
+  {
     "id": "business-analyst",
     "title": "Business analyst",
+    "canDo": "Asks the owner questions and writes requirements. With some models it can also look up single facts on the web.",
     "defaultModelId": "fake-1",
     "maxOutputTokens": 16000,
     "maxTurns": 12,
@@ -11,6 +22,7 @@
   {
     "id": "qa",
     "title": "QA",
+    "canDo": "Compares a requirements page with what the owner said and reports the differences.",
     "defaultModelId": "fake-1",
     "maxOutputTokens": 8000,
     "maxTurns": 4,

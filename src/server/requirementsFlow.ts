@@ -1,10 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import type { Answer, RoleId, RunEndReason, TaskKind } from '../shared/events.ts';
+import type {
+  Answer,
+  ApprovalSubject,
+  RoleId,
+  RunEndReason,
+  TaskKind,
+} from '../shared/events.ts';
 import {
   addUpDaySpending,
   applyEvent,
   findGoalSpending,
   findLocalDay,
+  findOpenApproval,
   type GoalView,
 } from '../shared/goalView.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
@@ -33,6 +40,7 @@ const TASKS: Record<TaskKind, Task> = {
     toolNames: ['search_web', 'share_understanding', 'change_requirements'],
   },
   check: { roleId: 'qa', toolNames: ['report_check'] },
+  plan: { roleId: 'orchestrator', toolNames: ['save_plan'] },
 };
 
 export type CommandResult = { ok: true } | { ok: false; message: string };
@@ -109,14 +117,30 @@ export class RequirementsFlow {
     return { ok: true };
   }
 
+  startPlan(goalId: string): CommandResult {
+    const goal = this.#goals.get(goalId);
+    if (goal?.stage !== 'approved') return reject('A plan needs approved requirements.');
+    this.#log.append({
+      type: 'plan.requested',
+      goalId,
+      runId: null,
+      roleId: null,
+      data: { pageVersion: goal.pageVersion },
+    });
+    this.#startWork(goalId);
+    return { ok: true };
+  }
+
   answerApproval(
     goalId: string,
+    subject: ApprovalSubject,
     version: number,
     approved: boolean,
     comment: string,
   ): CommandResult {
     const goal = this.#goals.get(goalId);
-    if (goal?.stage !== 'needsApproval' || goal.pageVersion !== version) {
+    const openApproval = goal ? findOpenApproval(goal) : null;
+    if (openApproval?.subject !== subject || openApproval.version !== version) {
       return reject('This version is not waiting for your approval anymore.');
     }
     if (!approved && comment.trim() === '') return reject('Say what should change.');
@@ -125,7 +149,7 @@ export class RequirementsFlow {
       goalId,
       runId: null,
       roleId: null,
-      data: { version, approved, comment: comment.trim() },
+      data: { subject, version, approved, comment: comment.trim() },
     });
     if (!approved) this.#startWork(goalId);
     return { ok: true };
@@ -182,7 +206,9 @@ export class RequirementsFlow {
         goalId,
         runId: null,
         roleId: 'orchestrator',
-        data: { version: goal.pageVersion },
+        data: goal.isPageApproved
+          ? { subject: 'plan', version: goal.planVersion }
+          : { subject: 'requirements', version: goal.pageVersion },
       });
       return null;
     }
@@ -208,7 +234,7 @@ export class RequirementsFlow {
       roleId,
       data: {
         taskKind,
-        taskMessage: buildTaskMessage(goal, taskKind, role.maxTurns),
+        taskMessage: buildTaskMessage(goal, taskKind, role.maxTurns, [...this.#team.values()]),
         toolNames: run.tools.map(({ name }) => name),
         modelId: chosen.model.id,
         instructionsHash: role.instructionsHash,
@@ -291,6 +317,7 @@ export class RequirementsFlow {
 }
 
 function chooseNextTask(goal: GoalView): TaskKind | null {
+  if (goal.isPageApproved) return goal.plan && !goal.openPlanCorrection ? null : 'plan';
   if (!goal.page) return goal.isUnderstood ? 'write' : 'understand';
   if (goal.openCorrection) return 'revise';
   if (goal.check?.version !== goal.pageVersion) return 'check';

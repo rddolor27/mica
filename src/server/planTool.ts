@@ -1,0 +1,101 @@
+import type { Plan, PlanTask, Requirement } from '../shared/events.ts';
+import type { JsonSchema } from './schema.ts';
+import { fail, shortText, succeed, type Tool } from './toolParts.ts';
+
+type PlanDraft = Omit<Plan, 'tasks'> & { tasks: Omit<PlanTask, 'id'>[] };
+
+const idList = (description: string): JsonSchema => ({
+  type: 'array',
+  maxItems: 40,
+  description,
+  items: { type: 'string', minLength: 1, maxLength: 10 },
+});
+
+export const savePlan: Tool = {
+  name: 'save_plan',
+  description:
+    'Save the complete plan. This ends your task. The tasks get the ids T1, T2 and so on, in the order of your list. A plan that leaves out a requirement is rejected.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      summary: shortText('How the work goes, in two or three plain sentences.'),
+      tasks: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 15,
+        description: 'The tasks in the order in which they can start.',
+        items: {
+          type: 'object',
+          properties: {
+            title: shortText('What is done, in one short sentence.'),
+            worker: {
+              type: 'string',
+              enum: ['business-analyst', 'qa', 'owner', 'newRole'],
+              description: 'Who does it. Use newRole when nobody on the team can do it.',
+            },
+            newRoleName: {
+              type: 'string',
+              maxLength: 60,
+              description: 'The job name for newRole, such as Researcher. Empty for the others.',
+            },
+            result: shortText('What exists when the task is finished.'),
+            doneWhen: shortText('What a person can see or try to know that it is finished.'),
+            covers: idList('The ids of the requirements that this task is for, such as R1.'),
+            waitsFor: idList('The ids of earlier tasks whose result is needed first, such as T1.'),
+          },
+          required: ['title', 'worker', 'newRoleName', 'result', 'doneWhen', 'covers', 'waitsFor'],
+          additionalProperties: false,
+        },
+      },
+      risks: {
+        type: 'array',
+        maxItems: 10,
+        description: 'What can go wrong, and what the owner can do about it now.',
+        items: shortText('One risk.'),
+      },
+    },
+    required: ['summary', 'tasks', 'risks'],
+    additionalProperties: false,
+  },
+  execute(input, { goal, record }) {
+    const { page, planVersion } = goal;
+    if (!page) return fail('There are no requirements to plan from.');
+    const draft = input as PlanDraft;
+    const plan: Plan = {
+      ...draft,
+      tasks: draft.tasks.map((task, index) => ({ id: `T${index + 1}`, ...task })),
+    };
+    const problems = [
+      ...plan.tasks.flatMap((task, index) =>
+        findTaskProblems(task, plan.tasks.slice(0, index), page.requirements),
+      ),
+      ...findForgottenRequirements(plan.tasks, page.requirements),
+    ];
+    if (problems.length > 0) return fail(`Not saved. ${problems.join(' ')}`);
+    record({ type: 'plan.saved', data: { version: planVersion + 1, plan } });
+    return succeed('Saved.', { completesRun: true });
+  },
+};
+
+function findTaskProblems(
+  { id, worker, newRoleName, covers, waitsFor }: PlanTask,
+  earlierTasks: PlanTask[],
+  requirements: Requirement[],
+): string[] {
+  const unknownRequirement = covers.find(
+    (requirementId) => !requirements.some((requirement) => requirement.id === requirementId),
+  );
+  const lateTask = waitsFor.find((taskId) => !earlierTasks.some((task) => task.id === taskId));
+  return [
+    unknownRequirement && `${id} is for ${unknownRequirement}, but there is no such requirement.`,
+    lateTask &&
+      `${id} waits for ${lateTask}, but a task can wait only for tasks that come before it in the list.`,
+    worker === 'newRole' && newRoleName.trim() === '' && `${id} needs a newRoleName.`,
+  ].filter((problem) => typeof problem === 'string');
+}
+
+function findForgottenRequirements(tasks: PlanTask[], requirements: Requirement[]): string[] {
+  const coveredIds = new Set(tasks.flatMap(({ covers }) => covers));
+  const forgottenIds = requirements.map(({ id }) => id).filter((id) => !coveredIds.has(id));
+  return forgottenIds.length > 0 ? [`No task is for ${forgottenIds.join(', ')}.`] : [];
+}

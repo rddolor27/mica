@@ -1,7 +1,10 @@
 import type {
   Answer,
+  ApprovalSubject,
+  EventDataByType,
   Finding,
   HarnessEvent,
+  Plan,
   Question,
   RequirementsPage,
   RoleId,
@@ -35,10 +38,19 @@ export type ConversationItem =
   | { kind: 'pageSaved'; version: number; requirementCount: number }
   | { kind: 'pageChecked'; version: number; findings: Finding[] }
   | { kind: 'pageKept'; reason: string }
-  | { kind: 'approved'; version: number }
+  | { kind: 'planRequested' }
+  | { kind: 'planSaved'; version: number; taskCount: number }
+  | { kind: 'approved'; subject: ApprovalSubject; version: number }
   | { kind: 'paused'; message: string };
 
-export type Stage = 'working' | 'needsAnswers' | 'needsApproval' | 'approved' | 'paused';
+export type Stage =
+  | 'working'
+  | 'needsAnswers'
+  | 'needsApproval'
+  | 'approved'
+  | 'needsPlanApproval'
+  | 'planned'
+  | 'paused';
 
 type OpenRun = { runId: string; roleId: RoleId; taskKind: TaskKind; modelId: string };
 
@@ -63,6 +75,10 @@ export type GoalView = {
   isCheckDisputed: boolean;
   failedCheckCount: number;
   openCorrection: string | null;
+  isPageApproved: boolean;
+  plan: Plan | null;
+  planVersion: number;
+  openPlanCorrection: string | null;
   agents: Record<RoleId, AgentState>;
   modelCallCount: number;
   openModelCall: { day: string; maxCostUsd: number } | null;
@@ -86,6 +102,7 @@ const TOOL_STATES: Record<string, AgentState> = {
   change_requirements: { activity: 'writing', detail: 'Changing the requirements' },
   keep_page: { activity: 'writing', detail: 'Explaining why QA is wrong' },
   report_check: { activity: 'checking', detail: 'Writing down what it found' },
+  save_plan: { activity: 'writing', detail: 'Writing the plan' },
 };
 
 const FINISHED_DETAILS: Record<TaskKind, string> = {
@@ -94,6 +111,7 @@ const FINISHED_DETAILS: Record<TaskKind, string> = {
   fix: 'Answered QA',
   revise: 'Changed what you asked for',
   check: 'Checked the requirements',
+  plan: 'Made the plan',
 };
 
 export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): GoalView {
@@ -106,11 +124,33 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
         ...goal,
         stage: 'paused',
         pendingQuestions: null,
-        agents: { ...goal.agents, orchestrator: RESTING },
+        agents: { ...goal.agents, orchestrator: endHandover(goal.agents.orchestrator) },
         conversation: [...goal.conversation, { kind: 'paused', message: event.data.message }],
       };
 
+    case 'plan.requested':
+      return {
+        ...goal,
+        stage: 'working',
+        conversation: [...goal.conversation, { kind: 'planRequested' }],
+      };
+
+    case 'plan.saved': {
+      const { version, plan } = event.data;
+      return {
+        ...goal,
+        plan,
+        planVersion: version,
+        openPlanCorrection: null,
+        conversation: [
+          ...goal.conversation,
+          { kind: 'planSaved', version, taskCount: plan.tasks.length },
+        ],
+      };
+    }
+
     case 'task.assigned':
+      if (event.data.toRoleId === 'orchestrator') return { ...goal, stage: 'working' };
       return {
         ...goal,
         stage: 'working',
@@ -253,11 +293,13 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
         conversation: [...goal.conversation, { kind: 'pageKept', reason: event.data.reason }],
       };
 
-    case 'approval.requested':
-      return withAgentState({ ...goal, stage: 'needsApproval' }, 'orchestrator', {
+    case 'approval.requested': {
+      const stage = event.data.subject === 'plan' ? 'needsPlanApproval' : 'needsApproval';
+      return withAgentState({ ...goal, stage }, 'orchestrator', {
         activity: 'needsOwner',
         detail: 'Needs your approval',
       });
+    }
 
     case 'approval.answered':
       return applyApprovalAnswer(goal, event.data);
@@ -274,7 +316,15 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
 }
 
 export function needsOwner(goal: GoalView): boolean {
-  return goal.stage === 'needsAnswers' || goal.stage === 'needsApproval';
+  return goal.stage === 'needsAnswers' || findOpenApproval(goal) !== null;
+}
+
+export function findOpenApproval(
+  goal: GoalView,
+): { subject: ApprovalSubject; version: number } | null {
+  if (goal.stage === 'needsApproval') return { subject: 'requirements', version: goal.pageVersion };
+  if (goal.stage === 'needsPlanApproval') return { subject: 'plan', version: goal.planVersion };
+  return null;
 }
 
 export function collectQuotableWords(goal: GoalView): string[] {
@@ -332,6 +382,10 @@ function createGoalView(id: string, text: string): GoalView {
     isCheckDisputed: false,
     failedCheckCount: 0,
     openCorrection: null,
+    isPageApproved: false,
+    plan: null,
+    planVersion: 0,
+    openPlanCorrection: null,
     agents: { orchestrator: RESTING, 'business-analyst': RESTING, qa: RESTING },
     modelCallCount: 0,
     openModelCall: null,
@@ -382,8 +436,15 @@ function withAgentState(
   return { ...goal, agents: { ...goal.agents, [roleId]: state } };
 }
 
+function endHandover(state: AgentState): AgentState {
+  return state.activity === 'handingOver' ? RESTING : state;
+}
+
 function describeModelWait(goal: GoalView, turn: number): AgentState {
   if (turn > 1) return { activity: 'thinking', detail: 'Thinking' };
+  if (goal.openRun?.taskKind === 'plan') {
+    return { activity: 'reading', detail: 'Reading the approved requirements' };
+  }
   if (goal.openRun?.taskKind === 'check') {
     return { activity: 'checking', detail: 'Comparing the page with your words' };
   }
@@ -404,14 +465,24 @@ function describeEndedRun(goal: GoalView, reason: RunEndReason): AgentState {
 
 function applyApprovalAnswer(
   goal: GoalView,
-  answer: { version: number; approved: boolean; comment: string },
+  answer: EventDataByType['approval.answered'],
 ): GoalView {
+  const { subject = 'requirements', version } = answer;
   if (answer.approved) {
     return {
       ...goal,
-      stage: 'approved',
+      stage: subject === 'plan' ? 'planned' : 'approved',
+      isPageApproved: true,
       agents: { orchestrator: RESTING, 'business-analyst': RESTING, qa: RESTING },
-      conversation: [...goal.conversation, { kind: 'approved', version: answer.version }],
+      conversation: [...goal.conversation, { kind: 'approved', subject, version }],
+    };
+  }
+  if (subject === 'plan') {
+    return {
+      ...goal,
+      stage: 'working',
+      openPlanCorrection: answer.comment,
+      conversation: [...goal.conversation, { kind: 'ownerText', text: answer.comment }],
     };
   }
   return {

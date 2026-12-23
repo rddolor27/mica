@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
 import { extname, join } from 'node:path';
-import type { Answer } from '../shared/events.ts';
+import type { Answer, ApprovalSubject } from '../shared/events.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
@@ -173,11 +173,12 @@ const answersSchema: ObjectSchema = {
 const approvalSchema: ObjectSchema = {
   type: 'object',
   properties: {
+    subject: { type: 'string', enum: ['requirements', 'plan'] },
     version: { type: 'integer' },
     approved: { type: 'boolean' },
     comment: ownerText,
   },
-  required: ['version', 'approved', 'comment'],
+  required: ['subject', 'version', 'approved', 'comment'],
   additionalProperties: false,
 };
 
@@ -238,15 +239,17 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
       {
         schema: approvalSchema,
         run(goalId, body) {
-          const { version, approved, comment } = body as {
+          const { subject, version, approved, comment } = body as {
+            subject: ApprovalSubject;
             version: number;
             approved: boolean;
             comment: string;
           };
-          return flow.answerApproval(goalId, version, approved, comment);
+          return flow.answerApproval(goalId, subject, version, approved, comment);
         },
       },
     ],
+    ['plan', { schema: emptySchema, run: (goalId) => flow.startPlan(goalId) }],
     ['stop', { schema: emptySchema, run: (goalId) => flow.stopGoal(goalId) }],
     ['resume', { schema: emptySchema, run: (goalId) => flow.resumeGoal(goalId) }],
   ]);

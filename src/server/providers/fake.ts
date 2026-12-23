@@ -3,6 +3,8 @@ import { setTimeout as wait } from 'node:timers/promises';
 import type {
   Answer,
   Finding,
+  Plan,
+  PlanTask,
   Question,
   RequirementContent,
   RequirementsPage,
@@ -82,6 +84,14 @@ const scenarios: Record<string, Scenario> = {
     offers(request, 'search_web') && !hasFailedCall(request)
       ? callTool('search_web', { question: 'Who is someone@example.com?' })
       : answerFromTemplate(request),
+  forgetsRequirement: (request) =>
+    offers(request, 'save_plan') && !hasFailedCall(request)
+      ? callTool('save_plan', changeFirstTask(request, { covers: [] }))
+      : answerFromTemplate(request),
+  plansInCircle: (request) =>
+    offers(request, 'save_plan') && !hasFailedCall(request)
+      ? callTool('save_plan', changeFirstTask(request, { waitsFor: ['T2'] }))
+      : answerFromTemplate(request),
   searchFails: answerFromTemplate,
   searchFindsNothing: answerFromTemplate,
   searchHangs: answerFromTemplate,
@@ -140,6 +150,7 @@ function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {
 }
 
 function answerFromTemplate(request: ModelRequest): ModelReply {
+  if (offers(request, 'save_plan')) return callTool('save_plan', makePlan(request));
   if (offers(request, 'report_check')) return checkPage(request);
   if (offers(request, 'change_requirements')) return changePage(request);
   const hasShared = request.messages.some((message) => message.role === 'toolResults');
@@ -249,6 +260,73 @@ function changePage(request: ModelRequest): ModelReply {
     })),
     remove: [],
   });
+}
+
+type FakePlan = Omit<Plan, 'tasks'> & { tasks: Omit<PlanTask, 'id'>[] };
+
+function makePlan(request: ModelRequest): FakePlan {
+  const requirementIds = readPage(request.messages).requirements.map(({ id }) => id);
+  const [savedPlan] = readBlocks(request.messages, 'plan').map((block) => JSON.parse(block) as Plan);
+  const savedTasks = savedPlan?.tasks.map(({ id: _id, ...task }) => task);
+  const corrections = readBlocks(request.messages, 'correction').flatMap(splitIntoSentences);
+  return {
+    summary:
+      'This is the fake model. It made a plan with fixed steps. A real model plans the work that your idea needs.',
+    tasks: [
+      ...(savedTasks ?? createFixedTasks(requirementIds)),
+      ...corrections.map((correction) => ({
+        title: capitalize(correction),
+        worker: 'owner' as const,
+        newRoleName: '',
+        result: 'What you asked for in your correction.',
+        doneWhen: describeProof(correction),
+        covers: requirementIds.slice(0, 1),
+        waitsFor: [],
+      })),
+    ],
+    risks: ['The fake model cannot see real risks. Choose a real model in Settings.'],
+  };
+}
+
+function createFixedTasks(requirementIds: string[]): FakePlan['tasks'] {
+  return [
+    {
+      title: 'Find out how others solve this.',
+      worker: 'newRole',
+      newRoleName: 'Researcher',
+      result: 'A short list of examples with their sources.',
+      doneWhen: 'You can open each example.',
+      covers: requirementIds.slice(0, 1),
+      waitsFor: [],
+    },
+    {
+      title: 'Make the first version.',
+      worker: 'newRole',
+      newRoleName: 'Maker',
+      result: 'A first version that you can try.',
+      doneWhen: 'Every requirement can be tried once.',
+      covers: requirementIds,
+      waitsFor: ['T1'],
+    },
+    {
+      title: 'Try the first version and decide.',
+      worker: 'owner',
+      newRoleName: '',
+      result: 'Your decision, or a list of changes.',
+      doneWhen: 'You have said yes, or what should change.',
+      covers: requirementIds,
+      waitsFor: ['T2'],
+    },
+  ];
+}
+
+function changeFirstTask(
+  request: ModelRequest,
+  change: Partial<FakePlan['tasks'][number]>,
+): FakePlan {
+  const plan = makePlan(request);
+  const [firstTask] = plan.tasks;
+  return firstTask ? { ...plan, tasks: [{ ...firstTask, ...change }] } : plan;
 }
 
 function complainAboutFirst(request: ModelRequest): ModelReply | null {

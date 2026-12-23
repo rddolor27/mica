@@ -41,15 +41,11 @@ function readTeamInfo(): TeamInfo {
     chosen: modelChooser.findRoleModel(role),
   }));
   return {
-    members: [
-      { id: 'orchestrator', title: 'Orchestrator', modelLabel: null, needsModel: false },
-      ...roles.map(({ role, chosen }) => ({
-        id: role.id,
-        title: role.title,
-        modelLabel: chosen?.model.label ?? null,
-        needsModel: true,
-      })),
-    ],
+    members: roles.map(({ role, chosen }) => ({
+      id: role.id,
+      title: role.title,
+      modelLabel: chosen?.model.label ?? null,
+    })),
     usesFakeModel: roles.some(({ chosen }) => chosen?.provider.isFake),
     limits: settings.read().limits,
   };

@@ -178,7 +178,8 @@ function drawSign(brush: Brush, agent: AgentPicture, colours: RoomColours): void
   const centre = agent.walk?.centre ?? agent.centre;
   switch (activity) {
     case 'resting':
-      return drawSleepMark(brush, centre + 9, 33, colours);
+      if (!agent.walk) drawSleepMark(brush, centre + 9, 33, colours);
+      return;
     case 'searching':
       return drawSearchBubble(brush, centre + 11, 20 + beat(400, 2), colours);
     case 'thinking':

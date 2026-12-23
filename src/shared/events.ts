@@ -1,6 +1,8 @@
 export type RoleId = 'orchestrator' | 'business-analyst' | 'qa';
 
-export type TaskKind = 'understand' | 'write' | 'fix' | 'revise' | 'check';
+export type TaskKind = 'understand' | 'write' | 'fix' | 'revise' | 'check' | 'plan';
+
+export type ApprovalSubject = 'requirements' | 'plan';
 
 export type Question = { question: string; why: string; suggestions: string[] };
 
@@ -33,6 +35,19 @@ export type WebSource = { title: string; url: string };
 export type WebFinding = { question: string; text: string; sources: WebSource[] };
 
 export type Finding = { where: string; problem: string };
+
+export type PlanTask = {
+  id: string;
+  title: string;
+  worker: 'business-analyst' | 'qa' | 'owner' | 'newRole';
+  newRoleName: string;
+  result: string;
+  doneWhen: string;
+  covers: string[];
+  waitsFor: string[];
+};
+
+export type Plan = { summary: string; tasks: PlanTask[]; risks: string[] };
 
 export type ToolCall = { id: string; name: string; input: unknown };
 
@@ -102,8 +117,15 @@ export type EventDataByType = {
   'page.saved': { version: number; page: RequirementsPage };
   'page.checked': { version: number; findings: Finding[] };
   'page.kept': { version: number; reason: string };
-  'approval.requested': { version: number };
-  'approval.answered': { version: number; approved: boolean; comment: string };
+  'plan.requested': { pageVersion: number };
+  'plan.saved': { version: number; plan: Plan };
+  'approval.requested': { version: number; subject?: ApprovalSubject };
+  'approval.answered': {
+    version: number;
+    approved: boolean;
+    comment: string;
+    subject?: ApprovalSubject;
+  };
   'run.ended': { reason: RunEndReason; message: string };
 };
 

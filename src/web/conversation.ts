@@ -104,8 +104,17 @@ function createConversationItem(item: ConversationItem): HTMLElement {
         createElement('p', { textContent: item.reason }),
       );
 
+    case 'planRequested':
+      return createNote('You', 'Asked for a plan.');
+
+    case 'planSaved':
+      return createNote(
+        'Orchestrator',
+        `Saved version ${item.version} of the plan with ${countOf(item.taskCount, 'task')}.`,
+      );
+
     case 'approved':
-      return createNote('You', `Approved version ${item.version}.`);
+      return createNote('You', `Approved version ${item.version} of the ${item.subject}.`);
 
     case 'paused':
       return createNote('Paused', item.message);

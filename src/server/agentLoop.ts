@@ -7,7 +7,7 @@ import type { EventLog } from './eventLog.ts';
 import type { Message, ModelProvider, ModelRequest } from './model.ts';
 import { findSchemaProblem } from './schema.ts';
 import type { LoadedRole } from './team.ts';
-import type { RunEvent, Tool, ToolOutcome } from './tools.ts';
+import type { RunEvent, Tool, ToolOutcome } from './toolParts.ts';
 import { searchWeb } from './webSearch.ts';
 
 const MAX_IDENTICAL_CALLS = 3;

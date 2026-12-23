@@ -1,6 +1,6 @@
 # Agent harness
 
-A small company of AI agents that you oversee. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. An office shows what each agent is doing.
+A small company of AI agents that you oversee. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator can make a plan. An office shows what each agent is doing.
 
 The app starts with a fake model. It is free and needs no API key, but it only repeats your sentences. Choose a real model in Settings when you are ready.
 
@@ -28,13 +28,17 @@ Then open http://localhost:4700. Press Ctrl+C in the terminal to stop the app. W
 
 3. Start the app again and open **Settings**. The provider now says "Key set".
 4. Press **Check connection**. It sends one very short request, which can cost a tiny amount.
-5. Choose the model for the business analyst and for QA, then save.
+5. Choose the model for the orchestrator, the business analyst and QA, then save.
 
 Never share the `.env` file or paste a key into a chat. Git ignores the file, and the app never shows a key on the screen or saves it with your work.
 
 ## Use a model on this computer
 
 Install [Ollama](https://ollama.com/download), download one of the models listed in Settings, and choose it there. It is free, and your text stays on this computer.
+
+## Make a plan
+
+After you approve the requirements, press **Make a plan**. The orchestrator splits the work into tasks: who does each one, what it delivers and which requirements it is for. You approve the plan or say what should change. The app saves the plan, but the team can't carry it out yet.
 
 ## Web search
 

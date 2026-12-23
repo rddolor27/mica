@@ -1,8 +1,6 @@
 import type {
   Finding,
-  HarnessEvent,
   LeftOut,
-  NewEvent,
   Requirement,
   RequirementContent,
   RequirementsPage,
@@ -10,37 +8,17 @@ import type {
 } from '../shared/events.ts';
 import { collectQuotableWords, type GoalView } from '../shared/goalView.ts';
 import { splitAtSources } from '../shared/webSources.ts';
-import type { ToolDescription } from './model.ts';
-import { describeOwnerAnswer, describeWebFindings } from './taskMessage.ts';
+import { savePlan } from './planTool.ts';
 import type { JsonSchema } from './schema.ts';
-import type { WebSearchOutcome } from './webSearch.ts';
-
-export type ToolOutcome =
-  | { status: 'waitingForOwner' }
-  | { status: 'finished'; succeeded: boolean; resultText: string; completesRun: boolean };
-
-export type ToolContext = {
-  callId: string;
-  goal: GoalView;
-  runEvents: HarnessEvent[];
-  record(event: RunEvent): void;
-  searchWeb(question: string): Promise<WebSearchOutcome>;
-};
-
-type WithoutOrigin<T> = T extends unknown ? Omit<T, 'goalId' | 'runId' | 'roleId'> : never;
-
-export type RunEvent = WithoutOrigin<NewEvent>;
-
-export type Tool = ToolDescription & {
-  execute(input: unknown, context: ToolContext): ToolOutcome | Promise<ToolOutcome>;
-};
-
-const shortText = (description: string): JsonSchema => ({
-  type: 'string',
-  minLength: 1,
-  maxLength: 600,
-  description,
-});
+import { describeOwnerAnswer, describeWebFindings } from './taskMessage.ts';
+import {
+  fail,
+  shortText,
+  succeed,
+  type Tool,
+  type ToolContext,
+  type ToolOutcome,
+} from './toolParts.ts';
 
 const requirementProperties: Record<string, JsonSchema> = {
   text: shortText('One thing the result must do, in one plain sentence.'),
@@ -323,6 +301,7 @@ export const tools = [
   changeRequirements,
   keepPage,
   reportCheck,
+  savePlan,
 ];
 
 type RequirementsChange = {
@@ -407,12 +386,4 @@ function normalizeQuote(text: string): string {
     .replace(/[\u201c\u201d]/g, '"')
     .replace(/\s+/g, ' ')
     .replace(/^["'\s.\u2026]+|["'\s.\u2026]+$/g, '');
-}
-
-function succeed(resultText: string, { completesRun } = { completesRun: false }): ToolOutcome {
-  return { status: 'finished', succeeded: true, resultText, completesRun };
-}
-
-function fail(resultText: string): ToolOutcome {
-  return { status: 'finished', succeeded: false, resultText, completesRun: false };
 }

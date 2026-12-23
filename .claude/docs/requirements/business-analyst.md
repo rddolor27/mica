@@ -69,10 +69,11 @@ Checked with the fake model on 23 December 2026: the points with a mark. The oth
 3. The microphone. **Built, not yet tried with a real voice.**
 4. The pixel office for these three roles. **Done.**
 5. Web search for the analyst. **Built for Claude and OpenAI, not yet used with a real key.** Details: `analyst-web-search.md`.
+6. A plan from the approved requirements. **Built, not yet used with a real key.** Details: `plan-from-requirements.md`.
 
 ## Out of scope
 
-Attached files, other roles, planning or building from the approved requirements, phone access, and a conversation where the analyst speaks back.
+Attached files, other roles, carrying out the approved plan, phone access, and a conversation where the analyst speaks back.
 
 ## Speech to text
 

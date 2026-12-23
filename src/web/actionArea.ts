@@ -1,15 +1,27 @@
-import type { Answer, Question } from '../shared/events.ts';
+import type { Answer, ApprovalSubject, Question, RoleId } from '../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../shared/events.ts';
-import type { GoalView } from '../shared/goalView.ts';
+import { findOpenApproval, type GoalView } from '../shared/goalView.ts';
 import {
   answerApproval,
   answerQuestions,
   createGoal,
   resumeGoal,
+  startPlan,
   stopGoal,
 } from './commands.ts';
 import { createElement, findElement } from './dom.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
+
+const ROLE_TITLES: Record<RoleId, string> = {
+  orchestrator: 'Orchestrator',
+  'business-analyst': 'Business analyst',
+  qa: 'QA',
+};
+
+const APPROVAL_QUESTIONS: Record<ApprovalSubject, string> = {
+  requirements: 'Is this what you meant?',
+  plan: 'Do you agree with this plan?',
+};
 
 let shownKey = '';
 let microphone: Microphone | null = null;
@@ -19,7 +31,7 @@ export function showActionArea(
   openGoal: (goalId: string) => void,
 ): void {
   const key = goal
-    ? [goal.id, goal.stage, goal.pendingQuestions?.callId, goal.pageVersion].join('/')
+    ? [goal.id, goal.stage, goal.pendingQuestions?.callId, goal.pageVersion, goal.planVersion].join('/')
     : 'new idea';
   const container = findElement('action-area');
   if (key !== shownKey) {
@@ -48,14 +60,18 @@ function createActions(
         ? [createQuestionForm(goal, goal.pendingQuestions.callId, goal.pendingQuestions.questions)]
         : [];
     case 'needsApproval':
+    case 'needsPlanApproval':
       return [createApprovalForm(goal)];
     case 'paused':
       return [createPausedBar(goal)];
     case 'approved':
+      return [createPlanStarter(goal)];
+    case 'planned':
       return [
         createElement('p', {
           className: 'quiet',
-          textContent: 'These requirements are approved. Planning the work comes in a later version.',
+          textContent:
+            'The plan is approved and saved. The team cannot carry it out yet. That comes in a later version.',
         }),
       ];
   }
@@ -175,11 +191,15 @@ function createApprovalForm(goal: GoalView): HTMLElement {
     className: 'button button-main',
     textContent: 'Approve',
   });
+  const approval = findOpenApproval(goal);
+  if (!approval) throw new Error('Nothing waits for an approval');
+  const { subject, version } = approval;
   const unresolvedCount = goal.check?.findings.length ?? 0;
   const form = createForm(
-    () => answerApproval(goal.id, goal.pageVersion, false, comment.value),
-    createElement('h2', { textContent: 'Is this what you meant?' }),
-    unresolvedCount > 0 &&
+    () => answerApproval(goal.id, subject, version, false, comment.value),
+    createElement('h2', { textContent: APPROVAL_QUESTIONS[subject] }),
+    subject === 'requirements' &&
+      unresolvedCount > 0 &&
       createElement('p', {
         className: 'warning',
         textContent: 'QA still sees problems. Read them above before you approve.',
@@ -191,9 +211,22 @@ function createApprovalForm(goal: GoalView): HTMLElement {
     createButtonRow(createSubmitButton('Send the change', 'quiet')),
   );
   approve.addEventListener('click', () => {
-    runCommand(form, () => answerApproval(goal.id, goal.pageVersion, true, ''));
+    runCommand(form, () => answerApproval(goal.id, subject, version, true, ''));
   });
   return form;
+}
+
+function createPlanStarter(goal: GoalView): HTMLElement {
+  return createForm(
+    () => startPlan(goal.id),
+    createElement('h2', { textContent: 'The requirements are approved' }),
+    createElement('p', {
+      className: 'quiet',
+      textContent:
+        'The orchestrator can turn them into a plan: which tasks, who does them, and what each one delivers. You approve the plan too.',
+    }),
+    createButtonRow(createSubmitButton('Make a plan')),
+  );
 }
 
 function createPausedBar(goal: GoalView): HTMLElement {
@@ -274,6 +307,6 @@ function createButtonRow(...buttons: HTMLButtonElement[]): HTMLElement {
 
 function describeWork(goal: GoalView): string {
   if (!goal.openRun) return 'Passing the work on';
-  const name = goal.openRun.roleId === 'qa' ? 'QA' : 'Business analyst';
-  return `${name}: ${goal.agents[goal.openRun.roleId].detail}`;
+  const { roleId } = goal.openRun;
+  return `${ROLE_TITLES[roleId]}: ${goal.agents[roleId].detail}`;
 }

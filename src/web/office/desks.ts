@@ -42,7 +42,7 @@ export function createDeskLabel(roleId: RoleId): DeskLabel {
       heading.textContent = member.title;
       card.ariaLabel = `About ${member.title}`;
       facts.replaceChildren(
-        ...createFact('Model', member.modelLabel ?? 'None. It follows fixed steps.'),
+        ...createFact('Model', member.modelLabel ?? 'None. Choose one in Settings.'),
         ...createFact('Now', goal ? goal.agents[roleId].detail : 'Resting. No idea is open.'),
         ...(goal ? createFact('Since', describeSighting(sighting)) : []),
       );

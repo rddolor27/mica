@@ -7,6 +7,8 @@ import type {
 import type { GoalView } from '../shared/goalView.ts';
 import { splitAtSources } from '../shared/webSources.ts';
 import { createElement, createWebLink, findElement } from './dom.ts';
+import { createList, createSection } from './pageParts.ts';
+import { createPlanPanel } from './planPanel.ts';
 
 const BASIS_LABELS: Record<RequirementContent['basis'], string> = {
   ownerSaid: 'You said: ',
@@ -17,20 +19,29 @@ const BASIS_LABELS: Record<RequirementContent['basis'], string> = {
 let shownKey = '';
 
 export function showPagePanel(goal: GoalView | undefined): void {
-  const key = goal?.page ? `${goal.id}/${goal.pageVersion}/${goal.stage === 'approved'}` : '';
+  const key = goal?.page
+    ? [goal.id, goal.pageVersion, goal.isPageApproved, goal.planVersion, goal.stage === 'planned'].join('/')
+    : '';
   if (key === shownKey) return;
   shownKey = key;
   const panel = findElement('page-panel');
   panel.hidden = key === '';
-  panel.replaceChildren(...(goal?.page ? createPage(goal, goal.page) : []));
+  panel.replaceChildren(
+    ...(goal?.plan ? [createPart(createPlanPanel(goal, goal.plan))] : []),
+    ...(goal?.page ? [createPart(createPage(goal, goal.page))] : []),
+  );
+}
+
+function createPart(content: HTMLElement[]): HTMLElement {
+  return createElement('section', { className: 'panel-part' }, ...content);
 }
 
 function createPage(goal: GoalView, page: RequirementsPage): HTMLElement[] {
-  const state = goal.stage === 'approved' ? 'Approved' : 'Not approved yet';
+  const state = goal.isPageApproved ? 'Approved' : 'Not approved yet';
   return [
     createElement('p', {
       className: 'quiet',
-      textContent: `Version ${goal.pageVersion}. ${state}.`,
+      textContent: `Requirements, version ${goal.pageVersion}. ${state}.`,
     }),
     createElement('h2', { textContent: page.title }),
     ...createSection('Goal', createElement('p', { textContent: page.goal })),
@@ -95,17 +106,4 @@ function createSupport(
     case 'assumed':
       return [support];
   }
-}
-
-function createSection(heading: string, content: HTMLElement): HTMLElement[] {
-  return [createElement('h3', { textContent: heading }), content];
-}
-
-function createList(items: string[], emptyText: string): HTMLElement {
-  if (items.length === 0) return createElement('p', { className: 'quiet', textContent: emptyText });
-  return createElement(
-    'ul',
-    {},
-    ...items.map((item) => createElement('li', { textContent: item })),
-  );
 }
