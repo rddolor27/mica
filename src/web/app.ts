@@ -1,27 +1,26 @@
-import type { HarnessEvent } from '../shared/events.ts';
-import {
-  applyEvent,
-  hasStoppedByItself,
-  needsOwner,
-  type GoalView,
-} from '../shared/goalView.ts';
+import { hasStoppedByItself, needsOwner } from '../shared/goalView.ts';
 import { groupByProject } from '../shared/projects.ts';
-import type { TeamInfo } from '../shared/teamInfo.ts';
 import { showActionArea } from './actionArea.ts';
 import { showConversation } from './conversation.ts';
 import { findElement } from './dom.ts';
+import { followGoals } from './goalFeed.ts';
 import { showOffice } from './office/office.ts';
 import { showPagePanel } from './pagePanel.ts';
 import { chooseProject, readChosenProject } from './projectFields.ts';
+import { fetchTeamInfo } from './requests.ts';
 import { prepareSettings } from './settings/settings.ts';
 import { showGoalList, showTeam } from './sidebar.ts';
 import { showSpending } from './spending/spending.ts';
 import { prepareTalkTabs, showTalkTabs } from './talkTabs.ts';
 
-const goals = new Map<string, GoalView>();
 let teamInfo = await fetchTeamInfo();
-let isCaughtUp = false;
 let lastOpenProject: string | undefined;
+const goals = followGoals({
+  showGoals: showEverything,
+  showConnection(isConnected) {
+    findElement('connection-notice').hidden = isConnected;
+  },
+});
 
 prepareSettings(async () => {
   teamInfo = await fetchTeamInfo();
@@ -30,28 +29,6 @@ prepareSettings(async () => {
 prepareTalkTabs();
 findElement('new-idea').addEventListener('click', () => startIdea(lastOpenProject));
 window.addEventListener('hashchange', showEverything);
-
-const events = new EventSource('/api/events');
-events.addEventListener('message', ({ data }: MessageEvent<string>) => {
-  const event: HarnessEvent = JSON.parse(data);
-  goals.set(event.goalId, applyEvent(goals.get(event.goalId), event));
-  if (isCaughtUp) showEverything();
-});
-events.addEventListener('caughtUp', () => {
-  isCaughtUp = true;
-  showEverything();
-});
-events.addEventListener('open', () => {
-  findElement('connection-notice').hidden = true;
-});
-events.addEventListener('error', () => {
-  findElement('connection-notice').hidden = false;
-});
-
-async function fetchTeamInfo(): Promise<TeamInfo> {
-  const response = await fetch('/api/team');
-  return response.json();
-}
 
 function openGoal(goalId: string): void {
   location.hash = goalId;
