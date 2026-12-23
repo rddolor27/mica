@@ -6,18 +6,31 @@ import { requestConnectionCheck } from './settingsRequests.ts';
 
 type Checkable = { id: string; label: string; canBeChecked: boolean };
 
+export type ConnectionState = { look: 'ready' | 'waiting' | 'off'; label: string };
+
 export function createConnectionRow(
   { id, label, canBeChecked }: Checkable,
+  state: ConnectionState,
   ...details: HTMLElement[]
 ): HTMLLIElement {
   const result = createElement('p', { className: 'check-result', role: 'status' });
   return createElement(
     'li',
-    {},
+    { className: 'connection', data: { look: state.look } },
+    createElement('span', {
+      className: 'connection-tile',
+      ariaHidden: 'true',
+      textContent: label.slice(0, 1).toUpperCase(),
+    }),
     createElement(
       'div',
-      {},
-      createElement('p', { className: 'provider-label', textContent: label }),
+      { className: 'connection-text' },
+      createElement(
+        'p',
+        { className: 'connection-name' },
+        createElement('strong', { textContent: label }),
+        createElement('span', { className: 'connection-state', textContent: state.label }),
+      ),
       ...details,
       result,
     ),
@@ -29,7 +42,7 @@ function createCheckButton(id: string, label: string, result: HTMLElement): HTML
   const button = createElement('button', {
     type: 'button',
     className: 'button',
-    textContent: 'Check connection',
+    textContent: 'Check',
     ariaLabel: `Check connection: ${label}`,
   });
   button.addEventListener('click', async () => {

@@ -1,8 +1,9 @@
-import { describeAgentCounts, nameAgent } from '../shared/agents.ts';
+import { type AgentId, describeAgentCounts, nameAgent } from '../shared/agents.ts';
 import type { Finding, WebFinding } from '../shared/events.ts';
 import type { ConversationItem, GoalView } from '../shared/goalView.ts';
 import type { PageChanges } from '../shared/pageChanges.ts';
 import { countOf, createElement, createWebLink, findElement, isInView } from './dom.ts';
+import { createPortrait } from './office/portrait.ts';
 import { createFindingList } from './pageParts.ts';
 
 let shownGoalId: string | null = null;
@@ -28,12 +29,11 @@ export function showConversation(goal: GoalView | undefined): void {
 function createConversationItem(item: ConversationItem): HTMLElement {
   switch (item.kind) {
     case 'ownerText':
-      return createMessage('You', 'owner', createElement('p', { textContent: item.text }));
+      return createOwnerMessage(createElement('p', { textContent: item.text }));
 
     case 'understanding':
-      return createMessage(
-        'Business analyst',
-        'agent',
+      return createAgentMessage(
+        'business-analyst',
         createElement('h2', { textContent: 'This is what I understood' }),
         createElement('p', { textContent: item.understanding.summary }),
         createElement(
@@ -48,9 +48,7 @@ function createConversationItem(item: ConversationItem): HTMLElement {
       );
 
     case 'ownerAnswers':
-      return createMessage(
-        'You',
-        'owner',
+      return createOwnerMessage(
         ...item.answers.map(({ question, answer }) =>
           createElement(
             'p',
@@ -83,12 +81,11 @@ function createConversationItem(item: ConversationItem): HTMLElement {
       if (item.findings.length === 0) {
         return createNote('QA', `Version ${item.version} matches what you said.`);
       }
-      return createProblemMessage('QA', item.findings, `version ${item.version}`);
+      return createProblemMessage('qa', item.findings, `version ${item.version}`);
 
     case 'pageKept':
-      return createMessage(
-        'Business analyst',
-        'agent',
+      return createAgentMessage(
+        'business-analyst',
         createElement('p', { textContent: 'I kept the page as it is, because I see it differently:' }),
         createElement('p', { textContent: item.reason }),
       );
@@ -122,7 +119,7 @@ function createConversationItem(item: ConversationItem): HTMLElement {
       const version = `version ${item.version} of ${item.planTaskId}`;
       return item.findings.length === 0
         ? createNote(checker, `Found no problems in ${version}.`)
-        : createProblemMessage(checker, item.findings, version);
+        : createProblemMessage(item.checkerId, item.findings, version);
     }
 
     case 'taskLeftOut':
@@ -152,10 +149,9 @@ function describeApproval({
   }
 }
 
-function createProblemMessage(author: string, findings: Finding[], where: string): HTMLElement {
-  return createMessage(
-    author,
-    'agent',
+function createProblemMessage(agentId: AgentId, findings: Finding[], where: string): HTMLElement {
+  return createAgentMessage(
+    agentId,
     createElement('p', {
       textContent: `Found ${countOf(findings.length, 'problem')} in ${where}:`,
     }),
@@ -168,9 +164,8 @@ function createWebFinding({ question, text, sources }: WebFinding): HTMLElement 
     const source = index % 2 === 1 ? sources[Number(part) - 1] : null;
     return source ? createWebLink(source.url, `[${part}]`, source.title) : part;
   });
-  return createMessage(
-    'Business analyst',
-    'agent',
+  return createAgentMessage(
+    'business-analyst',
     createElement('h2', { textContent: 'I looked this up on the web' }),
     createElement('p', { className: 'quiet', textContent: question }),
     createElement('p', {}, ...textWithLinks),
@@ -202,15 +197,21 @@ function createFailedSearch(question: string, reason: string): HTMLElement {
   return createNote('Business analyst', `I could not find "${question}" on the web. ${reason}`);
 }
 
-function createMessage(
-  author: string,
-  side: 'owner' | 'agent',
-  ...content: (HTMLElement | false)[]
-): HTMLElement {
+function createOwnerMessage(...content: (HTMLElement | false)[]): HTMLElement {
   return createElement(
     'article',
-    { className: 'message', data: { side } },
-    createElement('p', { className: 'author', textContent: author }),
+    { className: 'message', data: { side: 'owner' } },
+    createElement('p', { className: 'author', textContent: 'You' }),
+    ...content,
+  );
+}
+
+function createAgentMessage(agentId: AgentId, ...content: (HTMLElement | false)[]): HTMLElement {
+  return createElement(
+    'article',
+    { className: 'message', data: { side: 'agent' } },
+    createPortrait(agentId),
+    createElement('p', { className: 'author', textContent: nameAgent(agentId) }),
     ...content,
   );
 }

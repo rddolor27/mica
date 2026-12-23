@@ -8,6 +8,10 @@
     <link rel="icon" type="image/svg+xml" href="/web/mica.svg" />
     <link rel="stylesheet" href="/web/style.css" />
     <link rel="stylesheet" href="/web/topBar/topBar.css" />
+    <link rel="stylesheet" href="/web/sidebar.css" />
+    <link rel="stylesheet" href="/web/conversation.css" />
+    <link rel="stylesheet" href="/web/actionArea.css" />
+    <link rel="stylesheet" href="/web/pagePanel.css" />
     <link rel="stylesheet" href="/web/office/office.css" />
     <link rel="stylesheet" href="/web/microphone/microphone.css" />
     <link rel="stylesheet" href="/web/settings/settings.css" />
@@ -16,7 +20,7 @@
   </head>
   <body>
     <header class="top-bar">
-      <h1><img src="/web/mica.svg" alt="" width="24" height="24" />Mica</h1>
+      <h1><img src="/web/mica.svg" alt="" width="20" height="20" />Mica</h1>
       <p class="open-idea">
         <span class="open-project" id="open-project"></span>
         <span id="open-title"></span>
@@ -49,8 +53,22 @@
         </svg>
         <span class="watch-label">Watch in browser</span>
       </a>
+      <div class="window-controls" id="window-controls" hidden>
+        <button type="button" data-command="minimize" aria-label="Minimize">
+          <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" /></svg>
+        </button>
+        <button type="button" data-command="toggle_maximize" aria-label="Maximize">
+          <svg viewBox="0 0 10 10" aria-hidden="true">
+            <path class="maximize-icon" d="M.5.5h9v9h-9z" />
+            <path class="restore-icon" d="M2.5 2.5v-2h7v7h-2M.5 2.5h7v7h-7z" />
+          </svg>
+        </button>
+        <button type="button" class="close-window" data-command="close" aria-label="Close">
+          <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0l10 10M10 0L0 10" /></svg>
+        </button>
+      </div>
     </header>
-    <div class="workspace">
+    <div class="workspace" id="workspace">
       <aside class="sidebar">
         <button type="button" class="button" id="new-idea">New idea</button>
         <nav aria-label="Your ideas"><ul class="goal-list" id="goal-list"></ul></nav>
@@ -64,8 +82,7 @@
       <main class="talk">
         <p class="notice" id="fake-notice" hidden>
           <span class="notice-text">
-            At least one team member uses the fake model. It repeats your sentences and understands
-            nothing. It is free. Choose a real model in Settings.
+            A fake model is on the team. It only repeats you. Choose a real one in Settings.
           </span>
         </p>
         <p class="notice notice-problem" id="connection-notice" role="status" hidden>

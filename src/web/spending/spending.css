@@ -1,15 +1,19 @@
 .spending {
-  font-size: 0.875rem;
+  padding-inline: 10px;
+  font-size: 0.9375rem;
 }
 
 .spending h2 {
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+  padding-inline: 0;
 }
 
-.spending-row,
-.spending > .quiet {
+.spending-row + .spending-row {
   margin-top: 8px;
+}
+
+.spending > .quiet {
+  margin-top: 6px;
+  font-size: 0.875rem;
 }
 
 .spending-line {
@@ -19,21 +23,18 @@
   column-gap: 12px;
 }
 
-.spending-label {
-  font-weight: 600;
-}
-
 .spending-amount {
+  color: var(--quiet);
   font-variant-numeric: tabular-nums;
 }
 
 .spending-bar {
   display: flex;
-  height: 6px;
-  margin-top: 4px;
+  height: 4px;
+  margin-top: 5px;
   overflow: hidden;
-  border-radius: 3px;
-  background: var(--line);
+  border-radius: 2px;
+  background: var(--line-strong);
 }
 
 .spending-bar-spent,

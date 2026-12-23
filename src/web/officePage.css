@@ -10,6 +10,7 @@
   height: auto;
   min-height: 0;
   border: 0;
+  border-radius: 0;
 }
 
 .office-page .office-bar h2 {
@@ -21,6 +22,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 20px;
+  min-height: var(--bar-height);
   padding: 8px 16px;
   border-bottom: 1px solid var(--line);
 }
@@ -39,6 +41,6 @@
 
 .office-news[data-urgency='problem'] {
   background: var(--problem);
-  color: var(--surface);
+  color: var(--sheet);
   font-weight: 600;
 }

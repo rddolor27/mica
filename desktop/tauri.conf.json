@@ -6,6 +6,7 @@
       {
         "create": false,
         "title": "Mica",
+        "decorations": false,
         "width": 1440,
         "height": 900,
         "minWidth": 480,

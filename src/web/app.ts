@@ -14,7 +14,9 @@ import { countWaitingGoals } from './stages.ts';
 import { prepareTalkTabs, showTalkTabs } from './talkTabs.ts';
 import { prepareOfficePanel, showIdeasThatNeedOwner } from './topBar/officePanel.ts';
 import { showTopBar } from './topBar/topBar.ts';
+import { prepareWindowControls } from './topBar/windowControls.ts';
 
+prepareWindowControls();
 prepareOfficePanel();
 let teamInfo = await fetchTeamInfo();
 let lastOpenProject: string | undefined;

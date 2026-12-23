@@ -27,7 +27,7 @@ const CITY_GAP_PX = 36;
 const CITY_PLATE_PX = 28;
 const CITY_FRAME_PX = 76;
 
-const MOST_CALLS = 3;
+const MOST_CALLS = 2;
 const CALL_ORDER: Urgency[] = ['needsOwner', 'problem', 'working'];
 
 export type OfficeScene = {
@@ -283,6 +283,7 @@ function openOffice(firstScene: OfficeScene): Office {
         createElement('a', {
           href: `#${goal.id}`,
           data: { urgency: findUrgency(goal) },
+          title: texts[index] ?? '',
           textContent: texts[index] ?? '',
         }),
       ),

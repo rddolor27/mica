@@ -2,36 +2,42 @@
   container: top-bar / inline-size;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding-inline: 0 12px;
-  border-bottom: 1px solid var(--line);
+  gap: 2px;
+  padding-right: 8px;
   user-select: none;
+  -webkit-app-region: drag;
+}
+
+.top-bar:has(.window-controls:not([hidden])) {
+  padding-right: 0;
 }
 
 .top-bar h1 {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: var(--sidebar-width);
-  padding-left: 16px;
+  padding-left: 17px;
 }
 
 .open-idea {
   flex: 1;
-  padding-inline: 20px 12px;
+  padding-inline: 14px 12px;
   overflow: hidden;
-  font-size: 0.875rem;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .open-project {
   color: var(--quiet);
+  font-weight: 400;
 }
 
 .open-project::after {
   margin-inline: 8px 4px;
+  color: var(--line-strong);
   content: '/' / '';
 }
 
@@ -43,27 +49,28 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
+  gap: 7px;
+  height: 30px;
   padding: 0 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: none;
-  color: inherit;
+  color: var(--quiet);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  -webkit-app-region: no-drag;
 }
 
 .top-bar-control:hover {
-  background: var(--surface);
+  background: var(--hover);
+  color: var(--text);
 }
 
 .top-bar-control[aria-expanded='true'] {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
 }
 
 .top-bar-control:focus-visible {
@@ -76,7 +83,7 @@
   height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.4;
 }
 
 [aria-expanded='true'] .panel-in-icon {
@@ -85,7 +92,7 @@
 
 .ideas-that-need-owner {
   padding: 0 8px;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--attention);
   color: var(--on-attention);
   font-weight: 600;
@@ -96,11 +103,56 @@
   display: none;
 }
 
-@container top-bar (max-width: 760px) {
+.window-controls {
+  display: flex;
+  align-self: stretch;
+  margin-left: 6px;
+  -webkit-app-region: no-drag;
+}
+
+.window-controls button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.window-controls button:hover {
+  background: var(--hover);
+}
+
+.window-controls .close-window:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+
+.window-controls button:focus-visible {
+  outline-offset: -2px;
+}
+
+.window-controls svg {
+  width: 10px;
+  height: 10px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+}
+
+.window-controls:not([data-size='maximized']) .restore-icon,
+.window-controls[data-size='maximized'] .maximize-icon {
+  display: none;
+}
+
+@media (max-width: 720px) {
   .top-bar h1 {
     width: auto;
   }
+}
 
+@container top-bar (max-width: 900px) {
   .watch-label {
     position: absolute;
     width: 1px;

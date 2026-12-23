@@ -5,30 +5,40 @@ import { fetchSettings } from './settingsRequests.ts';
 
 export function prepareSettings(refreshTeam: () => Promise<void>): void {
   const dialog = findElement<HTMLDialogElement>('settings');
+  const workspace = findElement('workspace');
   const closeButton = createElement('button', {
     type: 'button',
     className: 'button',
     textContent: 'Close',
   });
   let canClose = () => true;
-  closeButton.addEventListener('click', () => {
-    if (canClose()) dialog.close();
-  });
-  dialog.addEventListener('cancel', (event) => {
-    if (!canClose()) event.preventDefault();
+  const closeSettings = () => {
+    if (!canClose()) return;
+    workspace.inert = false;
+    dialog.close();
+  };
+  closeButton.addEventListener('click', closeSettings);
+  window.addEventListener('keydown', ({ key }) => {
+    if (key === 'Escape' && dialog.open) closeSettings();
   });
   findElement('open-settings').addEventListener('click', async () => {
     const reply = await fetchSettings();
     if (reply.ok) {
-      const form = createSettingsForm(reply.value, closeButton, updatePage);
+      const form = createSettingsForm(
+        reply.value,
+        hasModelProblem(reply.value) ? 'team' : 'engines',
+        closeButton,
+        updatePage,
+      );
       canClose = form.canClose;
       dialog.replaceChildren(form.element);
     } else {
       canClose = () => true;
       dialog.replaceChildren(createLoadProblem(reply.message, closeButton));
     }
-    if (!dialog.open) dialog.showModal();
-    dialog.querySelector('summary')?.focus();
+    dialog.show();
+    workspace.inert = true;
+    dialog.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
   });
   void showProblemOnButton();
 
@@ -40,16 +50,15 @@ export function prepareSettings(refreshTeam: () => Promise<void>): void {
 async function showProblemOnButton(): Promise<void> {
   const reply = await fetchSettings();
   if (!reply.ok) return;
-  findElement('open-settings').textContent = needsFix(reply.value)
-    ? 'Settings: fix a problem'
-    : 'Settings';
+  const needsFix = reply.value.fileProblem !== null || hasModelProblem(reply.value);
+  findElement('open-settings').textContent = needsFix ? 'Settings: fix a problem' : 'Settings';
 }
 
-function needsFix({ fileProblem, roles, providers }: SettingsInfo): boolean {
+function hasModelProblem({ roles, providers }: SettingsInfo): boolean {
   const usableModelIds = providers
     .filter(({ setupProblem }) => setupProblem === null)
     .flatMap(({ models }) => models.map(({ id }) => id));
-  return fileProblem !== null || roles.some(({ modelId }) => !usableModelIds.includes(modelId));
+  return roles.some(({ modelId }) => !usableModelIds.includes(modelId));
 }
 
 function createLoadProblem(message: string, closeButton: HTMLButtonElement): HTMLElement {

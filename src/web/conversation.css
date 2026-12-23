@@ -1,0 +1,109 @@
+.conversation {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 24px 0;
+}
+
+.conversation:empty {
+  padding: 0;
+}
+
+.conversation > * {
+  width: 100%;
+}
+
+.message {
+  margin-bottom: 26px;
+  font-size: var(--reading-size);
+  overflow-wrap: anywhere;
+}
+
+.message > * + * {
+  margin-top: 8px;
+}
+
+.message p {
+  white-space: pre-line;
+}
+
+.message h2 {
+  font-size: inherit;
+}
+
+.message ul {
+  padding-left: 20px;
+}
+
+.message li + li {
+  margin-top: 4px;
+}
+
+.message[data-side='agent'] {
+  position: relative;
+  padding-left: 46px;
+}
+
+.message[data-side='agent'] > .author {
+  margin-top: 0;
+}
+
+.portrait {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 9px;
+}
+
+.message[data-side='owner'] {
+  width: fit-content;
+  max-width: min(100%, var(--reading-width));
+  padding: 10px 16px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--raised);
+}
+
+.conversation > .message[data-side='owner'] {
+  margin-right: max(0px, (100% - var(--reading-width)) / 2);
+  margin-left: auto;
+  max-width: min(88%, var(--reading-width));
+}
+
+.message[data-side='owner'] > .author {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.message[data-side='owner'] > .author + * {
+  margin-top: 0;
+}
+
+.author {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.web-sources {
+  padding-left: 20px;
+  font-size: 0.9375rem;
+}
+
+.note {
+  margin-bottom: 26px;
+  padding-left: 46px;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.note strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.note + .note {
+  margin-top: -18px;
+}

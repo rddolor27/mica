@@ -1,46 +1,31 @@
-.microphone {
-  --on-listening: light-dark(#ffffff, #2b0b08);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
 .microphone-button::before {
-  content: '';
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  margin-right: 8px;
-  vertical-align: -0.125em;
+  width: 15px;
+  height: 15px;
   background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='5' y='1' width='6' height='9' rx='3'/%3E%3Cpath d='M2.5 7.5a5.5 5.5 0 0 0 11 0M8 13v2' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E")
     center / contain no-repeat;
+  content: '';
 }
 
-.microphone-button[aria-disabled='true'] {
-  opacity: 0.55;
-  cursor: default;
+.microphone > .button:not(.microphone-button) {
+  grid-column: 3;
+  justify-self: start;
 }
 
 .microphone-message {
-  flex: 1 1 220px;
-  font-size: 0.9375rem;
+  grid-area: 4 / 1 / 5 / -1;
+  padding: 6px 16px 0;
   color: var(--quiet);
+  font-size: 0.875rem;
 }
 
 .microphone[data-state='packMissing'] .microphone-message {
-  flex-basis: 100%;
-  order: -1;
   color: var(--text);
 }
 
 .microphone-unfinished {
-  flex-basis: 100%;
-  padding: 8px 12px;
-  border: 1px dashed var(--quiet);
-  border-radius: 6px;
-  background: var(--surface);
+  grid-area: 2 / 1 / 3 / -1;
+  padding: 0 16px 8px;
   color: var(--quiet);
   font-style: italic;
   overflow-wrap: anywhere;
@@ -50,43 +35,33 @@
   content: '...';
 }
 
-.microphone[data-state='listening'] {
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--problem);
+.composer:has(.microphone[data-state='listening'])::before {
+  border-color: var(--problem);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--problem) 30%, transparent);
 }
 
 .microphone[data-state='listening'] .microphone-message {
-  color: var(--on-listening);
+  color: var(--problem);
   font-weight: 600;
 }
 
-.microphone[data-state='listening'] .microphone-button {
-  border-color: var(--surface);
-  background: var(--surface);
-  color: var(--problem);
+.composer .microphone[data-state='listening'] .microphone-button {
+  background: var(--problem);
+  color: light-dark(#ffffff, #2b0b08);
 }
 
 .microphone[data-state='listening'] .microphone-button::before {
-  border-radius: 2px;
+  border-radius: 3px;
   mask: none;
 }
 
-.microphone[data-state='listening'] .microphone-button:focus-visible {
-  outline-color: var(--on-listening);
-}
-
-textarea:has(+ .microphone[data-state='listening']) {
-  border-color: var(--problem);
-}
-
 body:has(.microphone[data-state='listening'])::after {
-  content: '';
   position: fixed;
   inset: 0;
   z-index: 10;
-  border: 4px solid var(--problem);
+  border: 3px solid var(--problem);
   pointer-events: none;
+  content: '';
 }
 
 @media (prefers-reduced-motion: no-preference) {

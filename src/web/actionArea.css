@@ -1,0 +1,359 @@
+.action-area {
+  padding: 0 24px 28px;
+}
+
+.action-area:focus {
+  outline: none;
+}
+
+.conversation:empty + .action-area {
+  margin-block: auto;
+}
+
+.action-area > form {
+  container: action-form / inline-size;
+}
+
+.action-area:not([data-stage='newIdea'], [data-stage='working']) > form {
+  padding: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+}
+
+.action-area:is(
+    [data-stage='needsAnswers'],
+    [data-stage='needsApproval'],
+    [data-stage='needsPlanApproval'],
+    [data-stage='needsOwnerTask'],
+    [data-stage='needsDocumentApproval'],
+    [data-stage='needsResultApproval']
+  )
+  > form {
+  border-top: 3px solid var(--attention);
+}
+
+.action-area[data-stage='working'] {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding-block: 12px 16px;
+  background: linear-gradient(transparent, var(--sheet) 12px);
+}
+
+.action-area[data-stage='working'] > form {
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--sheet);
+}
+
+.action-area[data-stage='working'] #work-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.action-area[data-stage='working'] #work-status::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--live);
+  content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .action-area[data-stage='working'] #work-status::before {
+    animation: working-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes working-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.action-area[data-stage='finished'] {
+  text-align: center;
+}
+
+.action-area[data-stage='newIdea'] > form > label {
+  font-size: 1.75rem;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.action-area[data-stage='newIdea'] > form > label + .quiet {
+  margin: 8px 0 24px;
+  text-align: center;
+}
+
+.action-area h2 {
+  font-size: 1.1875rem;
+}
+
+form > * + * {
+  margin-top: 12px;
+}
+
+form > * + :is(fieldset, label) {
+  margin-top: 20px;
+}
+
+form > h2 + .quiet,
+form > label + .quiet {
+  margin-top: 4px;
+}
+
+.composer {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+}
+
+.composer::before {
+  z-index: 0;
+  grid-area: 1 / 1 / 4 / -1;
+  align-self: stretch;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--field);
+  content: '';
+}
+
+.composer:focus-within::before {
+  border-color: var(--quiet);
+}
+
+.composer > *,
+.composer .microphone > * {
+  z-index: 1;
+}
+
+.composer > textarea {
+  grid-area: 1 / 1 / 2 / -1;
+  min-height: calc(2lh + 24px);
+  max-height: 45vh;
+  padding: 14px 16px 6px;
+  border: 0;
+  background: none;
+  font-size: var(--reading-size);
+  resize: none;
+  field-sizing: content;
+}
+
+.action-area[data-stage='newIdea'] .composer > textarea {
+  min-height: calc(3lh + 24px);
+}
+
+.composer > textarea:focus-visible {
+  outline: none;
+}
+
+.composer > .microphone {
+  display: contents;
+}
+
+.composer > :is(.project-fields, .button),
+.composer .microphone > .button {
+  grid-row: 3;
+  margin-bottom: 8px;
+}
+
+.composer .microphone-button {
+  grid-column: 1;
+  margin-left: 8px;
+}
+
+.composer > .project-fields {
+  grid-column: 2;
+}
+
+.composer > .button {
+  grid-column: -2;
+  margin-right: 8px;
+}
+
+.composer .button:not(.button-main) {
+  border-color: transparent;
+  background: none;
+}
+
+.composer .button:not(.button-main):hover {
+  background: var(--hover);
+}
+
+.composer > .button-main::after {
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12V2M2.5 6.5L7 2l4.5 4.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  content: '';
+}
+
+.composer > p.quiet {
+  grid-area: 4 / 1 / 5 / -1;
+  padding: 6px 16px 0;
+  font-size: 0.875rem;
+}
+
+.project-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.project-fields label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.project-fields select {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M2.75 13.25v-10.5h6v10.5M8.75 6.25h4.5v7M1.5 13.25h13M5 5.5h1.5M5 8h1.5M5 10.5h1.5'/%3E%3C/svg%3E");
+  width: auto;
+  max-width: 180px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: none;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.project-fields select:hover {
+  background: var(--hover);
+}
+
+.new-project-name {
+  display: none;
+}
+
+.project-fields .new-project-name {
+  width: 190px;
+  min-height: 32px;
+  padding: 4px 10px;
+}
+
+.project-fields:has(option[value='']:checked) .new-project-name {
+  display: block;
+}
+
+@container action-form (max-width: 560px) {
+  .composer:has(option[value='']:checked) .project-fields {
+    grid-column: 1 / -1;
+    margin-inline: 8px;
+  }
+
+  .composer:has(option[value='']:checked)::before {
+    grid-row-end: 5;
+  }
+
+  .composer:has(option[value='']:checked) .new-project-name {
+    flex: 1;
+  }
+
+  .composer:has(option[value='']:checked) > .button,
+  .composer:has(option[value='']:checked) .microphone > .button {
+    grid-row: 4;
+  }
+
+  .composer:has(option[value='']:checked) .microphone-button {
+    justify-self: start;
+  }
+
+  .composer:has(option[value='']:checked) .microphone-message {
+    grid-row: 5;
+  }
+}
+
+fieldset {
+  min-width: 0;
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 10px 8px;
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 6px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.choice:hover {
+  background: var(--hover);
+}
+
+.choice:has(:checked) {
+  border-color: var(--main);
+  background: var(--main);
+  color: var(--on-main);
+}
+
+.choice:has(:checked)::before {
+  width: 12px;
+  height: 12px;
+  margin-right: 7px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5l2.75 2.75L10 3.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  content: '';
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.work-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.warning,
+.form-problem {
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.form-problem:empty {
+  display: none;
+}

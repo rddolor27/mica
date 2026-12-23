@@ -56,19 +56,19 @@ The list on the left shows the same projects, floors and states in words. Ideas 
    DEEPSEEK_API_KEY=
    ```
 
-3. Start the app again and open **Settings**. The provider now says "Key set".
-4. Press **Check connection**. It sends one very short request, which can cost a tiny amount.
-5. Choose the model for the orchestrator, the business analyst, the Writer and QA, then save.
+3. Start the app again. Open **Settings**, then **Cloud models**. The provider now says "Ready".
+4. Press **Check**. It sends one very short request, which can cost a tiny amount.
+5. Under **Team**, choose the model for the orchestrator, the business analyst, the Writer and QA, then save.
 
 Never share the `.env` file or paste a key into a chat. Git ignores the file, and the app never shows a key on the screen or saves it with your work.
 
 ## Use a model on this computer
 
-An engine is a program that runs a model on your own computer, for free. Open **Settings** and look at **Engines on this computer**. The app checks your system and your graphics card, and turns off the engines that can't run here. It knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM.
+An engine is a program that runs a model on your own computer, for free. Open **Settings**, then **Engines**. The app checks your system and your graphics card, and turns off the engines that can't run here. It knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM.
 
 1. Install one engine from its official page. [Ollama](https://ollama.com/download) is the easiest.
-2. Start it with a model. Settings shows how. The model must be able to read at least 16,384 tokens.
-3. Open Settings again and choose the model for each role. With Ollama, the list has every downloaded model that can use tools.
+2. Start it with a model. **How to start it** in Settings shows the steps. The model must be able to read at least 16,384 tokens.
+3. Open Settings again and choose the model for each role under **Team**. With Ollama, the list has every downloaded model that can use tools.
 
 The app never installs or starts an engine. It asks only engines on this computer.
 

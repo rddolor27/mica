@@ -8,25 +8,28 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 57px;
-  padding: 8px 16px;
+  min-height: 46px;
+  padding: 6px 8px 6px 16px;
   border-bottom: 1px solid var(--line);
-  background: var(--surface);
 }
 
 .office-calls {
   flex: 1;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 6px;
+  min-width: 0;
   font-size: 0.875rem;
+  white-space: nowrap;
 }
 
 .office-calls a {
-  padding: 2px 8px;
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px var(--line);
+  min-width: 0;
+  padding: 1px 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 6px;
+  background: var(--raised);
   color: inherit;
   text-decoration: none;
 }
@@ -43,12 +46,19 @@
 
 .office-calls a[data-urgency='problem'] {
   background: var(--problem);
-  color: var(--surface);
+  color: var(--sheet);
   font-weight: 600;
 }
 
 .office-bar .button {
   flex: none;
+  border-color: transparent;
+  background: none;
+  font-weight: 500;
+}
+
+.office-bar .button:hover {
+  background: var(--hover);
 }
 
 .office-street {
@@ -102,12 +112,11 @@
 }
 
 .building-name {
-  padding: 4px 12px;
-  border-inline: 1px solid var(--outline);
-  background: var(--surface);
+  padding: 5px 12px;
+  overflow: hidden;
+  background: var(--sheet);
   font-size: 1rem;
   text-align: center;
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -137,7 +146,7 @@
   padding: 4px 12px;
   border: 0;
   border-block: 1px solid var(--outline);
-  background: var(--surface);
+  background: var(--sheet);
   color: var(--text);
   font: inherit;
   font-size: 0.9375rem;
@@ -202,7 +211,7 @@
 
 .floor[data-urgency='problem'] .floor-plate {
   background: var(--problem);
-  color: var(--surface);
+  color: var(--sheet);
 }
 
 .floor-room {
@@ -290,7 +299,7 @@
   display: grid;
   padding: 3px 6px 5px;
   border-radius: 6px;
-  background: var(--surface);
+  background: var(--sheet);
   overflow-wrap: anywhere;
 }
 
@@ -321,7 +330,7 @@
 }
 
 .office-desk[data-activity='problem'] :is(.office-name, .office-detail) {
-  color: var(--surface);
+  color: var(--sheet);
   font-weight: 700;
 }
 
@@ -342,11 +351,12 @@
   position-try-fallbacks: flip-block;
   width: max-content;
   max-width: min(320px, calc(100vw - 16px));
-  margin: 6px;
+  margin: 8px;
   padding: 14px 18px;
-  border: 1px solid var(--quiet);
-  border-radius: 8px;
-  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--field);
+  box-shadow: var(--shadow);
   color: var(--text);
 }
 

@@ -1,6 +1,19 @@
 {
   "identifier": "page",
-  "description": "The page may not give orders to the window program.",
-  "windows": ["main"],
-  "permissions": []
+  "description": "The page may only use the window's own buttons.",
+  "windows": [
+    "main"
+  ],
+  "local": false,
+  "remote": {
+    "urls": [
+      "http://localhost:*"
+    ]
+  },
+  "permissions": [
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-close"
+  ]
 }

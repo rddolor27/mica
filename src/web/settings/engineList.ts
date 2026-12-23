@@ -1,67 +1,114 @@
-import type { ComputerInfo, EngineInfo, GraphicsCard } from '../../shared/engines.ts';
-import { createElement, createWebLink } from '../dom.ts';
-import { createConnectionRow } from './connectionRow.ts';
+import type { ComputerInfo, EngineInfo, EngineState, GraphicsCard } from '../../shared/engines.ts';
+import { countOf, createElement, createWebLink } from '../dom.ts';
+import { type ConnectionState, createConnectionRow } from './connectionRow.ts';
+
+const STATES: Record<EngineState, ConnectionState> = {
+  running: { look: 'ready', label: 'Running' },
+  starting: { look: 'waiting', label: 'Starting' },
+  asksForKey: { look: 'waiting', label: 'Asks for a key' },
+  notRunning: { look: 'off', label: 'Not running' },
+  cannotRunHere: { look: 'off', label: "Can't run here" },
+};
 
 const gigabyteFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 
 export function createComputerFacts(computer: ComputerInfo): HTMLElement {
-  const { systemName, processor, memoryGb } = computer;
+  const { systemName, processor, memoryGb, graphicsCards, cardProblem } = computer;
+  const cards =
+    graphicsCards.length > 0
+      ? graphicsCards.map(createCardFact)
+      : [createFact('Graphics card', cardProblem ?? 'No NVIDIA card was found')];
   return createElement(
-    'p',
-    { className: 'computer-facts' },
-    createElement('strong', { textContent: 'This computer: ' }),
-    `${systemName}, ${processor}, ${memoryGb} GB of memory. ${describeCards(computer)}`,
+    'dl',
+    { className: 'computer-facts', ariaLabel: 'This computer' },
+    createFact('System', systemName),
+    createFact('Processor', processor),
+    createFact('Memory', `${memoryGb} GB`),
+    ...cards,
   );
 }
 
-export function createEngineList(engines: EngineInfo[]): HTMLElement {
-  return createElement(
-    'ul',
-    { className: 'provider-list' },
-    ...engines.toSorted((a, b) => rankEngine(a) - rankEngine(b)).map(createEngineRow),
-  );
+export function createEngineList(engines: EngineInfo[]): HTMLElement[] {
+  const usable = engines.filter(({ state }) => state !== 'cannotRunHere');
+  const unusable = engines.filter(({ state }) => state === 'cannotRunHere');
+  const list = createRows(usable.toSorted((a, b) => rankEngine(a) - rankEngine(b)));
+  if (unusable.length === 0) return [list];
+  return [
+    list,
+    createElement(
+      'details',
+      { className: 'unusable-engines' },
+      createElement('summary', {
+        textContent: `${countOf(unusable.length, 'engine')} can't run on this computer`,
+      }),
+      createRows(unusable),
+    ),
+  ];
+}
+
+function createRows(engines: EngineInfo[]): HTMLElement {
+  return createElement('ul', { className: 'connection-list' }, ...engines.map(createEngineRow));
 }
 
 function rankEngine({ state, isMadeForThisComputer }: EngineInfo): number {
-  if (state === 'cannotRunHere') return 3;
   if (state !== 'notRunning') return 0;
   return isMadeForThisComputer ? 1 : 2;
 }
 
 function createEngineRow(engine: EngineInfo): HTMLElement {
-  const { state, stateText, strength, websiteUrl, isMadeForThisComputer } = engine;
-  const details = [
-    createElement('p', { className: 'engine-state', textContent: stateText }),
-    createElement('p', { className: 'provider-state', textContent: strength }),
-  ];
-  if (isMadeForThisComputer) {
-    details.unshift(
-      createElement('p', { className: 'engine-match', textContent: 'Made for this kind of computer' }),
-    );
-  }
-  if (state === 'notRunning') {
-    details.push(
-      createElement(
-        'p',
-        { className: 'provider-state' },
-        createWebLink(websiteUrl, `Official page of ${engine.label}`),
-      ),
-    );
-  }
-  const row = createConnectionRow(engine, ...details);
-  row.dataset.engineState = state;
-  row.ariaDisabled = String(state === 'cannotRunHere');
-  return row;
+  const { state, stateText, strength, isMadeForThisComputer } = engine;
+  return createConnectionRow(
+    engine,
+    STATES[state],
+    createElement(
+      'p',
+      {},
+      isMadeForThisComputer &&
+        createElement('span', {
+          className: 'engine-match',
+          textContent: 'Made for this kind of computer. ',
+        }),
+      strength,
+    ),
+    state === 'notRunning'
+      ? createStartSteps(engine)
+      : createElement('p', { className: 'quiet', textContent: stateText }),
+  );
 }
 
-function describeCards({ graphicsCards, cardProblem }: ComputerInfo): string {
-  if (cardProblem) return cardProblem;
-  if (graphicsCards.length === 0) return 'No NVIDIA graphics card was found.';
-  return `Graphics card: ${graphicsCards.map(describeCard).join('; ')}.`;
+function createStartSteps({ label, stateText, websiteUrl }: EngineInfo): HTMLElement {
+  return createElement(
+    'details',
+    { className: 'start-steps' },
+    createElement('summary', {
+      textContent: 'How to start it',
+      ariaLabel: `How to start ${label}`,
+    }),
+    createElement(
+      'p',
+      { className: 'quiet' },
+      `${stateText} `,
+      createWebLink(websiteUrl, `Official page of ${label}`),
+    ),
+  );
 }
 
-function describeCard({ name, memoryMb, freeMemoryMb }: GraphicsCard): string {
-  return `${name} with ${formatGigabytes(memoryMb)}, ${formatGigabytes(freeMemoryMb)} free now`;
+function createCardFact({ name, memoryMb, freeMemoryMb }: GraphicsCard): HTMLElement {
+  return createFact(
+    'Graphics card',
+    name,
+    `${formatGigabytes(freeMemoryMb)} of ${formatGigabytes(memoryMb)} free`,
+  );
+}
+
+function createFact(term: string, description: string, note = ''): HTMLElement {
+  return createElement(
+    'div',
+    {},
+    createElement('dt', { textContent: term }),
+    createElement('dd', { textContent: description }),
+    note !== '' && createElement('dd', { className: 'quiet', textContent: note }),
+  );
 }
 
 function formatGigabytes(megabytes: number): string {

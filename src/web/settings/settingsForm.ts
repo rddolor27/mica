@@ -12,14 +12,17 @@ const PRICE_TEXT =
   '"In" is the text the model reads. "Out" is the text it writes. A million tokens is about 750,000 words.';
 const LIMITS_TEXT = 'The team stops before it goes over a limit. A new limit works right away.';
 const ENGINES_TEXT =
-  'An engine is a program that runs a model on this computer, for free. The app checks again each time you open Settings. When an engine is running, you can choose its models above.';
+  'An engine is a program that runs a model on this computer, for free. The app checks again each time you open Settings. When an engine is running, you can choose its models under Team.';
 const CONNECTIONS_TEXT =
   'A check sends one very short message to the cheapest model. With a cloud model it may cost a tiny amount. That amount is not in your spending totals.';
+
+export type SectionId = 'engines' | 'cloud' | 'team' | 'limits';
 
 export type SettingsForm = { element: HTMLElement; canClose(): boolean };
 
 export function createSettingsForm(
   info: SettingsInfo,
+  firstSectionId: SectionId,
   closeButton: HTMLButtonElement,
   afterSave: () => Promise<void>,
 ): SettingsForm {
@@ -37,35 +40,51 @@ export function createSettingsForm(
   });
   let savedText = JSON.stringify(readSettings());
   let hasWarned = false;
+  const sections = [
+    createSection(
+      'engines',
+      'Engines',
+      ENGINES_TEXT,
+      createComputerFacts(info.computer),
+      ...createEngineList(info.engines),
+    ),
+    createSection('cloud', 'Cloud models', CONNECTIONS_TEXT, createProviderList(otherProviders)),
+    createSection(
+      'team',
+      'Team',
+      MODELS_TEXT,
+      ...pickers.map(({ element }) => element),
+      createHint(PRICE_TEXT),
+    ),
+    createSection(
+      'limits',
+      'Spending limits',
+      LIMITS_TEXT,
+      createElement('div', { className: 'limits' }, goalLimit.element, dayLimit.element),
+    ),
+  ];
+  const content = createElement(
+    'div',
+    { className: 'settings-content' },
+    fileProblem,
+    ...sections.map(({ element }) => element),
+  );
   const form = createElement(
     'form',
     { noValidate: true },
     createElement(
-      'div',
-      { className: 'settings-content' },
+      'nav',
+      { className: 'settings-tabs', ariaLabel: 'Settings' },
       createElement('h2', { textContent: 'Settings' }),
-      fileProblem,
-      createSection(
-        'Models',
-        MODELS_TEXT,
-        ...pickers.map(({ element }) => element),
-        createHint(PRICE_TEXT),
-      ),
-      createSection(
-        'Spending limits in US dollars',
-        LIMITS_TEXT,
-        createElement('div', { className: 'limits' }, goalLimit.element, dayLimit.element),
-      ),
-      createSection(
-        'Engines on this computer',
-        ENGINES_TEXT,
-        createComputerFacts(info.computer),
-        createEngineList(info.engines),
-      ),
-      createSection('Connections', CONNECTIONS_TEXT, createProviderList(otherProviders)),
+      ...sections.map(({ tab }) => tab),
     ),
-    createElement('div', { className: 'settings-actions' }, saveButton, closeButton, result),
+    content,
+    createElement('div', { className: 'settings-actions' }, result, closeButton, saveButton),
   );
+  for (const section of sections) {
+    section.tab.addEventListener('click', () => showSection(section.element));
+  }
+  showSection(sections.find(({ id }) => id === firstSectionId)?.element);
   form.addEventListener('input', () => {
     hasWarned = false;
     showResult('none', '');
@@ -75,6 +94,7 @@ export function createSettingsForm(
     if (saveButton.ariaDisabled === 'true') return;
     const [firstWrongField] = [...pickers, goalLimit, dayLimit].filter((field) => !field.check());
     if (firstWrongField) {
+      showSection(firstWrongField.element.closest('section'));
       firstWrongField.focus();
       return showResult('problem', 'Not saved. Correct what is marked in red.');
     }
@@ -98,6 +118,14 @@ export function createSettingsForm(
     },
   };
 
+  function showSection(shown: HTMLElement | null | undefined): void {
+    for (const { element, tab } of sections) {
+      element.hidden = element !== shown;
+      tab.ariaCurrent = String(element === shown);
+    }
+    content.scrollTop = 0;
+  }
+
   function readSettings(): Settings {
     return {
       roleModels: Object.fromEntries(pickers.map((picker) => [picker.roleId, picker.readModelId()])),
@@ -111,14 +139,30 @@ export function createSettingsForm(
   }
 }
 
-function createSection(title: string, hint: string, ...content: HTMLElement[]): HTMLElement {
-  return createElement(
-    'section',
-    {},
-    createElement('h3', { textContent: title }),
-    createHint(hint),
-    ...content,
-  );
+type SettingsSection = { id: SectionId; tab: HTMLButtonElement; element: HTMLElement };
+
+function createSection(
+  id: SectionId,
+  title: string,
+  hint: string,
+  ...content: HTMLElement[]
+): SettingsSection {
+  return {
+    id,
+    tab: createElement('button', {
+      type: 'button',
+      className: 'settings-tab',
+      data: { section: id },
+      textContent: title,
+    }),
+    element: createElement(
+      'section',
+      { ariaLabel: title },
+      createElement('h3', { textContent: title }),
+      createHint(hint),
+      ...content,
+    ),
+  };
 }
 
 function createHint(text: string): HTMLElement {

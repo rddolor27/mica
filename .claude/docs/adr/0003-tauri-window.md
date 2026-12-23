@@ -20,7 +20,7 @@ The owner wants Mica to be a program with its own window that needs no browser, 
 Option 1 is proposed. Mica's screens stay as they are, and only the window is Rust.
 
 - The Rust program starts the server with the Node.js that is already installed, and shows its page.
-- The page can't give orders to the Rust program. It has no permissions there.
+- Mica draws its own title bar, so the window looks like one piece. The page may use only the window's own buttons: minimize, maximize and close. The Rust program refuses every other order from the page.
 - When the window is gone, also after a crash, the server stops. It notices that its input has closed.
 - Links open in the normal browser. Mica's window never leaves Mica's own address.
 

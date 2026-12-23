@@ -1,0 +1,150 @@
+.page-panel {
+  width: min(var(--reading-width), 100% - 48px);
+  margin: 28px auto 40px;
+  font-size: var(--reading-size);
+  overflow-wrap: anywhere;
+}
+
+.page-panel:focus {
+  outline: none;
+}
+
+.page-panel h2 {
+  margin-top: 4px;
+  font-size: 1.625rem;
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.page-panel h3 {
+  margin: 28px 0 6px;
+  font-size: 1.0625rem;
+}
+
+.page-panel ul {
+  padding-left: 20px;
+}
+
+.panel-part + .panel-part {
+  margin-top: 44px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.requirements {
+  padding: 0;
+  list-style: none;
+}
+
+.requirements li {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.requirements p + p {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+}
+
+.requirement-text {
+  font-weight: 600;
+}
+
+.requirement-id {
+  margin-right: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.support {
+  color: var(--quiet);
+}
+
+.requirements li[data-basis='assumed'] .support strong {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--attention);
+  color: var(--on-attention);
+}
+
+.work-tasks {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.work-task + .work-task {
+  border-top: 1px solid var(--line);
+}
+
+.work-task summary {
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.work-task summary:hover {
+  background: var(--hover);
+}
+
+.work-task[open] {
+  padding-bottom: 20px;
+}
+
+.work-task > :not(summary) {
+  margin-inline: 16px;
+}
+
+.work-task-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  margin-top: 4px;
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.work-task-state::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  content: '';
+}
+
+.work-task:is([data-look='working'], [data-look='finished']) .work-task-state::before {
+  background: var(--live);
+}
+
+.work-task[data-look='needsOwner'] .work-task-state {
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--attention);
+  color: var(--on-attention);
+  font-weight: 600;
+}
+
+.work-task[data-look='problem'] .work-task-state {
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.work-task:is([data-look='needsOwner'], [data-look='problem']) .work-task-state::before {
+  background: currentColor;
+}
+
+.work-task .work-bar {
+  margin-top: 4px;
+}
+
+.document-text > * + * {
+  margin-top: 8px;
+}

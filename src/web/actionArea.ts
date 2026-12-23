@@ -54,6 +54,7 @@ export function showActionArea(
   const key = goal ? createKey(goal, mostAtOnce) : 'new idea';
   const container = findElement('action-area');
   if (key !== shownKey) {
+    container.dataset.stage = goal?.stage ?? 'newIdea';
     if (!microphone?.keepUnfinishedWords()) microphone?.endListening();
     microphone = null;
     keepDraft(shownKey, container);
@@ -125,7 +126,7 @@ function createNewIdeaForm(
 ): HTMLElement {
   const input = createElement('textarea', {
     id: 'idea',
-    rows: 7,
+    rows: 3,
     required: true,
     placeholder: 'For example: I want a page where customers can book a cleaner...',
   });
@@ -143,10 +144,11 @@ function createNewIdeaForm(
       className: 'quiet',
       textContent: 'Say it your own way. The business analyst turns it into requirements.',
     }),
-    input,
-    addMicrophone(input),
-    createProjectFields(projectNames, showChosenProject),
-    createButtonRow(createSubmitButton('Send to the analyst')),
+    createComposer(
+      input,
+      createProjectFields(projectNames, showChosenProject),
+      createSubmitButton('Send'),
+    ),
   );
 }
 
@@ -183,8 +185,7 @@ function createQuestionForm(goal: GoalView, callId: string, questions: Question[
       htmlFor: 'comment',
       textContent: 'Did it understand something wrong, or forget something?',
     }),
-    comment,
-    addMicrophone(comment),
+    createComposer(comment),
     createButtonRow(
       createSubmitButton('Send answers'),
       createCommandButton('Stop', () => stopGoal(goal.id)),
@@ -268,9 +269,7 @@ function createApprovalForm(goal: GoalView): HTMLElement {
           documentChoice,
         ]
       : []),
-    comment,
-    addMicrophone(comment),
-    createButtonRow(createSubmitButton('Send the change', 'quiet')),
+    createComposer(comment, createSubmitButton('Send the change', 'quiet')),
   ];
   return createForm(
     () =>
@@ -322,8 +321,7 @@ function createOwnerTaskForm(goal: GoalView, { task }: WorkTask): HTMLElement {
     createElement('h2', { textContent: `${task.id} is your task: ${task.title}` }),
     createElement('p', { className: 'quiet', textContent: `Done when: ${task.doneWhen}` }),
     createElement('label', { htmlFor: 'owner-result', textContent: task.result }),
-    result,
-    addMicrophone(result),
+    createComposer(result),
     createButtonRow(
       createSubmitButton('Give it to the team'),
       createCommandButton('Leave this task out', () => leaveTaskOut(goal.id, task.id), {
@@ -390,9 +388,9 @@ function describePause(goal: GoalView): string {
     : 'The work is paused. What was finished is saved.';
 }
 
-function addMicrophone(input: HTMLTextAreaElement): HTMLElement {
+function createComposer(input: HTMLTextAreaElement, ...tools: HTMLElement[]): HTMLElement {
   microphone = createMicrophone(input);
-  return microphone.element;
+  return createElement('div', { className: 'composer' }, input, microphone.element, ...tools);
 }
 
 type TypedText = { input: HTMLTextAreaElement; warning: string };
