@@ -97,6 +97,10 @@ export class RequirementsFlow {
     }
   }
 
+  isTeamWorking(): boolean {
+    return [...this.#goals.values()].some(({ stage }) => stage === 'working');
+  }
+
   createGoal(text: string, project: string): string {
     const goalId = randomUUID();
     this.#recordOwnerStep(goalId, { type: 'goal.created', data: { text, project } });
