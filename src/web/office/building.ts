@@ -31,7 +31,7 @@ export type OpenFloor = { goal: GoalView | undefined; isInThisBuilding: boolean 
 export function createBuilding(
   projectName: string,
   projectNumber: number,
-  startIdea: () => void,
+  startIdea: (() => void) | undefined,
 ): Building {
   const roof = createElement('canvas', { className: 'building-roof', ariaHidden: 'true' });
   const lobby = createElement('canvas', { className: 'building-lobby', ariaHidden: 'true' });
@@ -106,6 +106,7 @@ export function createBuilding(
   }
 
   function createFreePlate(): HTMLElement {
+    if (!startIdea) return createElement('div', {});
     const plate = createElement('button', { type: 'button' });
     plate.addEventListener('click', startIdea);
     return plate;

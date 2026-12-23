@@ -143,6 +143,9 @@
   font-size: 0.9375rem;
   text-align: left;
   text-decoration: none;
+}
+
+.floor-plate:is(a, button) {
   cursor: pointer;
 }
 
@@ -162,7 +165,7 @@
   white-space: nowrap;
 }
 
-.floor-plate:hover .floor-title {
+.floor-plate:is(a, button):hover .floor-title {
   text-decoration: underline;
 }
 
@@ -246,13 +249,20 @@
   font-size: 0.8125rem;
 }
 
+.office[data-view='city'] .floor-stage {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .office[data-view='city'] .floor-plate::after {
   position: absolute;
   inset: 0;
   content: '';
 }
 
-.office[data-view='city'] .floor:hover {
+.office[data-view='city'] .floor:has(> :is(a, button)):hover {
   outline: 3px solid var(--main);
   outline-offset: -3px;
 }

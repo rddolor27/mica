@@ -35,7 +35,8 @@ export type OfficeScene = {
   projects: Project[];
   openGoal: GoalView | undefined;
   openProjectName: string;
-  startIdea(projectName: string): void;
+  startsWithAllBuildings?: boolean;
+  startIdea?(projectName: string): void;
 };
 
 type Office = { show(scene: OfficeScene): void };
@@ -75,7 +76,7 @@ function openOffice(firstScene: OfficeScene): Office {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const buildings = new Map<string, Building>();
   let scene = firstScene;
-  let isCityView = false;
+  let isCityView = startsInCityView();
   let fittedKey = '';
   let shownPlace = '';
 
@@ -89,12 +90,14 @@ function openOffice(firstScene: OfficeScene): Office {
   document.addEventListener('visibilitychange', settleEveryone);
   viewButton.addEventListener('click', () => changeView(!isCityView));
   buildingRow.addEventListener('click', ({ target }) => {
-    if (target instanceof Element && target.closest('.floor-plate')) changeView(false);
+    if (!(target instanceof Element)) return;
+    const plate = target.closest<HTMLAnchorElement>('a.floor-plate');
+    if (plate?.hash === location.hash) changeView(false);
   });
   document.addEventListener('keydown', ({ key }) => {
     if (key === 'Escape' && isCityView && !document.querySelector('dialog[open]')) changeView(false);
   });
-  window.addEventListener('hashchange', () => changeView(false));
+  window.addEventListener('hashchange', () => changeView(startsInCityView()));
   showView();
 
   return {
@@ -108,6 +111,10 @@ function openOffice(firstScene: OfficeScene): Office {
       showOpenFloor();
     },
   };
+
+  function startsInCityView(): boolean {
+    return scene.startsWithAllBuildings ?? false;
+  }
 
   function changeView(wantsCityView: boolean): void {
     if (wantsCityView === isCityView) return;
@@ -142,10 +149,14 @@ function openOffice(firstScene: OfficeScene): Office {
   }
 
   function addBuilding(name: string): Building {
-    const building = createBuilding(name, buildings.size, () => {
-      changeView(false);
-      scene.startIdea(name);
-    });
+    const { startIdea } = scene;
+    const startIdeaHere =
+      startIdea &&
+      (() => {
+        changeView(false);
+        startIdea(name);
+      });
+    const building = createBuilding(name, buildings.size, startIdeaHere);
     buildings.set(name, building);
     buildingRow.append(building.element);
     return building;
@@ -163,6 +174,7 @@ function openOffice(firstScene: OfficeScene): Office {
   }
 
   function fitAgain(): void {
+    if (street.clientWidth === 0) return changeView(false);
     fitBuildings();
     shownPlace = '';
     showOpenFloor();

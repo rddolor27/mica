@@ -77,6 +77,7 @@ export function createFloor(floorNumber: number, plate: HTMLElement): Floor {
       stage.textContent = goal ? describeStage(goal) : '';
       element.dataset.urgency = urgency;
       element.dataset.open = String(isOpen);
+      plate.ariaCurrent = String(isOpen);
       element.dataset.lights = isOpen || urgency !== 'quiet' ? 'on' : 'off';
 
       const wantedSeatIds = orderSeats(listAgentsInOffice(goal), COURIER_ID);

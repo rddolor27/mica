@@ -369,7 +369,11 @@ function listServedFiles(sourceFolder: string): Map<string, string> {
         join(sourceFolder, folder, name),
       ]),
   );
-  return new Map([...files, ['/', join(sourceFolder, 'web', 'index.html')]]);
+  return new Map([
+    ...files,
+    ['/', join(sourceFolder, 'web', 'index.html')],
+    ['/office', join(sourceFolder, 'web', 'officePage.html')],
+  ]);
 }
 
 function streamEvents(request: IncomingMessage, response: ServerResponse, log: EventLog): void {

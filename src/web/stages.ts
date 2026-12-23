@@ -32,3 +32,7 @@ export function findUrgency(goal: GoalView): Urgency {
   if (hasStoppedByItself(goal)) return 'problem';
   return goal.stage === 'working' ? 'working' : 'quiet';
 }
+
+export function countWaitingGoals(goals: Iterable<GoalView>): number {
+  return [...goals].filter((goal) => ['needsOwner', 'problem'].includes(findUrgency(goal))).length;
+}

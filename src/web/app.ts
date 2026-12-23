@@ -1,4 +1,3 @@
-import { hasStoppedByItself, needsOwner } from '../shared/goalView.ts';
 import { groupByProject } from '../shared/projects.ts';
 import { showActionArea } from './actionArea.ts';
 import { showConversation } from './conversation.ts';
@@ -11,8 +10,12 @@ import { fetchTeamInfo } from './requests.ts';
 import { prepareSettings } from './settings/settings.ts';
 import { showGoalList, showTeam } from './sidebar.ts';
 import { showSpending } from './spending/spending.ts';
+import { countWaitingGoals } from './stages.ts';
 import { prepareTalkTabs, showTalkTabs } from './talkTabs.ts';
+import { prepareOfficePanel, showIdeasThatNeedOwner } from './topBar/officePanel.ts';
+import { showTopBar } from './topBar/topBar.ts';
 
+prepareOfficePanel();
 let teamInfo = await fetchTeamInfo();
 let lastOpenProject: string | undefined;
 const goals = followGoals({
@@ -48,10 +51,10 @@ function showEverything(): void {
   const goal = goals.get(location.hash.slice(1));
   const oldestFirst = [...goals.values()];
   const projects = groupByProject(oldestFirst);
-  const waitingCount = oldestFirst.filter(
-    (candidate) => needsOwner(candidate) || hasStoppedByItself(candidate),
-  ).length;
+  const waitingCount = countWaitingGoals(oldestFirst);
   document.title = waitingCount > 0 ? `(${waitingCount}) Mica` : 'Mica';
+  showIdeasThatNeedOwner(waitingCount);
+  showTopBar(goal);
   if (goal) lastOpenProject = goal.project;
   showGoalList(projects, goal?.id ?? null);
   findElement('fake-notice').hidden = !teamInfo.usesFakeModel;

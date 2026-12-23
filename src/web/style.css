@@ -11,6 +11,9 @@
   --attention: light-dark(#ffd76a, #e8b93a);
   --on-attention: #2b2100;
   --problem: light-dark(#a8261b, #ff9a8f);
+  --bar-height: 44px;
+  --sidebar-width: 250px;
+  --reading-width: 760px;
   font: 16px/1.5 'Segoe UI', system-ui, sans-serif;
 }
 
@@ -23,12 +26,28 @@
 }
 
 body {
+  --workspace-layout: columns;
   margin: 0;
   height: 100dvh;
   display: grid;
-  grid-template-columns: 250px minmax(360px, 1fr) minmax(0, 1.4fr);
+  grid-template: var(--bar-height) minmax(0, 1fr) / minmax(0, 1fr);
   background: var(--background);
   color: var(--text);
+}
+
+.workspace {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / var(--sidebar-width) minmax(360px, 1fr) minmax(0, 1.4fr);
+}
+
+.workspace:has(> .office[hidden]) {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
+dialog:modal {
+  top: var(--bar-height);
+  max-height: calc(100dvh - var(--bar-height) - 24px);
 }
 
 h1,
@@ -65,13 +84,6 @@ h2 {
   padding: 20px 16px;
   border-right: 1px solid var(--line);
   overflow-y: auto;
-}
-
-.sidebar h1 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 1.375rem;
 }
 
 .sidebar nav {
@@ -192,16 +204,32 @@ h2 {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 0;
-  height: 100dvh;
+}
+
+.notice,
+.talk-tabs,
+.talk-scroll {
+  scrollbar-gutter: stable;
+}
+
+.notice,
+.talk-tabs {
+  flex: none;
+  padding-inline: 24px;
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
 }
 
 .talk-tabs {
   display: flex;
-  gap: 4px;
   min-height: 57px;
-  padding: 8px 24px 0;
-  border-bottom: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.talk-tab-group {
+  flex: 1;
+  display: flex;
+  gap: 4px;
 }
 
 .talk-tab {
@@ -229,15 +257,18 @@ h2 {
 }
 
 .notice {
-  padding: 8px 24px;
+  padding-block: 8px;
   background: var(--surface);
-  border-bottom: 1px solid var(--line);
   font-size: 0.875rem;
 }
 
 .notice a {
   color: var(--main);
   font-weight: 600;
+}
+
+.notice-text {
+  display: block;
 }
 
 .notice-problem {
@@ -267,9 +298,11 @@ h2 {
   padding: 0;
 }
 
+.notice-text,
+.talk-tab-group,
 .conversation > *,
 .action-area > * {
-  max-width: 680px;
+  max-width: var(--reading-width);
   margin-inline: auto;
 }
 
@@ -456,7 +489,7 @@ legend {
 }
 
 .page-panel {
-  width: min(680px, 100% - 48px);
+  width: min(var(--reading-width), 100% - 48px);
   margin: 24px auto;
   padding: 24px;
   border-radius: 10px;
@@ -575,7 +608,6 @@ legend {
 
 .office {
   grid-area: 1 / 3;
-  height: 100dvh;
   border-left: 1px solid var(--line);
 }
 
@@ -584,18 +616,31 @@ legend {
   z-index: 2;
 }
 
-body:has(.office[data-view='city']) .talk {
+.workspace:has(> .office[data-view='city']:not([hidden])) .talk {
   visibility: hidden;
 }
 
 @media (max-width: 1000px) {
+  body:has(.office:not([hidden])) {
+    --workspace-layout: stack;
+  }
+}
+
+@media (max-width: 700px) {
   body {
-    height: auto;
-    grid-template-columns: minmax(0, 1fr);
+    --workspace-layout: stack;
+  }
+}
+
+@container style(--workspace-layout: stack) {
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
   }
 
   .sidebar {
-    grid-area: auto;
+    flex: none;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
@@ -607,23 +652,21 @@ body:has(.office[data-view='city']) .talk {
   }
 
   .talk {
-    grid-area: auto;
     order: 2;
-    height: auto;
+    flex: 1 0 auto;
   }
 
   .office {
-    grid-area: auto;
     order: 1;
+    flex: none;
     height: min(56vh, 460px);
     border-left: 0;
     border-bottom: 1px solid var(--line);
   }
 
   .office[data-view='city'] {
-    grid-area: auto;
     position: fixed;
-    inset: 0;
+    inset: var(--bar-height) 0 0;
     height: auto;
   }
 }

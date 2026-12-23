@@ -1,0 +1,114 @@
+.top-bar {
+  container: top-bar / inline-size;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: env(titlebar-area-x, 0px)
+    calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%) + 12px);
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+.top-bar h1 {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: var(--sidebar-width);
+  padding-left: 16px;
+}
+
+.open-idea {
+  flex: 1;
+  padding-inline: 20px 12px;
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.open-project {
+  color: var(--quiet);
+}
+
+.open-project::after {
+  margin-inline: 8px 4px;
+  content: '/' / '';
+}
+
+.open-project:empty {
+  display: none;
+}
+
+.top-bar-control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.top-bar-control:hover {
+  background: var(--surface);
+}
+
+.top-bar-control[aria-expanded='true'] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.top-bar-control:focus-visible {
+  outline-offset: 0;
+}
+
+.top-bar-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+[aria-expanded='true'] .panel-in-icon {
+  fill: currentColor;
+}
+
+.ideas-that-need-owner {
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--attention);
+  color: var(--on-attention);
+  font-weight: 600;
+}
+
+.ideas-that-need-owner:empty,
+[aria-expanded='true'] .ideas-that-need-owner {
+  display: none;
+}
+
+@container top-bar (max-width: 760px) {
+  .top-bar h1 {
+    width: auto;
+  }
+
+  .watch-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

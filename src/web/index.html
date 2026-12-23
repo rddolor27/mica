@@ -7,6 +7,7 @@
     <title>Mica</title>
     <link rel="icon" type="image/svg+xml" href="/web/mica.svg" />
     <link rel="stylesheet" href="/web/style.css" />
+    <link rel="stylesheet" href="/web/topBar/topBar.css" />
     <link rel="stylesheet" href="/web/office/office.css" />
     <link rel="stylesheet" href="/web/microphone/microphone.css" />
     <link rel="stylesheet" href="/web/settings/settings.css" />
@@ -14,42 +15,84 @@
     <script type="module" src="/web/app.ts"></script>
   </head>
   <body>
-    <aside class="sidebar">
-      <h1><img src="/web/mica.svg" alt="" width="32" height="32" />Mica</h1>
-      <button type="button" class="button" id="new-idea">New idea</button>
-      <nav aria-label="Your ideas"><ul class="goal-list" id="goal-list"></ul></nav>
-      <section aria-labelledby="team-heading" class="team">
-        <h2 id="team-heading">Team</h2>
-        <ul class="team-list" id="team-list"></ul>
-      </section>
-      <section class="spending" id="spending" aria-label="Spending"></section>
-      <button type="button" class="button" id="open-settings">Settings</button>
-    </aside>
-    <main class="talk">
-      <p class="notice" id="fake-notice" hidden>
-        At least one team member uses the fake model. It repeats your sentences and understands
-        nothing. It is free. Choose a real model in Settings.
+    <header class="top-bar">
+      <h1><img src="/web/mica.svg" alt="" width="24" height="24" />Mica</h1>
+      <p class="open-idea">
+        <span class="open-project" id="open-project"></span>
+        <span id="open-title"></span>
       </p>
-      <p class="notice notice-problem" id="connection-notice" role="status" hidden>
-        The app is not running. Start it again with <code>npm start</code>.
-      </p>
-      <div class="talk-tabs" id="talk-tabs" role="group" aria-label="What to read" hidden>
-        <button type="button" class="talk-tab" id="show-conversation">Conversation</button>
-        <button type="button" class="talk-tab" id="show-documents">Documents</button>
-      </div>
-      <div class="talk-scroll" id="talk-scroll" data-shows="conversation">
-        <section
-          class="page-panel"
-          id="page-panel"
-          aria-label="Documents, plan and requirements"
-          tabindex="-1"
-          hidden
-        ></section>
-        <div class="conversation" id="conversation" role="log" aria-label="Conversation"></div>
-        <div class="action-area" id="action-area" tabindex="-1"></div>
-      </div>
-    </main>
-    <section class="office" id="office" aria-label="Office"></section>
+      <button
+        type="button"
+        class="top-bar-control"
+        id="toggle-office"
+        aria-expanded="true"
+        aria-controls="office"
+        title="Show or hide the office"
+      >
+        <svg class="top-bar-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
+          <path class="panel-in-icon" d="M9.75 2.75h4.5v10.5h-4.5z" />
+        </svg>
+        Office
+        <span class="ideas-that-need-owner" id="ideas-that-need-owner"></span>
+      </button>
+      <a
+        class="top-bar-control"
+        id="watch-in-browser"
+        href="/office"
+        target="_blank"
+        rel="noopener"
+        title="Open the office in your browser"
+      >
+        <svg class="top-bar-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M6.5 3h-3.75v10.25h10.25v-3.75M9.25 2h4.75v4.75M13.75 2.25l-6.25 6.25" />
+        </svg>
+        <span class="watch-label">Watch in browser</span>
+      </a>
+    </header>
+    <div class="workspace">
+      <aside class="sidebar">
+        <button type="button" class="button" id="new-idea">New idea</button>
+        <nav aria-label="Your ideas"><ul class="goal-list" id="goal-list"></ul></nav>
+        <section aria-labelledby="team-heading" class="team">
+          <h2 id="team-heading">Team</h2>
+          <ul class="team-list" id="team-list"></ul>
+        </section>
+        <section class="spending" id="spending" aria-label="Spending"></section>
+        <button type="button" class="button" id="open-settings">Settings</button>
+      </aside>
+      <main class="talk">
+        <p class="notice" id="fake-notice" hidden>
+          <span class="notice-text">
+            At least one team member uses the fake model. It repeats your sentences and understands
+            nothing. It is free. Choose a real model in Settings.
+          </span>
+        </p>
+        <p class="notice notice-problem" id="connection-notice" role="status" hidden>
+          <span class="notice-text">
+            The app is not running. Start it again with <code>npm start</code>.
+          </span>
+        </p>
+        <div class="talk-tabs" id="talk-tabs" hidden>
+          <div class="talk-tab-group" role="group" aria-label="What to read">
+            <button type="button" class="talk-tab" id="show-conversation">Conversation</button>
+            <button type="button" class="talk-tab" id="show-documents">Documents</button>
+          </div>
+        </div>
+        <div class="talk-scroll" id="talk-scroll" data-shows="conversation">
+          <section
+            class="page-panel"
+            id="page-panel"
+            aria-label="Documents, plan and requirements"
+            tabindex="-1"
+            hidden
+          ></section>
+          <div class="conversation" id="conversation" role="log" aria-label="Conversation"></div>
+          <div class="action-area" id="action-area" tabindex="-1"></div>
+        </div>
+      </main>
+      <section class="office" id="office" aria-label="Office"></section>
+    </div>
     <dialog class="settings" id="settings" aria-label="Settings"></dialog>
     <noscript>This app needs JavaScript.</noscript>
   </body>

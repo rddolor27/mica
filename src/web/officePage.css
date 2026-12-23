@@ -1,0 +1,44 @@
+.office-page {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.office-page > .office {
+  position: static;
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  border: 0;
+}
+
+.office-page .office-bar h2 {
+  display: none;
+}
+
+.office-news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 20px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.office-news h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.office-news[data-urgency='needsOwner'] {
+  background: var(--attention);
+  color: var(--on-attention);
+  font-weight: 600;
+}
+
+.office-news[data-urgency='problem'] {
+  background: var(--problem);
+  color: var(--surface);
+  font-weight: 600;
+}

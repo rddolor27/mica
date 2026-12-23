@@ -6,7 +6,7 @@ Mica is an agent harness that works with 7 engines, and you choose which one to 
 
 The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one.
 
-At the side is an office where you can watch the agents work.
+At the side is an office where you can watch the agents work. You can hide it, or open it in your browser.
 
 The app starts with a fake model. It is free and needs no API key, but it only repeats your sentences. Choose a real model in Settings when you are ready.
 
@@ -25,6 +25,8 @@ Then open http://localhost:4700. Keep at most five tabs of the app open: a brows
 - **Each project is a building.** You choose the project when you send an idea, or type a new name. A project always keeps the same look.
 - **Each idea is a floor** with its own team. The oldest idea is on floor 1, and the top floor is free for your next idea.
 - **The open idea is in the middle.** Click the name of another floor to open that idea, or click an agent to see its model and what it does now.
+- **Hide or show the office** with the **Office** button at the top right. Mica remembers it. When the office is hidden, the button says how many ideas need you.
+- **Watch in browser** opens the office alone in your browser. There you can only watch. You answer and approve in Mica.
 - **See all buildings** shows every project and every floor at once. Click a floor to open it.
 - **Yellow needs you, red had a problem.** The bar above the building names these floors when they are not open. A dark floor has no work now.
 
