@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env src/server/main.ts"
+    "start": "cargo build --release --locked --manifest-path desktop/Cargo.toml && start desktop\\target\\release\\mica.exe",
+    "browser": "node --env-file-if-exists=.env src/server/main.ts"
   }
 }

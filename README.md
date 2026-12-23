@@ -12,13 +12,17 @@ The app starts with a fake model. It is free and needs no API key, but it only r
 
 ## Start
 
-You need Node.js 24 or newer. There is nothing to install.
+Mica is a Windows program. You need [Node.js](https://nodejs.org) 24 or newer and [Rust](https://rustup.rs).
 
 ```
 npm start
 ```
 
-Then open http://localhost:4700. Keep at most five tabs of the app open: a browser allows only six connections to one address, and each tab uses one. Press Ctrl+C in the terminal to stop the app. Work in progress is saved, and you can continue it after the next start.
+The first start builds the window. It downloads about 300 Rust packages and takes a few minutes. After that, Mica opens in a few seconds. You can also open `desktop\target\release\mica.exe` yourself, or make a shortcut to it.
+
+Close the window to stop Mica. If agents are still working, Mica asks first. Their work is saved, and you can continue it after the next start.
+
+**Without the window,** or on another system, run `npm run browser` and open http://localhost:4700. This needs only Node.js. Press Ctrl+C in the terminal to stop it. Keep at most five tabs open: a browser allows only six connections to one address, and each tab uses one.
 
 ## The office
 
@@ -93,7 +97,7 @@ With a Claude or OpenAI model, the business analyst can look up facts on the web
 
 ## Speak instead of typing
 
-Speaking works in an up-to-date Chrome. Press **Speak**. The first time, Chrome downloads an English speech pack, and then asks to use the microphone. Your words appear in the text box, and nothing is sent until you press Send. Your voice stays on this computer.
+Speaking works in an up-to-date Chrome, but not in Mica's own window yet. While Mica is open, go to http://localhost:4700 in Chrome and press **Speak**. The first time, Chrome downloads an English speech pack, and then asks to use the microphone. Your words appear in the text box, and nothing is sent until you press Send. Your voice stays on this computer.
 
 ## Spending limits
 
@@ -121,4 +125,5 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/server/engines/` | One folder for each engine on this computer: its code, and `engine.json` with what it needs. `limits.json` holds what we ask of them all |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the office, the conversation, the settings and the microphone |
+| `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
 | `data/` | Your saved work and settings. It stays on this computer and out of git |

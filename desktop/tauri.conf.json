@@ -1,0 +1,26 @@
+{
+  "productName": "Mica",
+  "identifier": "local.mica.desktop",
+  "app": {
+    "windows": [
+      {
+        "create": false,
+        "title": "Mica",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 480,
+        "minHeight": 480,
+        "center": true,
+        "preventOverflow": true,
+        "visible": false,
+        "dragDropEnabled": false,
+        "zoomHotkeysEnabled": true
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}

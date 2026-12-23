@@ -38,8 +38,7 @@ const MESSAGES = {
   microphoneFailed:
     'The microphone does not work. Check that it is connected, that no other program is using it, and that Windows allows it (Settings, Privacy, Microphone). Then press Speak.',
   stoppedByItself: 'Chrome stopped listening. Press Speak to go on.',
-  notPossibleHere:
-    'Chrome cannot turn speech into text on this computer, so the microphone stays off. Please type.',
+  notPossibleHere: `This window cannot turn speech into text on this computer, so the microphone stays off. Please type, or open ${location.origin} in an up-to-date Chrome and speak there.`,
   notSupported:
     'Speaking does not work in this browser. It cannot turn speech into text on this computer. Use an up-to-date Chrome, or type.',
 };

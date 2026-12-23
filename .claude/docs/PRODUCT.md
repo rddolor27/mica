@@ -20,10 +20,10 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 6 | One user, API keys only | Claude, OpenAI, Gemini, DeepSeek and others by API key. No subscription login. No accounts or teams |
 | 7 | The office is 2D pixel art: buildings with floors, big, on the right side of the screen | Each project is a building. Each session (an idea) is a floor with its own team, and the orchestrator is on every floor. The owner can also see the whole office at once. Pixel Agents is the closest reference. Record the licence of every piece of art. See `.claude/docs/requirements/office-building.md` |
 | 8 | The owner approves the plan and the result | The orchestrator shows its plan and waits. After approval the agents work alone. The owner reviews the final result. Sending, buying and deleting always ask |
-| 9 | A local web app | It runs on this computer and opens in the browser. A desktop version can come later. Phone access is not planned |
+| 9 | A program with its own window, without a browser | Changed by the owner on 23 December 2026; before, it was a web app in the browser. The window is based on Rust, not on Electron. The owner can watch the office in a panel or in a browser. It runs on this computer. Phone access is not planned. See `.claude/docs/requirements/desktop-app.md` |
 | 10 | Version 1 works when it finishes one job: idea to requirements | See the next section |
 | 11 | The owner talks to the business analyst first. Its job is to understand the owner and turn that into requirements | The owner types or speaks freely. Planning starts only from approved requirements |
-| 12 | TypeScript for the whole app | See `.claude/docs/adr/0001-typescript.md` |
+| 12 | TypeScript for the app, Rust for its window | See `.claude/docs/adr/0001-typescript.md` and `.claude/docs/adr/0003-tauri-window.md` |
 | 13 | English only, for typing, speaking and documents | An English-only speech model is enough |
 | 14 | The number of agents that work at the same time depends on the work | Tasks that don't need each other run side by side. See `.claude/docs/requirements/carry-out-plan.md` |
 | 15 | The app is called Mica | A mineral made of thin layers, like the floors of the office. The name is on the page, in the README and in `package.json` |

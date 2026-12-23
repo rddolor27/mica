@@ -1,5 +1,7 @@
 node_modules/
 data/
+desktop/target/
+desktop/gen/
 *.db
 *.db-*
 .env

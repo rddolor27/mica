@@ -1,0 +1,6 @@
+{
+  "identifier": "page",
+  "description": "The page may not give orders to the window program.",
+  "windows": ["main"],
+  "permissions": []
+}

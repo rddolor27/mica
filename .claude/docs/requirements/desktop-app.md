@@ -1,6 +1,6 @@
 # Mica has its own window: requirements
 
-Status: the owner asked for it on 23 December 2026. The answers marked "assumed" need the owner's yes.
+Status: built on 24 December 2026. The owner asked for it on 23 December 2026. The answers marked "assumed" need the owner's yes.
 
 ## Goal
 
@@ -10,7 +10,7 @@ Mica is a program with its own window. It needs no browser. The office is a sepa
 
 | # | Question | Answer | Decided by |
 |---|---|---|---|
-| 1 | How does Mica open? | In its own window, without a browser | Owner |
+| 1 | How does Mica open? | In its own window, without a browser. The window is based on Rust, not on Electron | Owner |
 | 2 | Where can the owner watch the workers? | In a panel of Mica, or in a browser | Owner |
 | 3 | Is the panel open at the start? | Yes. The owner can hide it, and Mica remembers that | Assumed |
 | 4 | What can the owner do in the office page in a browser? | Only watch: look at one floor, at all buildings, and at the facts of one agent. Answers, approvals and new ideas stay in Mica | Assumed |
@@ -21,17 +21,17 @@ Mica is a program with its own window. It needs no browser. The office is a sepa
 
 ## Acceptance criteria
 
-- [ ] `npm start` opens Mica in its own window, with its name and logo, and no browser opens.
-- [ ] The office is a panel. The owner can hide it and show it, and Mica remembers the choice after a restart.
-- [ ] Without the panel, the conversation uses the free space and stays easy to read.
-- [ ] When the panel is hidden, Mica still shows which idea needs the owner.
-- [ ] One button opens the office page in the owner's normal browser.
-- [ ] The office page shows the same floors and states as the panel, live, and has no button that changes anything.
-- [ ] A link to another website opens in the normal browser, never inside Mica.
-- [ ] Closing the window while agents work asks first. After a yes, the work is saved and can go on after the next start.
-- [ ] A second start brings the open window to the front.
-- [ ] Voice input works in the window, or Mica says in plain words why it doesn't.
+- [x] `npm start` opens Mica in its own window, with its name and logo, and no browser opens.
+- [x] The office is a panel. The owner can hide it and show it, and Mica remembers the choice after a restart.
+- [x] Without the panel, the conversation uses the free space and stays easy to read.
+- [x] When the panel is hidden, Mica still shows which idea needs the owner.
+- [x] One button opens the office page in the owner's normal browser.
+- [x] The office page shows the same floors and states as the panel, live, and has no button that changes anything.
+- [x] A link to another website opens in the normal browser, never inside Mica.
+- [x] Closing the window while agents work asks first. After a yes, the work is saved and can go on after the next start.
+- [x] A second start brings the open window to the front.
+- [x] Voice input works in the window, or Mica says in plain words why it doesn't.
 
 ## Out of scope
 
-An installer or an `.exe`, starting with Windows, an icon near the clock, updates by itself, the office on a phone, and buttons that start or stop an engine.
+An installer, starting with Windows, an icon near the clock, updates by itself, the office on a phone, and buttons that start or stop an engine.
