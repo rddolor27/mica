@@ -8,6 +8,7 @@ import type { EngineDetector } from '../detection/engineDetector.ts';
 import type { Engine, EngineConnection, ServedModel } from '../engine.ts';
 import {
   describeLostConnection,
+  failAsAskingForKey,
   failAsNotRunning,
   failAsTooLong,
   isContextFull,
@@ -47,6 +48,7 @@ function createChatProvider(
       const answer = await askForModels(engine, MODEL_LIST_TIME_LIMIT_MS, request.signal);
       if (answer.state === 'silent') return failAsNotRunning(engine);
       if (answer.state === 'starting') return failAsStarting(engine);
+      if (answer.state === 'asksForKey') return failAsAskingForKey(engine);
       const { address, models } = answer;
       const model = models.find(({ name }) => name === request.model.providerModelId);
       if (!model) return failAsOtherModel(engine, request, models);
@@ -116,12 +118,10 @@ function saysTooLong(value: unknown, tooLongSign: RegExp): boolean {
   return tooLongSign.test(`${code} ${findErrorDetail(value)}`);
 }
 
-function readFailure({ label }: Engine, { status, value }: LocalResponse): ModelFailure {
+function readFailure(engine: Engine, { status, value }: LocalResponse): ModelFailure {
+  const { label } = engine;
   const detail = findErrorDetail(value);
-  if (status === 401 || status === 403) {
-    const message = `${label} asks for a key, and this app can't send one. Start it without a key.`;
-    return { ok: false, kind: 'notSetUp', message };
-  }
+  if (status === 401 || status === 403) return failAsAskingForKey(engine);
   if (status === 429) {
     const message = `${label} is busy with another request. Wait a moment, then try again.`;
     return { ok: false, kind: 'rateLimited', message };

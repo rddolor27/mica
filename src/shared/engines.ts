@@ -8,7 +8,7 @@ export type ComputerInfo = {
   cardProblem: string | null;
 };
 
-export type EngineState = 'running' | 'starting' | 'notRunning' | 'cannotRunHere';
+export type EngineState = 'running' | 'starting' | 'asksForKey' | 'notRunning' | 'cannotRunHere';
 
 export type EngineInfo = {
   id: string;

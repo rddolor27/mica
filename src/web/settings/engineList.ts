@@ -23,8 +23,8 @@ export function createEngineList(engines: EngineInfo[]): HTMLElement {
 }
 
 function rankEngine({ state, isMadeForThisComputer }: EngineInfo): number {
-  if (state === 'running' || state === 'starting') return 0;
   if (state === 'cannotRunHere') return 3;
+  if (state !== 'notRunning') return 0;
   return isMadeForThisComputer ? 1 : 2;
 }
 

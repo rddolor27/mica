@@ -18,6 +18,7 @@ export type EngineFacts = {
   strength: string;
   needs: string;
   howToStart: string;
+  howToTurnOffKey?: string;
   websiteUrl: string;
   sourceUrl: string;
   checkedOn: string;
@@ -27,7 +28,7 @@ export type EngineLimits = { minContextTokens: number; maxOutputTokens: number }
 
 export type ServedModel = { name: string; contextTokens: number | null };
 
-export type ModelListReading = ServedModel[] | 'starting' | null;
+export type ModelListReading = ServedModel[] | 'starting' | 'asksForKey' | null;
 
 export type EngineConnection = {
   modelListPath: string;

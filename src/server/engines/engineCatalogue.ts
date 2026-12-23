@@ -52,6 +52,7 @@ const factsSchema: JsonSchema = {
     strength: text,
     needs: text,
     howToStart: text,
+    howToTurnOffKey: text,
     websiteUrl: text,
     sourceUrl: text,
     checkedOn: text,

@@ -9,6 +9,15 @@ export function failAsNotRunning({ label, howToStart }: Engine): ModelFailure {
   return { ok: false, kind: 'notSetUp', message: `${label} is not running. ${howToStart}` };
 }
 
+export function describeKeyDemand({ label, howToTurnOffKey }: Engine): string {
+  const howToFix = howToTurnOffKey ?? 'Start it without a key.';
+  return `${label} asks for a key, and this app can't send one. ${howToFix}`;
+}
+
+export function failAsAskingForKey(engine: Engine): ModelFailure {
+  return { ok: false, kind: 'notSetUp', message: describeKeyDemand(engine) };
+}
+
 export function describeLostConnection(engine: Engine, error: unknown): ModelFailure {
   if (wasNothingListening(error)) return failAsNotRunning(engine);
   const message = `${engine.label} closed before it finished its answer. Check that it is running, then try again.`;

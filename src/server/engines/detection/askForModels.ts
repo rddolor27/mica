@@ -4,6 +4,7 @@ import { getLocally } from '../shared/localHttp.ts';
 export type EngineAnswer =
   | { state: 'running'; address: string; models: ServedModel[] }
   | { state: 'starting' }
+  | { state: 'asksForKey' }
   | { state: 'silent' };
 
 export async function askForModels(
@@ -21,7 +22,7 @@ export async function askForModels(
   stopSignal?.throwIfAborted();
   return (
     answers.find(({ state }) => state === 'running') ??
-    answers.find(({ state }) => state === 'starting') ?? { state: 'silent' }
+    answers.find(({ state }) => state !== 'silent') ?? { state: 'silent' }
   );
 }
 
@@ -31,9 +32,10 @@ async function askAddress(
   signal: AbortSignal,
 ): Promise<EngineAnswer> {
   try {
-    const models = readModelList(await getLocally(address + modelListPath, signal));
-    if (models === 'starting') return { state: 'starting' };
-    return models ? { state: 'running', address, models } : { state: 'silent' };
+    const reading = readModelList(await getLocally(address + modelListPath, signal));
+    if (reading === null) return { state: 'silent' };
+    if (typeof reading === 'string') return { state: reading };
+    return { state: 'running', address, models: reading };
   } catch {
     return { state: 'silent' };
   }

@@ -11,6 +11,7 @@ export const lmStudio = createChatEngine({
 });
 
 function readLoadedModels(response: LocalResponse): ModelListReading {
+  if (response.status === 401) return 'asksForKey';
   const models = readBody(response)?.models;
   if (!isRecordList(models)) return null;
   return models

@@ -42,7 +42,7 @@ Left out: Apple's MLX server, because it doesn't tell its name or its text limit
 Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes with it were checked for real. The others were compared with their source code and checked with pretend engines that answer in the same form.
 
 - [x] Settings shows this computer: system, processor, memory, graphics card and its free memory.
-- [x] Every engine is in one of four states: running, starting, not running, or can't run here with what it needs.
+- [x] Every engine is in one of five states: running, starting, asks for a key, not running, or can't run here with what it needs.
 - [x] On this Windows computer, the engines that need a Mac or Linux are turned off.
 - [x] An engine made for this kind of graphics card is marked.
 - [x] When an engine starts, its models can be chosen without a restart of the app.
@@ -63,7 +63,7 @@ Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes 
 - The app checks the system, the Apple chip and the NVIDIA card. It can't see AMD and Intel cards, so for Strata it checks the system only.
 - LM Studio can cut a long text without an error when its context overflow setting allows it. The app can't see that setting.
 - LM Studio's LM Link can run a model on another device of the owner. The app can't tell.
-- An engine that asks for a key can't be used yet.
+- An engine that asks for a key can't be used yet. For LM Studio, Settings says so and how to turn the key off. Another engine with a key can look like "not running".
 - Strata opens its address only after its model is loaded, so the app says "not running" while it loads.
 - vLLM can run on Windows inside WSL2. The app doesn't look for it there.
 - For Ollama, only the models in `models/ollama.json` can be chosen.

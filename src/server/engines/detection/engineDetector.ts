@@ -1,6 +1,7 @@
 import type { ComputerInfo, EngineInfo, EngineState } from '../../../shared/engines.ts';
 import type { ModelEntry } from '../../../shared/models.ts';
 import type { Engine, EngineCatalogue, ServedModel } from '../engine.ts';
+import { describeKeyDemand } from '../shared/localFailures.ts';
 import { describeSmallContext, isContextTooSmall, shortenModelName } from '../shared/servedModels.ts';
 import { askForModels, type EngineAnswer } from './askForModels.ts';
 import { describeComputer, readComputer, type Computer } from './computer.ts';
@@ -88,6 +89,8 @@ export class EngineDetector {
           stateText: 'Starting. It is still loading its model. Open Settings again in a minute.',
           usableModels: [],
         };
+      case 'asksForKey':
+        return { state: 'asksForKey', stateText: describeKeyDemand(engine), usableModels: [] };
       case 'running':
         return this.#describeServedModels(answer.models);
     }
@@ -100,7 +103,7 @@ export class EngineDetector {
     const usableNames = usableModels.map(({ name }) => shortenModelName(name)).join(', ');
     const sentences = [
       usableNames ? `Running with ${usableNames}.` : 'Running.',
-      models.length === 0 && 'It has no model yet.',
+      models.length === 0 && 'It has no model ready. Download or load one first.',
       ...smallModels.map((model) => describeSmallContext(model, minContextTokens)),
     ];
     return {
