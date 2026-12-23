@@ -1,6 +1,6 @@
 import type { Answer, ApprovalSubject, Question, RoleId } from '../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../shared/events.ts';
-import { findOpenApproval, type GoalView } from '../shared/goalView.ts';
+import { findOpenApproval, findOpenCorrection, type GoalView } from '../shared/goalView.ts';
 import {
   answerApproval,
   answerQuestions,
@@ -8,6 +8,7 @@ import {
   resumeGoal,
   startPlan,
   stopGoal,
+  withdrawCorrection,
 } from './commands.ts';
 import { createElement, findElement } from './dom.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
@@ -138,7 +139,7 @@ function createQuestionForm(goal: GoalView, callId: string, questions: Question[
     addMicrophone(comment),
     createButtonRow(
       createSubmitButton('Send answers'),
-      createStopButton(goal.id),
+      createCommandButton('Stop', () => stopGoal(goal.id)),
     ),
   );
 }
@@ -242,6 +243,10 @@ function createPausedBar(goal: GoalView): HTMLElement {
       createElement('p', { textContent: 'The work is paused. What was finished is saved.' }),
       createSubmitButton('Continue'),
     ),
+    findOpenCorrection(goal) !== null &&
+      createButtonRow(
+        createCommandButton('Go back without your last change', () => withdrawCorrection(goal.id)),
+      ),
   );
 }
 
@@ -250,14 +255,17 @@ function addMicrophone(input: HTMLTextAreaElement): HTMLElement {
   return microphone.element;
 }
 
-function createStopButton(goalId: string): HTMLButtonElement {
+function createCommandButton(
+  label: string,
+  command: () => Promise<CommandReply>,
+): HTMLButtonElement {
   const button = createElement('button', {
     type: 'button',
     className: 'button',
-    textContent: 'Stop',
+    textContent: label,
   });
   button.addEventListener('click', () => {
-    if (button.form) runCommand(button.form, () => stopGoal(goalId));
+    if (button.form) runCommand(button.form, command);
   });
   return button;
 }

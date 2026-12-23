@@ -117,6 +117,9 @@ function createConversationItem(item: ConversationItem): HTMLElement {
     case 'approved':
       return createNote('You', `Approved version ${item.version} of the ${item.subject}.`);
 
+    case 'correctionWithdrawn':
+      return createNote('You', `Took back this change: ${item.comment}`);
+
     case 'paused':
       return createNote('Paused', item.message);
   }

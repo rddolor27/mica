@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import type { EndState, ToolCall, Usage } from '../../../shared/events.ts';
 import type { Message, ModelFailure, ModelReply, ModelRequest, ToolDescription } from '../../model.ts';
-import { isRecord, parseToolArguments, type JsonRecord } from './answerParts.ts';
+import { isRecord, isRecordList, parseToolArguments, type JsonRecord } from './answerParts.ts';
 
 const END_STATES = new Map<string, EndState>([
   ['stop', 'finished'],
@@ -29,7 +30,9 @@ export function readChatReply(value: unknown, reader: AnswerReader): ModelReply 
   const answer = readChatAnswer(value, reader);
   if (!answer) return failAsServerError(`${label} sent an answer that this app cannot read.`);
   const { finishReason, message, text, usage } = answer;
-  const endState = END_STATES.get(finishReason);
+  const hasToolCalls = isRecordList(message.tool_calls) && message.tool_calls.length > 0;
+  const endState =
+    finishReason === 'stop' && hasToolCalls ? 'toolCalls' : END_STATES.get(finishReason);
   if (!endState) {
     return failAsServerError(
       interruptionTexts?.get(finishReason) ??
@@ -77,7 +80,18 @@ function readChatAnswer(value: unknown, { readUsage }: AnswerReader): ChatAnswer
   const { finish_reason: finishReason, message } = choice;
   const text = message.content ?? '';
   if (typeof finishReason !== 'string' || typeof text !== 'string') return null;
-  return { finishReason, message, text, usage };
+  return { finishReason, message: giveEachCallItsOwnId(message), text, usage };
+}
+
+function giveEachCallItsOwnId(message: JsonRecord): JsonRecord {
+  if (!isRecordList(message.tool_calls)) return message;
+  const usedIds = new Set<unknown>(['']);
+  const toolCalls = message.tool_calls.map((call) => {
+    const id = usedIds.has(call.id) ? `call_${randomUUID()}` : call.id;
+    usedIds.add(id);
+    return { ...call, id };
+  });
+  return { ...message, tool_calls: toolCalls };
 }
 
 function readToolCalls(value: unknown): ToolCall[] | null {

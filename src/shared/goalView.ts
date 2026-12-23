@@ -42,6 +42,7 @@ export type ConversationItem =
   | { kind: 'planRequested' }
   | { kind: 'planSaved'; version: number; taskCount: number }
   | { kind: 'approved'; subject: ApprovalSubject; version: number }
+  | { kind: 'correctionWithdrawn'; comment: string }
   | { kind: 'paused'; message: string };
 
 export type Stage =
@@ -310,6 +311,20 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
     case 'approval.answered':
       return applyApprovalAnswer(goal, event.data);
 
+    case 'correction.withdrawn': {
+      const { comment } = event.data;
+      return {
+        ...goal,
+        stage: 'working',
+        ownerWords: goal.openCorrection
+          ? goal.ownerWords.toSpliced(goal.ownerWords.lastIndexOf(comment), 1)
+          : goal.ownerWords,
+        openCorrection: null,
+        openPlanCorrection: null,
+        conversation: [...goal.conversation, { kind: 'correctionWithdrawn', comment }],
+      };
+    }
+
     case 'run.ended': {
       const unconfirmedCostUsd = goal.openModelCall?.maxCostUsd ?? 0;
       return withAgentState(
@@ -331,6 +346,10 @@ export function findOpenApproval(
   if (goal.stage === 'needsApproval') return { subject: 'requirements', version: goal.pageVersion };
   if (goal.stage === 'needsPlanApproval') return { subject: 'plan', version: goal.planVersion };
   return null;
+}
+
+export function findOpenCorrection(goal: GoalView): string | null {
+  return goal.openCorrection ?? goal.openPlanCorrection;
 }
 
 export function collectQuotableWords(goal: GoalView): string[] {

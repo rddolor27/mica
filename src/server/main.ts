@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { EngineDetector } from './engines/detection/engineDetector.ts';
 import { loadEngineCatalogue } from './engines/engineCatalogue.ts';
-import { EventLog } from './eventLog.ts';
+import { describeLogProblem, EventLog } from './eventLog.ts';
 import { loadModelCatalogue } from './modelCatalogue.ts';
 import { ModelChooser } from './modelChooser.ts';
 import { createProviders } from './providers/index.ts';
@@ -15,6 +15,7 @@ import { createWebServer } from './web.ts';
 
 const projectFolder = resolve(import.meta.dirname, '../..');
 const dataFolder = resolve(process.env.HARNESS_DATA_DIR ?? join(projectFolder, 'data'));
+const databasePath = join(dataFolder, 'harness.db');
 const port = Number(process.env.PORT ?? 4700);
 
 mkdirSync(dataFolder, { recursive: true });
@@ -30,7 +31,7 @@ const modelChooser = new ModelChooser(
 );
 const rolesFolder = join(projectFolder, 'roles');
 const team = loadTeam(rolesFolder);
-const log = new EventLog(join(dataFolder, 'harness.db'));
+const log = useSavedWork(() => new EventLog(databasePath));
 const flow = new RequirementsFlow(
   log,
   team,
@@ -38,7 +39,16 @@ const flow = new RequirementsFlow(
   () => settings.read().limits,
   loadSearchInstructions(rolesFolder),
 );
-flow.loadSavedGoals();
+useSavedWork(() => flow.loadSavedGoals());
+
+function useSavedWork<T>(use: () => T): T {
+  try {
+    return use();
+  } catch (error) {
+    console.error(describeLogProblem(databasePath, error));
+    process.exit(1);
+  }
+}
 
 function readTeamInfo(): TeamInfo {
   const roles = [...team.values()].map((role) => ({

@@ -126,6 +126,7 @@ export type EventDataByType = {
     comment: string;
     subject?: ApprovalSubject;
   };
+  'correction.withdrawn': { comment: string };
   'run.ended': { reason: RunEndReason; message: string };
 };
 

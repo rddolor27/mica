@@ -23,3 +23,6 @@ export const startPlan = (goalId: string) => request(`/api/goals/${goalId}/plan`
 export const stopGoal = (goalId: string) => request(`/api/goals/${goalId}/stop`, {});
 
 export const resumeGoal = (goalId: string) => request(`/api/goals/${goalId}/resume`, {});
+
+export const withdrawCorrection = (goalId: string) =>
+  request(`/api/goals/${goalId}/withdraw`, {});

@@ -261,6 +261,7 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
     ['plan', { schema: emptySchema, run: (goalId) => flow.startPlan(goalId) }],
     ['stop', { schema: emptySchema, run: (goalId) => flow.stopGoal(goalId) }],
     ['resume', { schema: emptySchema, run: (goalId) => flow.resumeGoal(goalId) }],
+    ['withdraw', { schema: emptySchema, run: (goalId) => flow.withdrawCorrection(goalId) }],
   ]);
 }
 

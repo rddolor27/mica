@@ -3,6 +3,9 @@ import { DatabaseSync } from 'node:sqlite';
 import type { HarnessEvent, NewEvent } from '../shared/events.ts';
 import { redactSecrets } from './secrets.ts';
 
+const LOCK_WAIT_MS = 1000;
+const SQLITE_BUSY = 5;
+
 type EventRow = {
   seq: number;
   id: string;
@@ -22,8 +25,9 @@ export class EventLog {
   readonly #listeners = new Set<EventListener>();
 
   constructor(filePath: string) {
-    this.#database = new DatabaseSync(filePath);
+    this.#database = new DatabaseSync(filePath, { timeout: LOCK_WAIT_MS });
     this.#database.exec(`
+      PRAGMA locking_mode = EXCLUSIVE;
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS events (
         seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -86,6 +90,14 @@ export class EventLog {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
   }
+}
+
+export function describeLogProblem(filePath: string, error: unknown): string {
+  if ((error as { errcode?: number }).errcode === SQLITE_BUSY) {
+    return `The app is already open, or another program is using ${filePath}. Close that one first.`;
+  }
+  const reason = error instanceof Error ? error.message : String(error);
+  return `The app cannot use your saved work in ${filePath}: ${reason}. Put back a copy of that file, or move it to another folder to start without it.`;
 }
 
 function parseEventRow(row: EventRow): HarnessEvent {

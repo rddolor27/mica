@@ -12,6 +12,7 @@ import {
   findGoalSpending,
   findLocalDay,
   findOpenApproval,
+  findOpenCorrection,
   type GoalView,
 } from '../shared/goalView.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
@@ -161,9 +162,12 @@ export class RequirementsFlow {
       stopControl.abort();
       return { ok: true };
     }
-    if (this.#goals.get(goalId)?.stage !== 'needsAnswers') return reject('Nothing is running.');
+    const goal = this.#goals.get(goalId);
+    if (goal?.stage !== 'needsAnswers' && goal?.stage !== 'working') {
+      return reject('Nothing is running.');
+    }
     const message = 'You stopped the work.';
-    endRun(this.#findOpenRunRecord(goalId), 'stoppedByOwner', message);
+    if (goal.openRun) endRun(this.#findOpenRunRecord(goalId), 'stoppedByOwner', message);
     this.#pauseGoal(goalId, 'stoppedByOwner', message);
     return { ok: true };
   }
@@ -174,11 +178,27 @@ export class RequirementsFlow {
     return { ok: true };
   }
 
+  withdrawCorrection(goalId: string): CommandResult {
+    const goal = this.#goals.get(goalId);
+    const comment = goal?.stage === 'paused' ? findOpenCorrection(goal) : null;
+    if (!comment) return reject('There is no change to take back.');
+    this.#log.append({
+      type: 'correction.withdrawn',
+      goalId,
+      runId: null,
+      roleId: null,
+      data: { comment },
+    });
+    this.#startWork(goalId);
+    return { ok: true };
+  }
+
   #startWork(goalId: string): void {
     const stopControl = new AbortController();
     this.#stopControls.set(goalId, stopControl);
     this.#workUntilOwnerIsNeeded(goalId, stopControl.signal)
       .catch((error: unknown) => this.#recordAppError(goalId, error))
+      .catch((error: unknown) => console.error('This error could not be saved:', error))
       .finally(() => this.#stopControls.delete(goalId));
   }
 
