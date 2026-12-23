@@ -1,6 +1,18 @@
-import type { Requirement, RequirementsPage } from '../shared/events.ts';
+import type {
+  Requirement,
+  RequirementContent,
+  RequirementsPage,
+  WebFinding,
+} from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
-import { createElement, findElement } from './dom.ts';
+import { splitAtSources } from '../shared/webSources.ts';
+import { createElement, createWebLink, findElement } from './dom.ts';
+
+const BASIS_LABELS: Record<RequirementContent['basis'], string> = {
+  ownerSaid: 'You said: ',
+  foundOnline: 'Found online: ',
+  assumed: 'Assumed: ',
+};
 
 let shownKey = '';
 
@@ -28,7 +40,9 @@ function createPage(goal: GoalView, page: RequirementsPage): HTMLElement[] {
       createElement(
         'ol',
         { className: 'requirements' },
-        ...page.requirements.map(createRequirement),
+        ...page.requirements.map((requirement) =>
+          createRequirement(requirement, goal.webFindings),
+        ),
       ),
     ),
     ...createSection(
@@ -42,8 +56,7 @@ function createPage(goal: GoalView, page: RequirementsPage): HTMLElement[] {
   ];
 }
 
-function createRequirement(requirement: Requirement): HTMLElement {
-  const isAssumed = requirement.basis === 'assumed';
+function createRequirement(requirement: Requirement, findings: WebFinding[]): HTMLElement {
   return createElement(
     'li',
     { data: { basis: requirement.basis } },
@@ -62,10 +75,26 @@ function createRequirement(requirement: Requirement): HTMLElement {
     createElement(
       'p',
       { className: 'support' },
-      createElement('strong', { textContent: isAssumed ? 'Assumed: ' : 'You said: ' }),
-      isAssumed ? requirement.support : `\u201c${requirement.support}\u201d`,
+      createElement('strong', { textContent: BASIS_LABELS[requirement.basis] }),
+      ...createSupport(requirement, findings),
     ),
   );
+}
+
+function createSupport(
+  { basis, support }: Requirement,
+  findings: WebFinding[],
+): (HTMLElement | string)[] {
+  switch (basis) {
+    case 'ownerSaid':
+      return [`\u201c${support}\u201d`];
+    case 'foundOnline':
+      return splitAtSources(support, findings).map(({ kind, text }) =>
+        kind === 'knownSource' ? createWebLink(text, text) : text,
+      );
+    case 'assumed':
+      return [support];
+  }
 }
 
 function createSection(heading: string, content: HTMLElement): HTMLElement[] {

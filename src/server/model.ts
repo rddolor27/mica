@@ -1,4 +1,4 @@
-import type { AssistantMessage, EndState, Usage } from '../shared/events.ts';
+import type { AssistantMessage, EndState, Usage, WebSource } from '../shared/events.ts';
 import type { ModelEntry } from '../shared/models.ts';
 import type { ObjectSchema } from './schema.ts';
 
@@ -36,10 +36,31 @@ export type ModelReply =
   | { ok: true; message: AssistantMessage; endState: EndState; usage: Usage }
   | ModelFailure;
 
+export type WebSearchRequest = {
+  model: ModelEntry;
+  instructions: string;
+  question: string;
+  maxSearches: number;
+  maxOutputTokens: number;
+  signal: AbortSignal;
+};
+
+export type WebSearchReply =
+  | {
+      ok: true;
+      text: string;
+      sources: WebSource[];
+      problem: string | null;
+      searchCount: number;
+      usage: Usage;
+    }
+  | ModelFailure;
+
 export type ModelProvider = {
   id: string;
   label: string;
   isFake: boolean;
   findSetupProblem(): string | null;
   requestReply(request: ModelRequest): Promise<ModelReply>;
+  searchWeb?(request: WebSearchRequest): Promise<WebSearchReply>;
 };

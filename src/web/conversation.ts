@@ -1,5 +1,6 @@
+import type { WebFinding } from '../shared/events.ts';
 import type { ConversationItem, GoalView } from '../shared/goalView.ts';
-import { countOf, createElement, findElement } from './dom.ts';
+import { countOf, createElement, createWebLink, findElement } from './dom.ts';
 
 let shownGoalId: string | null = null;
 let shownCount = 0;
@@ -54,6 +55,17 @@ function createConversationItem(item: ConversationItem): HTMLElement {
         item.comment !== '' && createElement('p', { textContent: item.comment }),
       );
 
+    case 'webSearched':
+      return item.problem === null && item.finding.sources.length > 0
+        ? createWebFinding(item.finding)
+        : createFailedSearch(
+            item.finding.question,
+            item.problem ?? 'No source on the web answered this.',
+          );
+
+    case 'webSearchFailed':
+      return createFailedSearch(item.question, item.message);
+
     case 'pageSaved':
       return createNote(
         'Business analyst',
@@ -98,6 +110,29 @@ function createConversationItem(item: ConversationItem): HTMLElement {
     case 'paused':
       return createNote('Paused', item.message);
   }
+}
+
+function createWebFinding({ question, text, sources }: WebFinding): HTMLElement {
+  const textWithLinks = text.split(/\[(\d+)\]/).map((part, index) => {
+    const source = index % 2 === 1 ? sources[Number(part) - 1] : null;
+    return source ? createWebLink(source.url, `[${part}]`, source.title) : part;
+  });
+  return createMessage(
+    'Business analyst',
+    'agent',
+    createElement('h2', { textContent: 'I looked this up on the web' }),
+    createElement('p', { className: 'quiet', textContent: question }),
+    createElement('p', {}, ...textWithLinks),
+    createElement(
+      'ol',
+      { className: 'web-sources', ariaLabel: 'Sources' },
+      ...sources.map(({ url, title }) => createElement('li', {}, createWebLink(url, title))),
+    ),
+  );
+}
+
+function createFailedSearch(question: string, reason: string): HTMLElement {
+  return createNote('Business analyst', `I could not find "${question}" on the web. ${reason}`);
 }
 
 function createMessage(

@@ -8,11 +8,21 @@ import type {
   RequirementsPage,
 } from '../../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../../shared/events.ts';
-import type { Message, ModelProvider, ModelReply, ModelRequest } from '../model.ts';
+import type {
+  Message,
+  ModelProvider,
+  ModelReply,
+  ModelRequest,
+  WebSearchReply,
+  WebSearchRequest,
+} from '../model.ts';
 
 const REPLY_DELAY_MS = 1200;
 const MAX_SENTENCES = 12;
+const NO_USAGE = { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
+const PRETEND_SOURCE = { title: 'Example page', url: 'https://example.com/' };
 const UNCHECKABLE = 'It works well.';
+const PRETEND_QUESTION = { question: 'What does a real model look up here?' };
 
 const AUDIENCE_QUESTION: Question = {
   question: 'Who will use this?',
@@ -27,6 +37,21 @@ const PRIORITY_QUESTION: Question = {
 };
 
 type Scenario = (request: ModelRequest) => ModelReply | Promise<ModelReply>;
+
+type SearchScenario = (request: WebSearchRequest) => WebSearchReply | Promise<WebSearchReply>;
+
+const searchScenarios: Record<string, SearchScenario> = {
+  searchFails: () => ({
+    ok: false,
+    kind: 'serverError',
+    message: 'The fake search has a server error, on purpose.',
+  }),
+  searchFindsNothing: () => ({ ...pretendToSearch(), text: 'I found no answer.', sources: [] }),
+  searchHangs: async ({ signal }) => {
+    await wait(600_000, undefined, { signal });
+    return pretendToSearch();
+  },
+};
 
 const scenarios: Record<string, Scenario> = {
   normal: answerFromTemplate,
@@ -45,6 +70,21 @@ const scenarios: Record<string, Scenario> = {
     return reply({ endState: 'finished' });
   },
   inventsQuote: inventQuoteOnce,
+  inventsSource: (request) =>
+    findCalledTools(request).includes('search_web') && !hasFailedCall(request)
+      ? callTool('save_requirements', writePage(request, `${PRETEND_SOURCE.url}invented`))
+      : answerFromTemplate(request),
+  searchesTooOften: (request) =>
+    offers(request, 'search_web') && !hasFailedCall(request)
+      ? callTool('search_web', { question: `Pretend question number ${request.messages.length}?` })
+      : answerFromTemplate(request),
+  asksPrivateDetail: (request) =>
+    offers(request, 'search_web') && !hasFailedCall(request)
+      ? callTool('search_web', { question: 'Who is someone@example.com?' })
+      : answerFromTemplate(request),
+  searchFails: answerFromTemplate,
+  searchFindsNothing: answerFromTemplate,
+  searchHangs: answerFromTemplate,
   analystDisagrees: (request) => complainAboutFirst(request) ?? answerFromTemplate(request),
   alwaysFailsCheck: (request) =>
     complainAboutFirst(request) ?? rewordFirst(request) ?? answerFromTemplate(request),
@@ -81,6 +121,21 @@ export function createFakeProvider(scenarioName: string): ModelProvider {
       await wait(REPLY_DELAY_MS, undefined, { signal: request.signal });
       return scenario(request);
     },
+    async searchWeb(request) {
+      await wait(REPLY_DELAY_MS, undefined, { signal: request.signal });
+      return searchScenarios[scenarioName]?.(request) ?? pretendToSearch();
+    },
+  };
+}
+
+function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {
+  return {
+    ok: true,
+    text: 'This is the fake model. It did not search the web. A real model puts the fact it found here. [1]',
+    sources: [PRETEND_SOURCE],
+    problem: null,
+    searchCount: 1,
+    usage: NO_USAGE,
   };
 }
 
@@ -89,7 +144,13 @@ function answerFromTemplate(request: ModelRequest): ModelReply {
   if (offers(request, 'change_requirements')) return changePage(request);
   const hasShared = request.messages.some((message) => message.role === 'toolResults');
   if (offers(request, 'share_understanding') && !hasShared) return shareUnderstanding(request);
-  return callTool('save_requirements', writePage(request));
+  const hasSearched = findCalledTools(request).includes('search_web');
+  if (offers(request, 'search_web') && !hasSearched) return callTool('search_web', PRETEND_QUESTION);
+  const hasFinding = readBlocks(request.messages, 'web_findings').length > 0;
+  return callTool(
+    'save_requirements',
+    writePage(request, hasFinding ? PRETEND_SOURCE.url : null),
+  );
 }
 
 function shareUnderstanding(request: ModelRequest): ModelReply {
@@ -101,7 +162,10 @@ function shareUnderstanding(request: ModelRequest): ModelReply {
   });
 }
 
-function writePage(request: ModelRequest): Omit<RequirementsPage, 'requirements'> & {
+function writePage(
+  request: ModelRequest,
+  sourceUrl: string | null,
+): Omit<RequirementsPage, 'requirements'> & {
   requirements: RequirementContent[];
 } {
   const sentences = splitIntoSentences(readOwnerWords(request.messages));
@@ -127,6 +191,14 @@ function writePage(request: ModelRequest): Omit<RequirementsPage, 'requirements'
       doneWhen: 'You can name nothing that was put before it.',
       basis: 'ownerSaid',
       support: priority,
+    });
+  }
+  if (sourceUrl) {
+    requirements.push({
+      text: 'A real model puts a requirement here that rests on a fact from the web.',
+      doneWhen: 'You can open the source and read the same fact.',
+      basis: 'foundOnline',
+      support: `The fake model found nothing real. ${sourceUrl}`,
     });
   }
   return {
@@ -198,11 +270,7 @@ function rewordFirst(request: ModelRequest): ModelReply | null {
 
 function inventQuoteOnce(request: ModelRequest): ModelReply {
   const answered = answerFromTemplate(request);
-  const wasRejected = request.messages.some(
-    (message) =>
-      message.role === 'toolResults' && message.results.some((result) => !result.succeeded),
-  );
-  if (!answered.ok || wasRejected) return answered;
+  if (!answered.ok || hasFailedCall(request)) return answered;
   const call = answered.message.toolCalls[0];
   if (call?.name !== 'save_requirements') return answered;
   const page = call.input as ReturnType<typeof writePage>;
@@ -213,6 +281,19 @@ function inventQuoteOnce(request: ModelRequest): ModelReply {
     requirements: [{ ...first, support: 'words the owner never said' }, ...rest],
   };
   return answered;
+}
+
+function hasFailedCall(request: ModelRequest): boolean {
+  return request.messages.some(
+    (message) =>
+      message.role === 'toolResults' && message.results.some((result) => !result.succeeded),
+  );
+}
+
+function findCalledTools(request: ModelRequest): string[] {
+  return request.messages.flatMap((message) =>
+    message.role === 'assistant' ? message.toolCalls.map(({ name }) => name) : [],
+  );
 }
 
 function offers(request: ModelRequest, toolName: string): boolean {
@@ -236,7 +317,7 @@ function reply({
     ok: true,
     message: { role: 'assistant', text, toolCalls, raw: null },
     endState,
-    usage: { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 },
+    usage: NO_USAGE,
   };
 }
 

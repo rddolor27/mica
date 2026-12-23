@@ -3,7 +3,7 @@ import { formatUsd, type Spending } from '../shared/goalView.ts';
 import type { ModelEntry, PeakHours } from '../shared/models.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
 import type { RunProblem } from './agentLoop.ts';
-import type { ModelErrorKind, ModelRequest } from './model.ts';
+import type { ModelErrorKind, ModelRequest, WebSearchRequest } from './model.ts';
 
 const TOKENS_PER_PRICE = 1_000_000;
 const MAX_TOKENS_PER_BYTE = 1;
@@ -44,7 +44,40 @@ export function estimateMaxCostUsd(
   startTime: Date,
   latestEndTime: Date,
 ): number {
-  const { pricing } = request.model;
+  const { model, maxOutputTokens } = request;
+  const maxInputTokens = countMaxInputTokens(request);
+  return estimateMaxTokenCostUsd(model, maxInputTokens, maxOutputTokens, startTime, latestEndTime);
+}
+
+export function calculateSearchCostUsd(
+  model: ModelEntry,
+  usage: Usage,
+  searchCount: number,
+  time: Date,
+): number {
+  return calculateCostUsd(model, usage, time) + searchCount * (model.webSearch?.usdPerSearch ?? 0);
+}
+
+export function estimateMaxSearchCostUsd(
+  { model, maxSearches, maxOutputTokens }: WebSearchRequest,
+  startTime: Date,
+  latestEndTime: Date,
+): number {
+  if (!model.webSearch) return 0;
+  const { usdPerSearch, reservedInputTokens } = model.webSearch;
+  return (
+    maxSearches * usdPerSearch +
+    estimateMaxTokenCostUsd(model, reservedInputTokens, maxOutputTokens, startTime, latestEndTime)
+  );
+}
+
+function estimateMaxTokenCostUsd(
+  { pricing }: ModelEntry,
+  maxInputTokens: number,
+  maxOutputTokens: number,
+  startTime: Date,
+  latestEndTime: Date,
+): number {
   if (!pricing) return 0;
   const highestInputPrice = Math.max(
     pricing.inputUsdPerMillion,
@@ -52,8 +85,7 @@ export function estimateMaxCostUsd(
     pricing.cacheWriteUsdPerMillion,
   );
   const cost =
-    countMaxInputTokens(request) * highestInputPrice +
-    request.maxOutputTokens * pricing.outputUsdPerMillion;
+    maxInputTokens * highestInputPrice + maxOutputTokens * pricing.outputUsdPerMillion;
   const highestMultiplier = Math.max(
     findPriceMultiplier(pricing.peakHours, startTime),
     findPriceMultiplier(pricing.peakHours, latestEndTime),

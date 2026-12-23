@@ -15,6 +15,7 @@ import type { ChosenModel, ModelChooser } from './modelChooser.ts';
 import { buildTaskMessage } from './taskMessage.ts';
 import type { LoadedRole } from './team.ts';
 import { tools } from './tools.ts';
+import { canSearchWeb } from './webSearch.ts';
 
 const MAX_TIMES_SENT_BACK = 2;
 
@@ -23,13 +24,13 @@ type Task = { roleId: RoleId; toolNames: string[] };
 const TASKS: Record<TaskKind, Task> = {
   understand: {
     roleId: 'business-analyst',
-    toolNames: ['share_understanding', 'save_requirements'],
+    toolNames: ['search_web', 'share_understanding', 'save_requirements'],
   },
-  write: { roleId: 'business-analyst', toolNames: ['save_requirements'] },
+  write: { roleId: 'business-analyst', toolNames: ['search_web', 'save_requirements'] },
   fix: { roleId: 'business-analyst', toolNames: ['change_requirements', 'keep_page'] },
   revise: {
     roleId: 'business-analyst',
-    toolNames: ['share_understanding', 'change_requirements'],
+    toolNames: ['search_web', 'share_understanding', 'change_requirements'],
   },
   check: { roleId: 'qa', toolNames: ['report_check'] },
 };
@@ -41,6 +42,7 @@ export class RequirementsFlow {
   readonly #team: Map<RoleId, LoadedRole>;
   readonly #modelChooser: ModelChooser;
   readonly #readLimits: () => SpendingLimits;
+  readonly #searchInstructions: string;
   readonly #goals = new Map<string, GoalView>();
   readonly #stopControls = new Map<string, AbortController>();
 
@@ -49,11 +51,13 @@ export class RequirementsFlow {
     team: Map<RoleId, LoadedRole>,
     modelChooser: ModelChooser,
     readLimits: () => SpendingLimits,
+    searchInstructions: string,
   ) {
     this.#log = log;
     this.#team = team;
     this.#modelChooser = modelChooser;
     this.#readLimits = readLimits;
+    this.#searchInstructions = searchInstructions;
     log.subscribe((event) => {
       this.#goals.set(event.goalId, applyEvent(this.#goals.get(event.goalId), event));
     });
@@ -224,10 +228,14 @@ export class RequirementsFlow {
 
   #createRun(record: RunRecord, taskKind: TaskKind, chosen: ChosenModel): AgentRun {
     const { toolNames } = TASKS[taskKind];
+    const canSearch = record.role.maxWebSearches > 0 && canSearchWeb(chosen);
     return {
       ...record,
       ...chosen,
-      tools: tools.filter((tool) => toolNames.includes(tool.name)),
+      tools: tools.filter(
+        ({ name }) => toolNames.includes(name) && (name !== 'search_web' || canSearch),
+      ),
+      searchInstructions: this.#searchInstructions,
       readGoal: () => this.#readGoal(record.goalId),
       findLimitProblem: (maxCostUsd) =>
         findLimitProblem(

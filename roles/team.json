@@ -4,8 +4,9 @@
     "title": "Business analyst",
     "defaultModelId": "fake-1",
     "maxOutputTokens": 16000,
-    "maxTurns": 8,
-    "maxMinutes": 5
+    "maxTurns": 12,
+    "maxMinutes": 8,
+    "maxWebSearches": 3
   },
   {
     "id": "qa",
@@ -13,6 +14,7 @@
     "defaultModelId": "fake-1",
     "maxOutputTokens": 8000,
     "maxTurns": 4,
-    "maxMinutes": 5
+    "maxMinutes": 5,
+    "maxWebSearches": 0
   }
 ]

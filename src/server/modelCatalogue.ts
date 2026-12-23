@@ -41,6 +41,13 @@ const pricingSchema: JsonSchema = {
   additionalProperties: false,
 };
 
+const webSearchSchema: JsonSchema = {
+  type: 'object',
+  properties: { usdPerSearch: amount, reservedInputTokens: { type: 'integer' } },
+  required: ['usdPerSearch', 'reservedInputTokens'],
+  additionalProperties: false,
+};
+
 const catalogueSchema: JsonSchema = {
   type: 'array',
   items: {
@@ -54,6 +61,7 @@ const catalogueSchema: JsonSchema = {
       contextTokens: { type: 'integer' },
       maxOutputTokens: { type: 'integer' },
       pricing: pricingSchema,
+      webSearch: webSearchSchema,
       note: { type: 'string' },
     },
     required: [
@@ -70,7 +78,8 @@ const catalogueSchema: JsonSchema = {
   },
 };
 
-type CatalogueEntry = Omit<ModelEntry, 'pricing'> & { pricing?: ModelEntry['pricing'] };
+type CatalogueEntry = Omit<ModelEntry, 'pricing' | 'webSearch'> &
+  Partial<Pick<ModelEntry, 'pricing' | 'webSearch'>>;
 
 export function loadModelCatalogue(folder: string): Map<string, ModelEntry> {
   const catalogue = new Map<string, ModelEntry>();
@@ -91,6 +100,6 @@ function readCatalogueFile(folder: string, fileName: string): ModelEntry[] {
     if (!entry.runsLocally && !entry.pricing) {
       throw new Error(`${fileName}: ${entry.id} runs in the cloud and needs a price`);
     }
-    return { ...entry, pricing: entry.pricing ?? null };
+    return { ...entry, pricing: entry.pricing ?? null, webSearch: entry.webSearch ?? null };
   });
 }

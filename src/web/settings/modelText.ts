@@ -11,7 +11,19 @@ const priceFormat = new Intl.NumberFormat('en-US', {
 
 const clockFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-export function describeModel({ runsLocally, pricing }: ModelEntry): string {
+export function describeModel(model: ModelEntry): string {
+  return [describePlaceAndPrice(model), describeWebSearch(model)].filter(Boolean).join(' ');
+}
+
+function describeWebSearch({ webSearch }: ModelEntry): string {
+  if (!webSearch) return '';
+  const price = priceFormat.format(webSearch.usdPerSearch);
+  return webSearch.usdPerSearch > 0
+    ? `Can search the web, for ${price} a search plus the text it reads.`
+    : 'Pretends to search the web.';
+}
+
+function describePlaceAndPrice({ runsLocally, pricing }: ModelEntry): string {
   const place = runsLocally ? 'On this computer' : 'In the cloud';
   if (!pricing) return `${place}. Free.`;
   const input = priceFormat.format(pricing.inputUsdPerMillion);

@@ -7,6 +7,8 @@ import type {
   ModelReply,
   ModelRequest,
   ToolDescription,
+  WebSearchReply,
+  WebSearchRequest,
 } from '../model.ts';
 import type { JsonSchema } from '../schema.ts';
 import { readApiKey } from '../secrets.ts';
@@ -18,6 +20,7 @@ import {
   parseToolArguments,
   type JsonRecord,
 } from './answerParts.ts';
+import { joinCitedText, type CitedText } from './citedText.ts';
 import { postJson } from './http.ts';
 
 const LABEL = 'OpenAI';
@@ -51,20 +54,30 @@ export function createOpenAiProvider(): ModelProvider {
     isFake: false,
     findSetupProblem: () => (readApiKey(KEY_NAME) ? null : MISSING_KEY_TEXT),
     async requestReply(request) {
-      const apiKey = readApiKey(KEY_NAME);
-      if (!apiKey) return { ok: false, kind: 'notSetUp', message: MISSING_KEY_TEXT };
-      const httpRequest = {
-        providerLabel: LABEL,
-        url: RESPONSES_URL,
-        headers: { Authorization: `Bearer ${apiKey}` },
-        body: buildResponsesRequest(request),
-        signal: request.signal,
-        findSpecialErrorKind,
-      };
-      const response = await postJson(httpRequest);
+      const response = await postResponses(buildResponsesRequest(request), request.signal);
       return response.ok ? readReply(response.value) : response;
     },
+    async searchWeb(request) {
+      const response = await postResponses(buildSearchRequest(request), request.signal);
+      return response.ok ? readSearchReply(response.value) : response;
+    },
   };
+}
+
+async function postResponses(
+  body: unknown,
+  signal: AbortSignal,
+): Promise<{ ok: true; value: unknown } | ModelFailure> {
+  const apiKey = readApiKey(KEY_NAME);
+  if (!apiKey) return { ok: false, kind: 'notSetUp', message: MISSING_KEY_TEXT };
+  return postJson({
+    providerLabel: LABEL,
+    url: RESPONSES_URL,
+    headers: { Authorization: `Bearer ${apiKey}` },
+    body,
+    signal,
+    findSpecialErrorKind,
+  });
 }
 
 function buildResponsesRequest(request: ModelRequest) {
@@ -75,6 +88,22 @@ function buildResponsesRequest(request: ModelRequest) {
       ...request.messages.flatMap(toInputItems),
     ],
     tools: request.tools.map(toFunctionTool),
+    reasoning: { effort: REASONING_EFFORT },
+    max_output_tokens: request.maxOutputTokens,
+    store: false,
+  };
+}
+
+function buildSearchRequest(request: WebSearchRequest) {
+  return {
+    model: request.model.providerModelId,
+    input: [
+      { role: 'developer', content: request.instructions },
+      { role: 'user', content: request.question },
+    ],
+    tools: [{ type: 'web_search', search_context_size: 'low' }],
+    tool_choice: 'required',
+    max_tool_calls: request.maxSearches,
     reasoning: { effort: REASONING_EFFORT },
     max_output_tokens: request.maxOutputTokens,
     store: false,
@@ -140,6 +169,67 @@ function readReply(answer: unknown): ModelReply {
     endState,
     usage,
   };
+}
+
+function readSearchReply(answer: unknown): WebSearchReply {
+  if (!isRecord(answer)) return failServer(UNREADABLE_ANSWER_TEXT);
+  if (answer.status === 'failed') return failServer(describeFailedAnswer(answer.error));
+  const { output: items } = answer;
+  const output = readOutput(items);
+  const usage = readUsage(answer.usage);
+  if (!isRecordList(items) || !output || !usage) return failServer(UNREADABLE_ANSWER_TEXT);
+  const searchCalls = items.filter(isSearchCall);
+  const lastCallIndex = items.findLastIndex(({ type }) => type === 'web_search_call');
+  const parts = items
+    .slice(lastCallIndex + 1)
+    .flatMap(({ content }) => (isRecordList(content) ? content : []))
+    .flatMap(readCitedText);
+  const { text, sources } = joinCitedText(parts);
+  return {
+    ok: true,
+    text,
+    sources,
+    problem: findSearchProblem(answer, output, searchCalls, sources.length > 0),
+    searchCount: searchCalls.length,
+    usage,
+  };
+}
+
+function isSearchCall({ type, action }: JsonRecord): boolean {
+  const actionType = isRecord(action) ? action.type : null;
+  return type === 'web_search_call' && actionType !== 'open_page' && actionType !== 'find_in_page';
+}
+
+function readCitedText({ text, annotations }: JsonRecord): CitedText[] {
+  if (!isText(text)) return [];
+  const parts: CitedText[] = [];
+  let position = 0;
+  for (const citation of isRecordList(annotations) ? annotations : []) {
+    const { url, title, start_index: start, end_index: end } = citation;
+    if (!isText(url) || !isTokenCount(start) || !isTokenCount(end) || start < position) continue;
+    const citedText = text.slice(start, end);
+    const isLinkText = /https?:|^\s*[[(]/.test(citedText);
+    parts.push({
+      text: text.slice(position, isLinkText ? start : end),
+      sources: [{ url, title: isText(title) ? title : url }],
+    });
+    position = end;
+  }
+  return [...parts, { text: text.slice(position), sources: [] }];
+}
+
+function findSearchProblem(
+  answer: JsonRecord,
+  output: Output,
+  searchCalls: JsonRecord[],
+  hasSources: boolean,
+): string | null {
+  const endState = findEndState(answer, output);
+  if (endState === 'cutOff') return 'The answer was too long and was cut off.';
+  if (endState === 'refused') return `${LABEL} refused to answer this question.`;
+  if (endState !== 'finished') return `${LABEL} stopped early: ${describeStop(answer)}.`;
+  const hasFailed = searchCalls.some(({ status }) => status === 'failed');
+  return hasFailed && !hasSources ? `${LABEL} could not search the web.` : null;
 }
 
 function readOutput(items: unknown): Output | null {

@@ -1,8 +1,17 @@
 import type { EndState, ToolCall, Usage } from '../../shared/events.ts';
-import type { Message, ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../model.ts';
+import type {
+  Message,
+  ModelFailure,
+  ModelProvider,
+  ModelReply,
+  ModelRequest,
+  WebSearchReply,
+  WebSearchRequest,
+} from '../model.ts';
 import type { JsonSchema, ObjectSchema } from '../schema.ts';
 import { readApiKey } from '../secrets.ts';
-import { isRecord, isTokenCount, type JsonRecord } from './answerParts.ts';
+import { isRecord, isRecordList, isTokenCount, type JsonRecord } from './answerParts.ts';
+import { joinCitedText, type CitedText } from './citedText.ts';
 import { postJson } from './http.ts';
 
 const LABEL = 'Claude';
@@ -11,6 +20,8 @@ const MISSING_KEY_TEXT = `Set ${KEY_NAME} in the .env file.`;
 const MESSAGES_URL = 'https://api.anthropic.com/v1/messages';
 const API_VERSION = '2026-10-21';
 const THINKING_EFFORT = 'medium';
+const SEARCH_THINKING_EFFORT = 'low';
+const WEB_SEARCH_TOOL = 'web_search_20260318';
 const FIVE_MINUTE_CACHE = { type: 'ephemeral' };
 
 const END_STATES = new Map<string, EndState>([
@@ -31,18 +42,29 @@ export function createClaudeProvider(): ModelProvider {
     isFake: false,
     findSetupProblem: () => (readApiKey(KEY_NAME) ? null : MISSING_KEY_TEXT),
     async requestReply(request) {
-      const apiKey = readApiKey(KEY_NAME);
-      if (!apiKey) return { ok: false, kind: 'notSetUp', message: MISSING_KEY_TEXT };
-      const response = await postJson({
-        providerLabel: LABEL,
-        url: MESSAGES_URL,
-        headers: { 'x-api-key': apiKey, 'anthropic-version': API_VERSION },
-        body: buildMessagesRequest(request),
-        signal: request.signal,
-      });
+      const response = await postMessages(buildMessagesRequest(request), request.signal);
       return response.ok ? readReply(response.value) : response;
     },
+    async searchWeb(request) {
+      const response = await postMessages(buildSearchRequest(request), request.signal);
+      return response.ok ? readSearchReply(response.value) : response;
+    },
   };
+}
+
+async function postMessages(
+  body: unknown,
+  signal: AbortSignal,
+): Promise<{ ok: true; value: unknown } | ModelFailure> {
+  const apiKey = readApiKey(KEY_NAME);
+  if (!apiKey) return { ok: false, kind: 'notSetUp', message: MISSING_KEY_TEXT };
+  return postJson({
+    providerLabel: LABEL,
+    url: MESSAGES_URL,
+    headers: { 'x-api-key': apiKey, 'anthropic-version': API_VERSION },
+    body,
+    signal,
+  });
 }
 
 function buildMessagesRequest(request: ModelRequest) {
@@ -64,6 +86,26 @@ function buildMessagesRequest(request: ModelRequest) {
     system: [{ type: 'text', text: instructions, cache_control: FIVE_MINUTE_CACHE }],
     messages: messages.map(toClaudeMessage),
     ...(isLaterTurn && { cache_control: FIVE_MINUTE_CACHE }),
+  };
+}
+
+function buildSearchRequest(request: WebSearchRequest) {
+  const { model, instructions, question, maxSearches, maxOutputTokens } = request;
+  return {
+    model: model.providerModelId,
+    max_tokens: maxOutputTokens,
+    thinking: { type: 'adaptive' },
+    output_config: { effort: SEARCH_THINKING_EFFORT },
+    tools: [
+      {
+        type: WEB_SEARCH_TOOL,
+        name: 'web_search',
+        max_uses: maxSearches,
+        allowed_callers: ['direct'],
+      },
+    ],
+    system: instructions,
+    messages: [{ role: 'user', content: question }],
   };
 }
 
@@ -135,6 +177,48 @@ function readReply(value: unknown): ModelReply {
     endState,
     usage,
   };
+}
+
+function readSearchReply(value: unknown): WebSearchReply {
+  const answer = readAnswer(value);
+  const searchCount = isRecord(value) ? readSearchCount(value.usage) : null;
+  if (!answer || searchCount === null) {
+    return failAsServerError(`${LABEL} sent an answer that this app cannot read.`);
+  }
+  const { content, usage } = answer;
+  const lastResultIndex = content.findLastIndex(({ type }) => type === 'web_search_tool_result');
+  const { text, sources } = joinCitedText(content.slice(lastResultIndex + 1).flatMap(readCitedText));
+  const problem = findSearchProblem(answer, sources.length > 0);
+  return { ok: true, text, sources, problem, searchCount, usage };
+}
+
+function readSearchCount(usage: unknown): number | null {
+  if (!isRecord(usage)) return null;
+  const { server_tool_use: toolUse } = usage;
+  const searchCount = isRecord(toolUse) ? (toolUse.web_search_requests ?? 0) : 0;
+  return isTokenCount(searchCount) ? searchCount : null;
+}
+
+function readCitedText({ type, text, citations }: JsonRecord): CitedText[] {
+  if (type !== 'text' || typeof text !== 'string') return [];
+  const sources = (isRecordList(citations) ? citations : []).flatMap(({ url, title }) =>
+    typeof url === 'string' ? [{ url, title: typeof title === 'string' ? title : url }] : [],
+  );
+  return [{ text, sources }];
+}
+
+function findSearchProblem(
+  { stopReason, content }: ClaudeAnswer,
+  hasSources: boolean,
+): string | null {
+  const endState = END_STATES.get(stopReason);
+  if (endState === 'cutOff') return 'The answer was too long and was cut off.';
+  if (endState === 'refused') return `${LABEL} refused to answer this question.`;
+  if (endState !== 'finished') return describeUnusableStop(stopReason);
+  const errorCode = content
+    .map((block) => (isRecord(block.content) ? block.content.error_code : null))
+    .find((code) => typeof code === 'string');
+  return errorCode && !hasSources ? `${LABEL} reported "${errorCode}".` : null;
 }
 
 function describeUnusableStop(stopReason: string): string {

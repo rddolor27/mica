@@ -9,9 +9,11 @@ import type {
   Understanding,
 } from '../shared/events.ts';
 import { collectQuotableWords, type GoalView } from '../shared/goalView.ts';
+import { splitAtSources } from '../shared/webSources.ts';
 import type { ToolDescription } from './model.ts';
-import { describeOwnerAnswer } from './taskMessage.ts';
+import { describeOwnerAnswer, describeWebFindings } from './taskMessage.ts';
 import type { JsonSchema } from './schema.ts';
+import type { WebSearchOutcome } from './webSearch.ts';
 
 export type ToolOutcome =
   | { status: 'waitingForOwner' }
@@ -22,6 +24,7 @@ export type ToolContext = {
   goal: GoalView;
   runEvents: HarnessEvent[];
   record(event: RunEvent): void;
+  searchWeb(question: string): Promise<WebSearchOutcome>;
 };
 
 type WithoutOrigin<T> = T extends unknown ? Omit<T, 'goalId' | 'runId' | 'roleId'> : never;
@@ -29,7 +32,7 @@ type WithoutOrigin<T> = T extends unknown ? Omit<T, 'goalId' | 'runId' | 'roleId
 export type RunEvent = WithoutOrigin<NewEvent>;
 
 export type Tool = ToolDescription & {
-  execute(input: unknown, context: ToolContext): ToolOutcome;
+  execute(input: unknown, context: ToolContext): ToolOutcome | Promise<ToolOutcome>;
 };
 
 const shortText = (description: string): JsonSchema => ({
@@ -44,11 +47,12 @@ const requirementProperties: Record<string, JsonSchema> = {
   doneWhen: shortText('What a person can see or try to know that it works.'),
   basis: {
     type: 'string',
-    enum: ['ownerSaid', 'assumed'],
-    description: 'ownerSaid when the owner asked for it, assumed when you filled a gap.',
+    enum: ['ownerSaid', 'foundOnline', 'assumed'],
+    description:
+      'ownerSaid when the owner asked for it, foundOnline when it comes from a web search, assumed when you filled a gap.',
   },
   support: shortText(
-    'For ownerSaid: words copied exactly from the owner. For assumed: why you assumed it.',
+    'For ownerSaid: words copied exactly from the owner. For foundOnline: the fact, then the full address of its source. For assumed: why you assumed it.',
   ),
 };
 
@@ -69,6 +73,35 @@ const openQuestionList: JsonSchema = {
   maxItems: 20,
   description: 'Questions that still have no answer.',
   items: shortText('One question.'),
+};
+
+const searchTheWeb: Tool = {
+  name: 'search_web',
+  description:
+    'Look up one fact on the web that the requirements depend on, such as a rule, a price, a limit, or how an existing product works. Returns a short answer with its sources. Each search costs money and there are only a few for each task, so leave out what only the owner knows and what does not change the requirements.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      question: {
+        type: 'string',
+        minLength: 5,
+        maxLength: 200,
+        description:
+          'One question that makes sense on its own. It leaves this computer, so leave out names, contact details and private plans of the owner.',
+      },
+    },
+    required: ['question'],
+    additionalProperties: false,
+  },
+  async execute(input, context) {
+    const { question } = input as { question: string };
+    const outcome = await context.searchWeb(question);
+    return outcome.ok
+      ? succeed(describeWebFindings([outcome.finding]))
+      : fail(
+          `${outcome.message} Go on without this fact: mark what you fill in as "assumed", or put the question in stillOpen.`,
+        );
+  },
 };
 
 const shareUnderstanding: Tool = {
@@ -139,7 +172,7 @@ const shareUnderstanding: Tool = {
 const saveRequirements: Tool = {
   name: 'save_requirements',
   description:
-    'Save the finished requirements page. This ends your task. A quote that is not in the words of the owner is rejected.',
+    'Save the finished requirements page. This ends your task. A quote that is not in the words of the owner is rejected, and so is a source that no search returned.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -284,6 +317,7 @@ const reportCheck: Tool = {
 };
 
 export const tools = [
+  searchTheWeb,
   shareUnderstanding,
   saveRequirements,
   changeRequirements,
@@ -332,6 +366,12 @@ function savePage(
       `Not saved. The owner never said: ${inventedQuotes.map((quote) => `"${quote}"`).join('; ')}. Copy the exact words, or use the basis "assumed".`,
     );
   }
+  const unknownSources = findUnknownSources(writtenRequirements, context.goal);
+  if (unknownSources.length > 0) {
+    return fail(
+      `Not saved. No search returned the source of: ${unknownSources.map((support) => `"${support}"`).join('; ')}. Copy the full address from a search result, or use the basis "assumed".`,
+    );
+  }
   context.record({
     type: 'page.saved',
     data: { version: context.goal.pageVersion + 1, page },
@@ -347,6 +387,16 @@ function findInventedQuotes(requirements: RequirementContent[], ownerWords: stri
     .filter((quote) => {
       const wanted = normalizeQuote(quote);
       return wanted === '' || !spoken.some((words) => words.includes(wanted));
+    });
+}
+
+function findUnknownSources(requirements: RequirementContent[], goal: GoalView): string[] {
+  return requirements
+    .filter(({ basis }) => basis === 'foundOnline')
+    .map(({ support }) => support)
+    .filter((support) => {
+      const kinds = splitAtSources(support, goal.webFindings).map(({ kind }) => kind);
+      return !kinds.includes('knownSource') || kinds.includes('unknownSource');
     });
 }
 

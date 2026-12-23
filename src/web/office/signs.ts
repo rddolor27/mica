@@ -59,6 +59,47 @@ const WARNING_SIGN: Sprite = [
   '.ooooooooooooooooo.',
 ];
 
+const MAGNIFIER: Sprite = [
+  '..xxxx...',
+  '.x....x..',
+  'x......x.',
+  'x......x.',
+  'x......x.',
+  'x......x.',
+  '.x....x..',
+  '..xxxxxx.',
+  '......xxx',
+  '.......xx',
+];
+
+const GLOBE: Sprite = [
+  '...ooooo...',
+  '..ooooooo..',
+  '.ooooooooo.',
+  'ooooooooooo',
+  'ooooooooooo',
+  'ooooooooooo',
+  'ooooooooooo',
+  'ooooooooooo',
+  '.ooooooooo.',
+  '..ooooooo..',
+  '...ooooo...',
+];
+
+const LAND: Sprite = [
+  '................',
+  '...llll.....ll..',
+  '..lllll....llll.',
+  '.lllll....llllll',
+  '..lll.....lllll.',
+  '...l.......llll.',
+  '...ll......lll..',
+  '...lll......l...',
+  '...ll.......l...',
+  '...l............',
+  '................',
+];
+
 const SMALL_Z: Sprite = ['zzzz', '..z.', '.z..', 'zzzz'];
 const BIG_Z: Sprite = ['zzzzz', '...z.', '..z..', '.z...', 'zzzzz'];
 
@@ -83,6 +124,8 @@ export function drawWallScreen(
       return drawHandoverScreen(brush, left, handoverDirection);
     case 'reading':
       return drawReadingScreen(brush, left, beat(300, 5));
+    case 'searching':
+      return drawGlobeScreen(brush, left, colours, beat(180, 16));
     case 'thinking':
       return drawPausedText(brush, left, beat(500, 2) === 0);
     case 'writing':
@@ -127,6 +170,25 @@ function drawReadingScreen(brush: Brush, left: number, activeLine: number): void
   for (let line = 0; line < 5; line++) {
     const colour = line === activeLine ? SIGNAL.attention : SIGNAL.screenTextQuiet;
     fill(brush, colour, left + 2, SCREEN_TOP + 2 + line * 2, 17 - (line % 3) * 3, 1);
+  }
+}
+
+function drawGlobeScreen(
+  brush: Brush,
+  left: number,
+  colours: RoomColours,
+  turn: number,
+): void {
+  for (const [row, pixels] of GLOBE.entries()) {
+    for (const [column, pixel] of [...pixels].entries()) {
+      if (pixel !== 'o') continue;
+      const isLand = LAND[row]?.[(column + turn) % 16] === 'l';
+      const colour = isLand ? SIGNAL.good : colours.water;
+      fill(brush, colour, left + 1 + column, SCREEN_TOP + 1 + row, 1, 1);
+    }
+  }
+  for (let line = 0; line < 1 + Math.floor(turn / 4); line++) {
+    fill(brush, SIGNAL.screenText, left + 14, SCREEN_TOP + 2 + line * 3, 5 - (line % 2), 1);
   }
 }
 
@@ -190,6 +252,16 @@ export function drawThoughtBubble(
   for (let dot = 0; dot < dotCount; dot++) {
     fill(brush, colours.metalDark, left + 6 + dot * 5, top + 4, 3, 3);
   }
+}
+
+export function drawSearchBubble(
+  brush: Brush,
+  left: number,
+  top: number,
+  colours: RoomColours,
+): void {
+  drawRoundedBox(brush, colours.outline, SIGNAL.light, left, top, 15, 16);
+  drawSprite(brush, MAGNIFIER, { x: colours.metalDark }, left + 3, top + 3);
 }
 
 export function drawNeedsYouBubble(brush: Brush, left: number, top: number, outline: string): void {

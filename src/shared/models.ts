@@ -15,6 +15,8 @@ export type Pricing = {
   checkedOn: string;
 };
 
+export type WebSearchPrice = { usdPerSearch: number; reservedInputTokens: number };
+
 export type ModelEntry = {
   id: string;
   label: string;
@@ -24,5 +26,6 @@ export type ModelEntry = {
   contextTokens: number;
   maxOutputTokens: number;
   pricing: Pricing | null;
+  webSearch: WebSearchPrice | null;
   note: string;
 };

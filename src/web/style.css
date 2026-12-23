@@ -218,6 +218,16 @@ h2 {
   padding-left: 20px;
 }
 
+.message a,
+.support a {
+  color: var(--main);
+}
+
+.web-sources {
+  padding-left: 20px;
+  font-size: 0.875rem;
+}
+
 .author {
   font-size: 0.875rem;
   font-weight: 600;

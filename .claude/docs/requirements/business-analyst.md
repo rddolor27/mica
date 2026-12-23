@@ -68,7 +68,7 @@ Checked with the fake model on 23 December 2026: the points with a mark. The oth
 2. Real models with spending limits. **Built, not yet used with a real key.** Claude, OpenAI, Gemini, DeepSeek and local models through Ollama can be chosen in Settings. The "Understanding" criteria can be judged only with a real model, because a fake model understands nothing.
 3. The microphone. **Built, not yet tried with a real voice.**
 4. The pixel office for these three roles. **Done.**
-5. Web search for the analyst. Not started.
+5. Web search for the analyst. **Built for Claude and OpenAI, not yet used with a real key.** Details: `analyst-web-search.md`.
 
 ## Out of scope
 

@@ -7,6 +7,7 @@
     "runsLocally": true,
     "contextTokens": 1000000,
     "maxOutputTokens": 64000,
+    "webSearch": { "usdPerSearch": 0, "reservedInputTokens": 0 },
     "note": "Free. It repeats your sentences and understands nothing."
   }
 ]

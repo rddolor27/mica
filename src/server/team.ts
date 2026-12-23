@@ -11,6 +11,7 @@ type AgentRole = {
   maxOutputTokens: number;
   maxTurns: number;
   maxMinutes: number;
+  maxWebSearches: number;
 };
 
 export type LoadedRole = AgentRole & { instructions: string; instructionsHash: string };
@@ -27,8 +28,17 @@ const teamSchema: JsonSchema = {
       maxOutputTokens: { type: 'integer' },
       maxTurns: { type: 'integer' },
       maxMinutes: { type: 'integer' },
+      maxWebSearches: { type: 'integer' },
     },
-    required: ['id', 'title', 'defaultModelId', 'maxOutputTokens', 'maxTurns', 'maxMinutes'],
+    required: [
+      'id',
+      'title',
+      'defaultModelId',
+      'maxOutputTokens',
+      'maxTurns',
+      'maxMinutes',
+      'maxWebSearches',
+    ],
     additionalProperties: false,
   },
 };
@@ -38,6 +48,10 @@ export function loadTeam(folder: string): Map<RoleId, LoadedRole> {
   const problem = findSchemaProblem(team, teamSchema, 'team.json');
   if (problem) throw new Error(problem);
   return new Map((team as AgentRole[]).map((role) => [role.id, loadInstructions(folder, role)]));
+}
+
+export function loadSearchInstructions(folder: string): string {
+  return readFileSync(join(folder, 'web-search.md'), 'utf8');
 }
 
 function loadInstructions(folder: string, role: AgentRole): LoadedRole {

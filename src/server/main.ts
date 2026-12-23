@@ -8,7 +8,7 @@ import { createProviders } from './providers/index.ts';
 import { RequirementsFlow } from './requirementsFlow.ts';
 import { SettingsStore } from './settings.ts';
 import { SettingsEditor } from './settingsEditor.ts';
-import { loadTeam } from './team.ts';
+import { loadSearchInstructions, loadTeam } from './team.ts';
 import { createWebServer } from './web.ts';
 
 const projectFolder = resolve(import.meta.dirname, '../..');
@@ -23,9 +23,16 @@ const modelChooser = new ModelChooser(
   createProviders(process.env.FAKE_MODEL_SCENARIO ?? 'normal'),
   settings,
 );
-const team = loadTeam(join(projectFolder, 'roles'));
+const rolesFolder = join(projectFolder, 'roles');
+const team = loadTeam(rolesFolder);
 const log = new EventLog(join(dataFolder, 'harness.db'));
-const flow = new RequirementsFlow(log, team, modelChooser, () => settings.read().limits);
+const flow = new RequirementsFlow(
+  log,
+  team,
+  modelChooser,
+  () => settings.read().limits,
+  loadSearchInstructions(rolesFolder),
+);
 flow.loadSavedGoals();
 
 function readTeamInfo(): TeamInfo {

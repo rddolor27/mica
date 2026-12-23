@@ -22,6 +22,16 @@ export function findElement<T extends HTMLElement = HTMLElement>(id: string): T 
   return element as T;
 }
 
+export function createWebLink(url: string, text: string, title = url): HTMLAnchorElement {
+  return createElement('a', {
+    href: url,
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    title,
+    textContent: text,
+  });
+}
+
 export function countOf(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? '' : 's'}`;
 }

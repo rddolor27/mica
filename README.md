@@ -36,6 +36,10 @@ Never share the `.env` file or paste a key into a chat. Git ignores the file, an
 
 Install [Ollama](https://ollama.com/download), download one of the models listed in Settings, and choose it there. It is free, and your text stays on this computer.
 
+## Web search
+
+With a Claude or OpenAI model, the business analyst can look up facts on the web, at most three times for each task. You see each question, the answer and links to the sources. The app sends the question only, never your whole text. A search costs $0.01, plus the text the model reads, and it counts for your spending limits. The other models work without web search.
+
 ## Speak instead of typing
 
 Speaking works in an up-to-date Chrome. Press **Speak**. The first time, Chrome downloads an English speech pack, and then asks to use the microphone. Your words appear in the text box, and nothing is sent until you press Send. Your voice stays on this computer.

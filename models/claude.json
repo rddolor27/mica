@@ -16,6 +16,7 @@
       "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
       "checkedOn": "2026-12-23"
     },
+    "webSearch": { "usdPerSearch": 0.01, "reservedInputTokens": 100000 },
     "note": "The strongest of these three, and the most expensive. Choose it when understanding you correctly matters more than the price."
   },
   {
@@ -35,6 +36,7 @@
       "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
       "checkedOn": "2026-12-23"
     },
+    "webSearch": { "usdPerSearch": 0.01, "reservedInputTokens": 100000 },
     "note": "Good and fast, at half the price of Opus. A sensible choice for everyday work."
   },
   {
@@ -54,6 +56,7 @@
       "sourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
       "checkedOn": "2026-12-23"
     },
+    "webSearch": { "usdPerSearch": 0.01, "reservedInputTokens": 100000 },
     "note": "The fastest, and about 40 times cheaper than Opus. Good for trying things out and for simple jobs. Requests with more than 100,000 tokens cost five times this price."
   }
 ]

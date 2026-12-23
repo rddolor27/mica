@@ -25,6 +25,7 @@ const HOLD_MS: Record<Activity, number> = {
   resting: 0,
   handingOver: 900,
   reading: 900,
+  searching: 900,
   thinking: 900,
   writing: 900,
   checking: 900,
@@ -35,6 +36,7 @@ const HOLD_MS: Record<Activity, number> = {
 
 const MOVING_ACTIVITIES: Activity[] = [
   'reading',
+  'searching',
   'thinking',
   'writing',
   'checking',

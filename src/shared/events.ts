@@ -11,7 +11,7 @@ export type Answer = { question: string; answer: string };
 export type RequirementContent = {
   text: string;
   doneWhen: string;
-  basis: 'ownerSaid' | 'assumed';
+  basis: 'ownerSaid' | 'foundOnline' | 'assumed';
   support: string;
 };
 
@@ -27,6 +27,10 @@ export type RequirementsPage = {
   notIncluded: LeftOut[];
   stillOpen: string[];
 };
+
+export type WebSource = { title: string; url: string };
+
+export type WebFinding = { question: string; text: string; sources: WebSource[] };
 
 export type Finding = { where: string; problem: string };
 
@@ -84,6 +88,15 @@ export type EventDataByType = {
   'model.failed': { message: string; unconfirmedCostUsd: number };
   'tool.requested': { callId: string; toolName: string; input: unknown };
   'tool.finished': { callId: string; succeeded: boolean; resultText: string };
+  'search.requested': { maxCostUsd: number };
+  'search.answered': {
+    finding: WebFinding;
+    problem: string | null;
+    searchCount: number;
+    usage: Usage;
+    costUsd: number;
+  };
+  'search.failed': { question: string; message: string; unconfirmedCostUsd: number };
   'understanding.shared': { callId: string; understanding: Understanding };
   'owner.answered': { callId: string; answers: Answer[]; comment: string };
   'page.saved': { version: number; page: RequirementsPage };

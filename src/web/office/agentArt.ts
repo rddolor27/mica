@@ -35,6 +35,7 @@ import type { Brush } from './pixels.ts';
 import {
   drawDoneBubble,
   drawNeedsYouBubble,
+  drawSearchBubble,
   drawSleepMark,
   drawSmoke,
   drawThoughtBubble,
@@ -70,6 +71,7 @@ const FACES: Record<Activity, { eyes: Eyes; mouth: Mouth }> = {
   resting: { eyes: 'closed', mouth: 'flat' },
   handingOver: { eyes: 'ahead', mouth: 'smile' },
   reading: { eyes: 'down', mouth: 'flat' },
+  searching: { eyes: 'ahead', mouth: 'open' },
   thinking: { eyes: 'up', mouth: 'flat' },
   writing: { eyes: 'down', mouth: 'smile' },
   checking: { eyes: 'down', mouth: 'flat' },
@@ -133,6 +135,10 @@ function drawDeskWork(brush: Brush, agent: AgentPicture, colours: RoomColours): 
       drawForearm(brush, look, centre - 13, ARMS_TOP + 3);
       drawForearm(brush, look, centre + 9, ARMS_TOP + 3);
       return;
+    case 'searching':
+      drawTypingArms(brush, look, centre, ARMS_TOP, beat(260, 2) === 1);
+      drawOpenLaptop(brush, centre, colours, colours.water);
+      return;
     case 'thinking':
       drawQuietDesk(brush, look, centre, colours);
       drawThinkingArm(brush, look, centre, SEATED_HEAD_TOP);
@@ -173,6 +179,8 @@ function drawSign(brush: Brush, agent: AgentPicture, colours: RoomColours): void
   switch (activity) {
     case 'resting':
       return drawSleepMark(brush, centre + 9, 33, colours);
+    case 'searching':
+      return drawSearchBubble(brush, centre + 11, 20 + beat(400, 2), colours);
     case 'thinking':
       return drawThoughtBubble(brush, centre + 9, 23, colours, Math.min(3, beat(350, 4) + 1));
     case 'needsOwner':

@@ -8,6 +8,7 @@ import type { Message, ModelProvider, ModelRequest } from './model.ts';
 import { findSchemaProblem } from './schema.ts';
 import type { LoadedRole } from './team.ts';
 import type { RunEvent, Tool, ToolOutcome } from './tools.ts';
+import { searchWeb } from './webSearch.ts';
 
 const MAX_IDENTICAL_CALLS = 3;
 const LOCAL_MODEL_TIME_FACTOR = 4;
@@ -24,6 +25,7 @@ export type AgentRun = RunRecord & {
   model: ModelEntry;
   provider: ModelProvider;
   tools: Tool[];
+  searchInstructions: string;
   readGoal(): GoalView;
   findLimitProblem(maxCostUsd: number): RunProblem | null;
 };
@@ -52,7 +54,7 @@ export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promi
       if (countIdenticalCalls(progress.toolCalls, openCall) >= MAX_IDENTICAL_CALLS) {
         return endRun(run, 'repeatedCall', `${run.role.title} kept repeating the same step.`);
       }
-      const outcome = runToolCall(run, openCall);
+      const outcome = await runToolCall(run, openCall, signal);
       if (outcome.status === 'waitingForOwner') return outcome;
       if (outcome.completesRun) return endRun(run, 'completed', '');
       continue;
@@ -141,7 +143,11 @@ function findMaxDurationMs(run: AgentRun): number {
   return run.role.maxMinutes * 60_000 * timeFactor;
 }
 
-function runToolCall(run: AgentRun, call: ToolCall): ToolOutcome {
+async function runToolCall(
+  run: AgentRun,
+  call: ToolCall,
+  signal: AbortSignal,
+): Promise<ToolOutcome> {
   const runEvents = run.log.readRun(run.runId);
   const isRequested = runEvents.some(
     (event) => event.type === 'tool.requested' && event.data.callId === call.id,
@@ -152,7 +158,7 @@ function runToolCall(run: AgentRun, call: ToolCall): ToolOutcome {
       data: { callId: call.id, toolName: call.name, input: call.input },
     });
   }
-  const outcome = executeTool(run, call, runEvents);
+  const outcome = await executeTool(run, call, runEvents, signal);
   if (outcome.status === 'finished') {
     const { succeeded, resultText } = outcome;
     appendRunEvent(run, {
@@ -163,7 +169,13 @@ function runToolCall(run: AgentRun, call: ToolCall): ToolOutcome {
   return outcome;
 }
 
-function executeTool(run: AgentRun, call: ToolCall, runEvents: HarnessEvent[]): ToolOutcome {
+async function executeTool(
+  run: AgentRun,
+  call: ToolCall,
+  runEvents: HarnessEvent[],
+  signal: AbortSignal,
+): Promise<ToolOutcome> {
+  const record = (event: RunEvent) => appendRunEvent(run, event);
   const tool = run.tools.find((candidate) => candidate.name === call.name);
   if (wasRequestedBeforeAnswers(call, runEvents)) {
     return {
@@ -188,7 +200,8 @@ function executeTool(run: AgentRun, call: ToolCall, runEvents: HarnessEvent[]): 
     callId: call.id,
     goal: run.readGoal(),
     runEvents,
-    record: (event) => appendRunEvent(run, event),
+    record,
+    searchWeb: (question) => searchWeb(run, question, runEvents, record, signal),
   });
 }
 

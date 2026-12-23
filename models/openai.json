@@ -16,6 +16,7 @@
       "sourceUrl": "https://developers.openai.com/api/docs/pricing",
       "checkedOn": "2026-12-23"
     },
+    "webSearch": { "usdPerSearch": 0.01, "reservedInputTokens": 128000 },
     "note": "The cheapest OpenAI model, made for small and clear jobs. Good for first tries."
   },
   {
@@ -35,6 +36,7 @@
       "sourceUrl": "https://developers.openai.com/api/docs/pricing",
       "checkedOn": "2026-12-23"
     },
+    "webSearch": { "usdPerSearch": 0.01, "reservedInputTokens": 128000 },
     "note": "The OpenAI model for everyday work. Start with this one. It costs 20 times as much as Luna and a quarter of Astra."
   },
   {
@@ -54,6 +56,7 @@
       "sourceUrl": "https://developers.openai.com/api/docs/pricing",
       "checkedOn": "2026-12-23"
     },
+    "webSearch": { "usdPerSearch": 0.01, "reservedInputTokens": 128000 },
     "note": "The strongest OpenAI model, at 4 times the price of Sol. Use it when Sol misunderstands your idea."
   }
 ]

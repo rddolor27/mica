@@ -8,6 +8,7 @@ import type {
   RunEndReason,
   TaskKind,
   Understanding,
+  WebFinding,
 } from './events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from './events.ts';
 
@@ -15,6 +16,7 @@ export type Activity =
   | 'resting'
   | 'handingOver'
   | 'reading'
+  | 'searching'
   | 'thinking'
   | 'writing'
   | 'checking'
@@ -28,6 +30,8 @@ export type ConversationItem =
   | { kind: 'ownerText'; text: string }
   | { kind: 'understanding'; understanding: Understanding }
   | { kind: 'ownerAnswers'; answers: Answer[]; comment: string }
+  | { kind: 'webSearched'; finding: WebFinding; problem: string | null }
+  | { kind: 'webSearchFailed'; question: string; message: string }
   | { kind: 'pageSaved'; version: number; requirementCount: number }
   | { kind: 'pageChecked'; version: number; findings: Finding[] }
   | { kind: 'pageKept'; reason: string }
@@ -49,6 +53,7 @@ export type GoalView = {
   conversation: ConversationItem[];
   ownerWords: string[];
   answers: Answer[];
+  webFindings: WebFinding[];
   isUnderstood: boolean;
   pendingQuestions: { callId: string; questions: Question[] } | null;
   openRun: OpenRun | null;
@@ -75,6 +80,7 @@ const ROLE_NAMES: Record<RoleId, string> = {
 };
 
 const TOOL_STATES: Record<string, AgentState> = {
+  search_web: { activity: 'searching', detail: 'Searching the web' },
   share_understanding: { activity: 'writing', detail: 'Writing down what it understood' },
   save_requirements: { activity: 'writing', detail: 'Writing the requirements' },
   change_requirements: { activity: 'writing', detail: 'Changing the requirements' },
@@ -131,9 +137,37 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
     case 'model.requested': {
       const { turn, maxCostUsd = 0 } = event.data;
       return withAgentState(
-        { ...goal, openModelCall: { day: findLocalDay(new Date(event.time)), maxCostUsd } },
+        openModelCall(goal, event.time, maxCostUsd),
         event.roleId,
         describeModelWait(goal, turn),
+      );
+    }
+
+    case 'search.requested':
+      return openModelCall(goal, event.time, event.data.maxCostUsd);
+
+    case 'search.answered': {
+      const { finding, problem, costUsd } = event.data;
+      const isUsable = !problem && finding.sources.length > 0;
+      return closeModelCall(
+        {
+          ...goal,
+          modelCallCount: goal.modelCallCount + 1,
+          webFindings: isUsable ? [...goal.webFindings, finding] : goal.webFindings,
+          conversation: [...goal.conversation, { kind: 'webSearched', finding, problem }],
+        },
+        { costUsd, unconfirmedCostUsd: 0 },
+      );
+    }
+
+    case 'search.failed': {
+      const { question, message, unconfirmedCostUsd } = event.data;
+      return closeModelCall(
+        {
+          ...goal,
+          conversation: [...goal.conversation, { kind: 'webSearchFailed', question, message }],
+        },
+        { costUsd: 0, unconfirmedCostUsd },
       );
     }
 
@@ -288,6 +322,7 @@ function createGoalView(id: string, text: string): GoalView {
     conversation: [{ kind: 'ownerText', text }],
     ownerWords: [text],
     answers: [],
+    webFindings: [],
     isUnderstood: false,
     pendingQuestions: null,
     openRun: null,
@@ -304,6 +339,10 @@ function createGoalView(id: string, text: string): GoalView {
     unconfirmedCostUsd: 0,
     costByDay: {},
   };
+}
+
+function openModelCall(goal: GoalView, time: string, maxCostUsd: number): GoalView {
+  return { ...goal, openModelCall: { day: findLocalDay(new Date(time)), maxCostUsd } };
 }
 
 function closeModelCall(goal: GoalView, cost: Cost): GoalView {
