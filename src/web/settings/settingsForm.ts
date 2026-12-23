@@ -1,4 +1,4 @@
-import type { SettingsInfo } from '../../shared/settings.ts';
+import type { Settings, SettingsInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import { createComputerFacts, createEngineList } from './engineList.ts';
 import { createLimitField } from './limitField.ts';
@@ -16,11 +16,13 @@ const ENGINES_TEXT =
 const CONNECTIONS_TEXT =
   'A check sends one very short message to the cheapest model. With a cloud model it may cost a tiny amount. That amount is not in your spending totals.';
 
+export type SettingsForm = { element: HTMLElement; canClose(): boolean };
+
 export function createSettingsForm(
   info: SettingsInfo,
   closeButton: HTMLButtonElement,
   afterSave: () => Promise<void>,
-): HTMLElement {
+): SettingsForm {
   const engineIds = info.engines.map(({ id }) => id);
   const otherProviders = info.providers.filter(({ id }) => !engineIds.includes(id));
   const pickers = info.roles.map((role) => createModelPicker(role, info.providers));
@@ -33,6 +35,8 @@ export function createSettingsForm(
     className: 'button button-main',
     textContent: 'Save',
   });
+  let savedText = JSON.stringify(readSettings());
+  let hasWarned = false;
   const form = createElement(
     'form',
     { noValidate: true },
@@ -62,7 +66,10 @@ export function createSettingsForm(
     ),
     createElement('div', { className: 'settings-actions' }, saveButton, closeButton, result),
   );
-  form.addEventListener('input', () => showResult('none', ''));
+  form.addEventListener('input', () => {
+    hasWarned = false;
+    showResult('none', '');
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (saveButton.ariaDisabled === 'true') return;
@@ -72,17 +79,31 @@ export function createSettingsForm(
       return showResult('problem', 'Not saved. Correct what is marked in red.');
     }
     saveButton.ariaDisabled = 'true';
-    const reply = await saveSettings({
-      roleModels: Object.fromEntries(pickers.map((picker) => [picker.roleId, picker.readModelId()])),
-      limits: { perGoalUsd: goalLimit.readAmountUsd(), perDayUsd: dayLimit.readAmountUsd() },
-    });
+    const settings = readSettings();
+    const reply = await saveSettings(settings);
     saveButton.ariaDisabled = 'false';
     if (!reply.ok) return showResult('problem', `Not saved. ${reply.message}`);
+    savedText = JSON.stringify(settings);
     fileProblem?.remove();
     showResult('saved', 'Saved.');
     await afterSave();
   });
-  return form;
+  return {
+    element: form,
+    canClose() {
+      if (hasWarned || JSON.stringify(readSettings()) === savedText) return true;
+      hasWarned = true;
+      showResult('problem', 'Your changes are not saved. Press Save, or Close again to drop them.');
+      return false;
+    },
+  };
+
+  function readSettings(): Settings {
+    return {
+      roleModels: Object.fromEntries(pickers.map((picker) => [picker.roleId, picker.readModelId()])),
+      limits: { perGoalUsd: goalLimit.readAmountUsd(), perDayUsd: dayLimit.readAmountUsd() },
+    };
+  }
 
   function showResult(outcome: 'none' | 'saved' | 'problem', text: string): void {
     result.dataset.outcome = outcome;

@@ -11,6 +11,7 @@ import {
   withdrawCorrection,
 } from './commands.ts';
 import { createElement, findElement } from './dom.ts';
+import { forgetSentDraft, keepDraft, restoreDraft } from './drafts.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
 
 const ROLE_TITLES: Record<RoleId, string> = {
@@ -36,10 +37,12 @@ export function showActionArea(
     : 'new idea';
   const container = findElement('action-area');
   if (key !== shownKey) {
-    microphone?.endListening();
+    if (!microphone?.keepUnfinishedWords()) microphone?.endListening();
     microphone = null;
+    keepDraft(shownKey, container);
     const hadFocus = container.contains(document.activeElement);
     container.replaceChildren(...createActions(goal, openGoal));
+    restoreDraft(key, container);
     if (hadFocus) container.focus({ preventScroll: true });
     container.scrollIntoView({ block: 'end' });
     shownKey = key;
@@ -87,6 +90,7 @@ function createNewIdeaForm(openGoal: (goalId: string) => void): HTMLElement {
   });
   return createForm(
     async () => {
+      if (input.value.trim() === '') return { ok: false, message: 'Say what you want first.' };
       const reply = await createGoal(input.value);
       if (reply.ok) openGoal(reply.value.goalId);
       return reply;
@@ -216,6 +220,13 @@ function createApprovalForm(goal: GoalView): HTMLElement {
     createButtonRow(createSubmitButton('Send the change', 'quiet')),
   );
   approve.addEventListener('click', () => {
+    if (microphone?.keepUnfinishedWords()) return;
+    if (comment.value.trim() !== '') {
+      return showFormProblem(
+        form,
+        'Not approved yet, because you typed a change. Press "Send the change", or empty the box and approve.',
+      );
+    }
     runCommand(form, () => answerApproval(goal.id, subject, version, true, ''));
   });
   return form;
@@ -282,6 +293,9 @@ function createForm(
     ...children,
     createElement('p', { className: 'form-problem', role: 'alert' }),
   );
+  form.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (microphone?.keepUnfinishedWords()) return;
@@ -294,15 +308,23 @@ async function runCommand(
   form: HTMLFormElement,
   command: () => Promise<CommandReply>,
 ): Promise<void> {
+  const key = shownKey;
   microphone?.endListening();
+  showFormProblem(form, '');
   const buttons = [...form.querySelectorAll('button')];
   findElement('action-area').focus({ preventScroll: true });
   for (const button of buttons) button.disabled = true;
   const reply = await command();
-  if (reply.ok) return;
+  if (reply.ok) return forgetSentDraft(key, form);
   for (const button of buttons) button.disabled = false;
+  showFormProblem(form, reply.message);
+}
+
+function showFormProblem(form: HTMLFormElement, message: string): void {
   const problem = form.querySelector('.form-problem');
-  if (problem) problem.textContent = reply.message;
+  if (!problem) return;
+  problem.textContent = message;
+  problem.scrollIntoView({ block: 'nearest' });
 }
 
 function createSubmitButton(label: string, look: 'main' | 'quiet' = 'main'): HTMLButtonElement {

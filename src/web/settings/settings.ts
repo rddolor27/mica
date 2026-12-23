@@ -10,14 +10,23 @@ export function prepareSettings(refreshTeam: () => Promise<void>): void {
     className: 'button',
     textContent: 'Close',
   });
-  closeButton.addEventListener('click', () => dialog.close());
+  let canClose = () => true;
+  closeButton.addEventListener('click', () => {
+    if (canClose()) dialog.close();
+  });
+  dialog.addEventListener('cancel', (event) => {
+    if (!canClose()) event.preventDefault();
+  });
   findElement('open-settings').addEventListener('click', async () => {
     const reply = await fetchSettings();
-    dialog.replaceChildren(
-      reply.ok
-        ? createSettingsForm(reply.value, closeButton, updatePage)
-        : createLoadProblem(reply.message, closeButton),
-    );
+    if (reply.ok) {
+      const form = createSettingsForm(reply.value, closeButton, updatePage);
+      canClose = form.canClose;
+      dialog.replaceChildren(form.element);
+    } else {
+      canClose = () => true;
+      dialog.replaceChildren(createLoadProblem(reply.message, closeButton));
+    }
     if (!dialog.open) dialog.showModal();
     dialog.querySelector('summary')?.focus();
   });

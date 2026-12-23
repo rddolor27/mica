@@ -39,7 +39,7 @@ export function createModelPicker(role: RoleModel, providers: ProviderInfo[]): M
     ),
   );
   list.addEventListener('toggle', () => {
-    toggleText.textContent = list.open ? 'Done' : 'Change';
+    toggleText.textContent = list.open ? 'Hide' : 'Change';
   });
   const element = createElement(
     'fieldset',
