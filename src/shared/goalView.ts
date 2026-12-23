@@ -1,3 +1,18 @@
+import {
+  type AgentCounts,
+  type AgentId,
+  listAgentIds,
+  nameAgentInSentence,
+  ONE_OF_EACH,
+} from './agents.ts';
+import {
+  type AgentState,
+  describeFailedRun,
+  describeFinishedRun,
+  describeModelWait,
+  describeToolUse,
+  RESTING,
+} from './agentStates.ts';
 import type {
   Answer,
   ApprovalSubject,
@@ -15,21 +30,16 @@ import type {
 } from './events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from './events.ts';
 import { findPageChanges, type PageChanges } from './pageChanges.ts';
-
-export type Activity =
-  | 'resting'
-  | 'handingOver'
-  | 'reading'
-  | 'searching'
-  | 'thinking'
-  | 'writing'
-  | 'checking'
-  | 'needsOwner'
-  | 'problem'
-  | 'foundProblems'
-  | 'done';
-
-export type AgentState = { activity: Activity; detail: string };
+import {
+  changeWorkTask,
+  createWork,
+  findResultVersion,
+  findWorkTask,
+  isTaskFailure,
+  recordCheck,
+  recordDocument,
+  type WorkTask,
+} from './work.ts';
 
 export type ConversationItem =
   | { kind: 'ownerText'; text: string }
@@ -42,7 +52,23 @@ export type ConversationItem =
   | { kind: 'pageKept'; reason: string }
   | { kind: 'planRequested' }
   | { kind: 'planSaved'; version: number; taskCount: number }
-  | { kind: 'approved'; subject: ApprovalSubject; version: number }
+  | { kind: 'approved'; subject: ApprovalSubject; version: number; planTaskId: string | null }
+  | { kind: 'workStarted'; agentCounts: AgentCounts }
+  | {
+      kind: 'documentSaved';
+      planTaskId: string;
+      version: number;
+      title: string;
+      authorId: AgentId | null;
+    }
+  | {
+      kind: 'documentChecked';
+      planTaskId: string;
+      version: number;
+      findings: Finding[];
+      checkerId: AgentId;
+    }
+  | { kind: 'taskLeftOut'; planTaskId: string; title: string }
   | { kind: 'correctionWithdrawn'; comment: string }
   | { kind: 'paused'; message: string };
 
@@ -53,9 +79,21 @@ export type Stage =
   | 'approved'
   | 'needsPlanApproval'
   | 'planned'
+  | 'needsOwnerTask'
+  | 'needsDocumentApproval'
+  | 'needsResultApproval'
+  | 'finished'
   | 'paused';
 
-type OpenRun = { runId: string; roleId: RoleId; taskKind: TaskKind; modelId: string };
+export type OpenRun = {
+  runId: string;
+  roleId: RoleId;
+  agentId: AgentId;
+  taskKind: TaskKind;
+  planTaskId: string | null;
+  modelId: string;
+  openCall: { day: string; maxCostUsd: number } | null;
+};
 
 type Cost = { costUsd: number; unconfirmedCostUsd: number };
 
@@ -72,7 +110,7 @@ export type GoalView = {
   webFindings: WebFinding[];
   isUnderstood: boolean;
   pendingQuestions: { callId: string; questions: Question[] } | null;
-  openRun: OpenRun | null;
+  openRuns: OpenRun[];
   page: RequirementsPage | null;
   pageVersion: number;
   check: { version: number; findings: Finding[] } | null;
@@ -83,40 +121,36 @@ export type GoalView = {
   plan: Plan | null;
   planVersion: number;
   openPlanCorrection: string | null;
-  agents: Record<RoleId, AgentState>;
-  agentsSince: Record<RoleId, string>;
+  work: WorkTask[] | null;
+  agentCounts: AgentCounts;
+  waitingTaskId: string | null;
+  agents: Record<AgentId, AgentState>;
+  agentsSince: Record<AgentId, string>;
   modelCallCount: number;
-  openModelCall: { day: string; maxCostUsd: number } | null;
   costUsd: number;
   unconfirmedCostUsd: number;
   costByDay: Record<string, Cost>;
 };
 
-export const RESTING: AgentState = { activity: 'resting', detail: 'Resting' };
-
-const ROLE_NAMES: Record<RoleId, string> = {
-  orchestrator: 'the orchestrator',
-  'business-analyst': 'the business analyst',
-  qa: 'QA',
+const EVERYONE_RESTS: Record<AgentId, AgentState> = {
+  orchestrator: RESTING,
+  'business-analyst': RESTING,
+  writer: RESTING,
+  qa: RESTING,
 };
 
-const TOOL_STATES: Record<string, AgentState> = {
-  search_web: { activity: 'searching', detail: 'Searching the web' },
-  share_understanding: { activity: 'writing', detail: 'Writing down what it understood' },
-  save_requirements: { activity: 'writing', detail: 'Writing the requirements' },
-  change_requirements: { activity: 'writing', detail: 'Changing the requirements' },
-  keep_page: { activity: 'writing', detail: 'Explaining why QA is wrong' },
-  report_check: { activity: 'checking', detail: 'Writing down what it found' },
-  save_plan: { activity: 'writing', detail: 'Writing the plan' },
+const APPROVAL_STAGES: Record<ApprovalSubject, Stage> = {
+  requirements: 'needsApproval',
+  plan: 'needsPlanApproval',
+  document: 'needsDocumentApproval',
+  result: 'needsResultApproval',
 };
 
-const FINISHED_DETAILS: Record<TaskKind, string> = {
-  understand: 'Wrote the requirements',
-  write: 'Wrote the requirements',
-  fix: 'Fixed what QA found',
-  revise: 'Changed what you asked for',
-  check: 'Checked the requirements',
-  plan: 'Made the plan',
+const APPROVED_STAGES: Record<ApprovalSubject, Stage> = {
+  requirements: 'approved',
+  plan: 'planned',
+  document: 'working',
+  result: 'finished',
 };
 
 export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): GoalView {
@@ -164,42 +198,53 @@ function applyGoalChange(
       };
     }
 
-    case 'task.assigned':
-      if (event.data.toRoleId === 'orchestrator') return { ...goal, stage: 'working' };
-      return {
-        ...goal,
-        stage: 'working',
-        agents: {
-          ...goal.agents,
-          orchestrator: {
-            activity: 'handingOver',
-            detail: `Gave the work to ${ROLE_NAMES[event.data.toRoleId]}`,
-          },
-        },
-      };
+    case 'task.assigned': {
+      const { toRoleId, toAgentId = toRoleId, planTaskId = 'the work' } = event.data;
+      const working: GoalView = { ...goal, stage: 'working', agents: endProblems(goal) };
+      if (toRoleId === 'orchestrator') return working;
+      return withAgentState(working, 'orchestrator', {
+        activity: 'handingOver',
+        detail: `Gave ${planTaskId} to ${nameAgentInSentence(toAgentId)}`,
+        handsTo: toAgentId,
+      });
+    }
 
-    case 'run.started':
+    case 'run.started': {
+      const { taskKind, modelId, planTaskId = null } = event.data;
+      const roleId = event.roleId ?? 'orchestrator';
+      const openRun: OpenRun = {
+        runId: event.runId ?? '',
+        roleId,
+        agentId: event.data.agentId ?? roleId,
+        taskKind,
+        planTaskId,
+        modelId,
+        openCall: null,
+      };
       return {
         ...goal,
-        openRun: {
-          runId: event.runId ?? '',
-          roleId: event.roleId ?? 'orchestrator',
-          taskKind: event.data.taskKind,
-          modelId: event.data.modelId,
-        },
+        openRuns: [...goal.openRuns, openRun],
+        work: changeWorkTask(goal.work, planTaskId, (task) => ({ ...task, hasFailed: false })),
       };
+    }
+
+    case 'run.waiting':
+      return withRunState(goal, event.runId, () => ({
+        activity: 'resting',
+        detail: event.data.message,
+      }));
 
     case 'model.requested': {
       const { turn, maxCostUsd = 0 } = event.data;
-      return withAgentState(
-        openModelCall(goal, event.time, maxCostUsd),
-        event.roleId,
-        describeModelWait(goal, turn),
+      return withRunState(
+        openModelCall(goal, event.runId, event.time, maxCostUsd),
+        event.runId,
+        (run) => describeModelWait(run, turn),
       );
     }
 
     case 'search.requested':
-      return openModelCall(goal, event.time, event.data.maxCostUsd);
+      return openModelCall(goal, event.runId, event.time, event.data.maxCostUsd);
 
     case 'search.answered': {
       const { finding, problem, costUsd } = event.data;
@@ -211,6 +256,7 @@ function applyGoalChange(
           webFindings: isUsable ? [...goal.webFindings, finding] : goal.webFindings,
           conversation: [...goal.conversation, { kind: 'webSearched', finding, problem }],
         },
+        event.runId,
         { costUsd, unconfirmedCostUsd: 0 },
       );
     }
@@ -222,6 +268,7 @@ function applyGoalChange(
           ...goal,
           conversation: [...goal.conversation, { kind: 'webSearchFailed', question, message }],
         },
+        event.runId,
         { costUsd: 0, unconfirmedCostUsd },
       );
     }
@@ -229,17 +276,18 @@ function applyGoalChange(
     case 'model.responded':
       return closeModelCall(
         { ...goal, modelCallCount: goal.modelCallCount + 1 },
+        event.runId,
         { costUsd: event.data.costUsd, unconfirmedCostUsd: 0 },
       );
 
     case 'model.failed':
-      return closeModelCall(goal, {
+      return closeModelCall(goal, event.runId, {
         costUsd: 0,
         unconfirmedCostUsd: event.data.unconfirmedCostUsd,
       });
 
     case 'tool.requested':
-      return withAgentState(goal, event.roleId, TOOL_STATES[event.data.toolName]);
+      return withRunState(goal, event.runId, (run) => describeToolUse(run, event.data.toolName));
 
     case 'tool.finished':
       return goal;
@@ -251,14 +299,14 @@ function applyGoalChange(
         conversation: [...goal.conversation, { kind: 'understanding', understanding }],
       };
       if (understanding.questions.length === 0) return { ...shared, isUnderstood: true };
-      return withAgentState(
+      return withRunState(
         {
           ...shared,
           stage: 'needsAnswers',
           pendingQuestions: { callId, questions: understanding.questions },
         },
-        event.roleId,
-        { activity: 'needsOwner', detail: 'Needs your answers' },
+        event.runId,
+        () => ({ activity: 'needsOwner', detail: 'Needs your answers' }),
       );
     }
 
@@ -313,12 +361,84 @@ function applyGoalChange(
         conversation: [...goal.conversation, { kind: 'pageKept', reason: event.data.reason }],
       };
 
+    case 'work.started': {
+      const { doers, agentCounts } = event.data;
+      const agentIds = [
+        ...listAgentIds('writer', agentCounts.writer),
+        ...listAgentIds('qa', agentCounts.qa),
+      ];
+      return {
+        ...goal,
+        stage: 'working',
+        work: goal.plan && createWork(goal.plan, doers),
+        agentCounts,
+        agents: { ...goal.agents, ...Object.fromEntries(agentIds.map((id) => [id, RESTING])) },
+        conversation: [...goal.conversation, { kind: 'workStarted', agentCounts }],
+      };
+    }
+
+    case 'document.saved': {
+      const { planTaskId, version, document } = event.data;
+      const authorId = findRun(goal, event.runId)?.agentId ?? null;
+      return {
+        ...goal,
+        stage: 'working',
+        waitingTaskId: null,
+        work: changeWorkTask(goal.work, planTaskId, (task) =>
+          recordDocument(task, version, document, authorId),
+        ),
+        conversation: [
+          ...goal.conversation,
+          { kind: 'documentSaved', planTaskId, version, title: document.title, authorId },
+        ],
+      };
+    }
+
+    case 'document.checked': {
+      const { planTaskId, version, findings } = event.data;
+      const checkerId = findRun(goal, event.runId)?.agentId ?? 'qa';
+      return {
+        ...goal,
+        work: changeWorkTask(goal.work, planTaskId, (task) => recordCheck(task, findings)),
+        conversation: [
+          ...goal.conversation,
+          { kind: 'documentChecked', planTaskId, version, findings, checkerId },
+        ],
+      };
+    }
+
+    case 'ownerTask.requested': {
+      const { planTaskId } = event.data;
+      return withAgentState(
+        { ...goal, stage: 'needsOwnerTask', waitingTaskId: planTaskId },
+        'orchestrator',
+        { activity: 'needsOwner', detail: `Needs you for ${planTaskId}` },
+      );
+    }
+
+    case 'task.leftOut': {
+      const { planTaskId } = event.data;
+      const { title } = findWorkTask(goal.work ?? [], planTaskId).task;
+      return {
+        ...goal,
+        stage: 'working',
+        waitingTaskId: null,
+        agents: endProblems(goal),
+        work: changeWorkTask(goal.work, planTaskId, (task) => ({ ...task, doer: 'nobody' })),
+        conversation: [...goal.conversation, { kind: 'taskLeftOut', planTaskId, title }],
+      };
+    }
+
     case 'approval.requested': {
-      const stage = event.data.subject === 'plan' ? 'needsPlanApproval' : 'needsApproval';
-      return withAgentState({ ...goal, stage }, 'orchestrator', {
-        activity: 'needsOwner',
-        detail: 'Needs your approval',
-      });
+      const { subject = 'requirements', planTaskId = null } = event.data;
+      return withAgentState(
+        { ...goal, stage: APPROVAL_STAGES[subject], waitingTaskId: planTaskId },
+        'orchestrator',
+        {
+          activity: 'needsOwner',
+          detail: planTaskId ? `Needs your decision on ${planTaskId}` : 'Needs your approval',
+        },
+      );
     }
 
     case 'approval.answered':
@@ -334,23 +454,24 @@ function applyGoalChange(
           : goal.ownerWords,
         openCorrection: null,
         openPlanCorrection: null,
+        work: goal.work?.map((task) => ({ ...task, openCorrection: null })) ?? null,
         conversation: [...goal.conversation, { kind: 'correctionWithdrawn', comment }],
       };
     }
 
     case 'run.ended': {
-      const unconfirmedCostUsd = goal.openModelCall?.maxCostUsd ?? 0;
-      return withAgentState(
-        { ...closeModelCall(goal, { costUsd: 0, unconfirmedCostUsd }), openRun: null },
-        event.roleId,
-        describeEndedRun(goal, event.data.reason),
-      );
+      const run = findRun(goal, event.runId);
+      return run ? endRun(goal, run, event.data.reason) : goal;
     }
   }
 }
 
 export function needsOwner(goal: GoalView): boolean {
-  return goal.stage === 'needsAnswers' || findOpenApproval(goal) !== null;
+  return (
+    goal.stage === 'needsAnswers' ||
+    goal.stage === 'needsOwnerTask' ||
+    findOpenApproval(goal) !== null
+  );
 }
 
 export function hasStoppedByItself({ stage, pauseReason }: GoalView): boolean {
@@ -366,11 +487,29 @@ export function findOpenApproval(
 ): { subject: ApprovalSubject; version: number } | null {
   if (goal.stage === 'needsApproval') return { subject: 'requirements', version: goal.pageVersion };
   if (goal.stage === 'needsPlanApproval') return { subject: 'plan', version: goal.planVersion };
+  if (goal.stage === 'needsResultApproval') {
+    return { subject: 'result', version: findResultVersion(goal.work ?? []) };
+  }
+  if (goal.stage === 'needsDocumentApproval') {
+    const { version } = findWorkTask(goal.work ?? [], goal.waitingTaskId);
+    return { subject: 'document', version };
+  }
   return null;
 }
 
 export function findOpenCorrection(goal: GoalView): string | null {
-  return goal.openCorrection ?? goal.openPlanCorrection;
+  const correctedTask = goal.work?.find(({ openCorrection }) => openCorrection !== null);
+  return goal.openCorrection ?? goal.openPlanCorrection ?? correctedTask?.openCorrection ?? null;
+}
+
+export function listAgentsInOffice(goal: GoalView | undefined): AgentId[] {
+  if (!goal?.work) return ['orchestrator', 'business-analyst', 'qa'];
+  const { writer, qa } = goal.agentCounts;
+  return ['orchestrator', ...listAgentIds('writer', writer), ...listAgentIds('qa', qa)];
+}
+
+export function readAgentState(goal: GoalView | undefined, agentId: AgentId): AgentState {
+  return goal?.agents[agentId] ?? RESTING;
 }
 
 export function collectQuotableWords(goal: GoalView): string[] {
@@ -385,15 +524,16 @@ export function findLocalDay(time: Date): string {
 }
 
 export function findGoalSpending(goal: GoalView): Spending {
-  const { costUsd, unconfirmedCostUsd, openModelCall } = goal;
-  return { costUsd, unconfirmedCostUsd, openCallsMaxCostUsd: openModelCall?.maxCostUsd ?? 0 };
+  const { costUsd, unconfirmedCostUsd, openRuns } = goal;
+  const openCallsMaxCostUsd = addUp(openRuns.map(({ openCall }) => openCall?.maxCostUsd ?? 0));
+  return { costUsd, unconfirmedCostUsd, openCallsMaxCostUsd };
 }
 
 export function addUpDaySpending(goals: GoalView[], day: string): Spending {
   const costs = goals.flatMap((goal) => goal.costByDay[day] ?? []);
-  const openCalls = goals.flatMap(({ openModelCall }) =>
-    openModelCall?.day === day ? openModelCall : [],
-  );
+  const openCalls = goals
+    .flatMap(({ openRuns }) => openRuns)
+    .flatMap(({ openCall }) => (openCall?.day === day ? openCall : []));
   return {
     costUsd: addUp(costs.map((cost) => cost.costUsd)),
     unconfirmedCostUsd: addUp(costs.map((cost) => cost.unconfirmedCostUsd)),
@@ -422,7 +562,7 @@ function createGoalView(id: string, text: string, time: string): GoalView {
     webFindings: [],
     isUnderstood: false,
     pendingQuestions: null,
-    openRun: null,
+    openRuns: [],
     page: null,
     pageVersion: 0,
     check: null,
@@ -433,30 +573,79 @@ function createGoalView(id: string, text: string, time: string): GoalView {
     plan: null,
     planVersion: 0,
     openPlanCorrection: null,
-    agents: { orchestrator: RESTING, 'business-analyst': RESTING, qa: RESTING },
-    agentsSince: { orchestrator: time, 'business-analyst': time, qa: time },
+    work: null,
+    agentCounts: ONE_OF_EACH,
+    waitingTaskId: null,
+    agents: EVERYONE_RESTS,
+    agentsSince: { orchestrator: time, 'business-analyst': time, writer: time, qa: time },
     modelCallCount: 0,
-    openModelCall: null,
     costUsd: 0,
     unconfirmedCostUsd: 0,
     costByDay: {},
   };
 }
 
-function openModelCall(goal: GoalView, time: string, maxCostUsd: number): GoalView {
-  return { ...goal, openModelCall: { day: findLocalDay(new Date(time)), maxCostUsd } };
+function findRun(goal: GoalView, runId: string | null): OpenRun | undefined {
+  return goal.openRuns.find((run) => run.runId === runId);
 }
 
-function closeModelCall(goal: GoalView, cost: Cost): GoalView {
-  if (!goal.openModelCall) return goal;
-  const { day } = goal.openModelCall;
-  const dayCost = goal.costByDay[day] ?? { costUsd: 0, unconfirmedCostUsd: 0 };
+function changeOpenCall(
+  goal: GoalView,
+  runId: string | null,
+  openCall: OpenRun['openCall'],
+): GoalView {
   return {
     ...goal,
+    openRuns: goal.openRuns.map((run) => (run.runId === runId ? { ...run, openCall } : run)),
+  };
+}
+
+function openModelCall(
+  goal: GoalView,
+  runId: string | null,
+  time: string,
+  maxCostUsd: number,
+): GoalView {
+  return changeOpenCall(goal, runId, { day: findLocalDay(new Date(time)), maxCostUsd });
+}
+
+function closeModelCall(goal: GoalView, runId: string | null, cost: Cost): GoalView {
+  const openCall = findRun(goal, runId)?.openCall;
+  if (!openCall) return goal;
+  const { day } = openCall;
+  const dayCost = goal.costByDay[day] ?? { costUsd: 0, unconfirmedCostUsd: 0 };
+  return {
+    ...changeOpenCall(goal, runId, null),
     ...addCost(goal, cost),
-    openModelCall: null,
     costByDay: { ...goal.costByDay, [day]: addCost(dayCost, cost) },
   };
+}
+
+function endRun(goal: GoalView, run: OpenRun, reason: RunEndReason): GoalView {
+  const { runId, planTaskId } = run;
+  const unconfirmedCostUsd = run.openCall?.maxCostUsd ?? 0;
+  const closed = closeModelCall(goal, runId, { costUsd: 0, unconfirmedCostUsd });
+  const outcome = {
+    foundProblems: hasFoundProblems(goal, run),
+    isCheckDisputed: goal.isCheckDisputed,
+  };
+  return withAgentState(
+    {
+      ...closed,
+      openRuns: closed.openRuns.filter((openRun) => openRun.runId !== runId),
+      work: isTaskFailure(reason)
+        ? changeWorkTask(goal.work, planTaskId, (task) => ({ ...task, hasFailed: true }))
+        : goal.work,
+    },
+    run.agentId,
+    reason === 'completed' ? describeFinishedRun(run, outcome) : describeFailedRun(run, reason),
+  );
+}
+
+function hasFoundProblems(goal: GoalView, { taskKind, planTaskId }: OpenRun): boolean {
+  if (taskKind === 'check') return (goal.check?.findings.length ?? 0) > 0;
+  if (taskKind !== 'checkDocument') return false;
+  return (findWorkTask(goal.work ?? [], planTaskId).findings?.length ?? 0) > 0;
 }
 
 function addCost(total: Cost, cost: Cost): Cost {
@@ -475,81 +664,82 @@ function shortenToTitle(text: string): string {
   return line.length <= 60 ? line : `${line.slice(0, 57).trimEnd()}...`;
 }
 
-function withAgentState(
+function withAgentState(goal: GoalView, agentId: AgentId, state: AgentState): GoalView {
+  return { ...goal, agents: { ...goal.agents, [agentId]: state } };
+}
+
+function letEveryoneRest(goal: GoalView): Record<AgentId, AgentState> {
+  return changeAgentStates(goal, () => RESTING);
+}
+
+function endProblems(goal: GoalView): Record<AgentId, AgentState> {
+  return changeAgentStates(goal, (state) => (state.activity === 'problem' ? RESTING : state));
+}
+
+function changeAgentStates(
+  { agents }: GoalView,
+  change: (state: AgentState) => AgentState,
+): Record<AgentId, AgentState> {
+  const changed = Object.entries(agents).map(([id, state]) => [id, change(state)] as const);
+  return { ...agents, ...Object.fromEntries(changed) };
+}
+
+function withRunState(
   goal: GoalView,
-  roleId: RoleId | null,
-  state: AgentState | undefined,
+  runId: string | null,
+  describe: (run: OpenRun) => AgentState | undefined,
 ): GoalView {
-  if (!roleId || !state) return goal;
-  return { ...goal, agents: { ...goal.agents, [roleId]: state } };
+  const run = findRun(goal, runId);
+  const state = run && describe(run);
+  return state ? withAgentState(goal, run.agentId, state) : goal;
 }
 
 function findAgentTimes(
   before: GoalView,
   after: GoalView,
   time: string,
-): Record<RoleId, string> {
-  const findTime = (roleId: RoleId) =>
-    before.agents[roleId].detail === after.agents[roleId].detail
-      ? before.agentsSince[roleId]
-      : time;
-  return {
-    orchestrator: findTime('orchestrator'),
-    'business-analyst': findTime('business-analyst'),
-    qa: findTime('qa'),
-  };
+): Record<AgentId, string> {
+  const agentIds = Object.keys(after.agents) as AgentId[];
+  const changedIds = agentIds.filter(
+    (id) => before.agents[id]?.detail !== after.agents[id]?.detail,
+  );
+  return { ...before.agentsSince, ...Object.fromEntries(changedIds.map((id) => [id, time])) };
 }
 
 function endHandover(state: AgentState): AgentState {
   return state.activity === 'handingOver' ? RESTING : state;
 }
 
-function describeModelWait(goal: GoalView, turn: number): AgentState {
-  if (turn > 1) return { activity: 'thinking', detail: 'Thinking' };
-  if (goal.openRun?.taskKind === 'plan') {
-    return { activity: 'reading', detail: 'Reading the approved requirements' };
-  }
-  if (goal.openRun?.taskKind === 'check') {
-    return { activity: 'checking', detail: 'Comparing the page with your words' };
-  }
-  if (goal.openRun?.taskKind === 'fix') {
-    return { activity: 'reading', detail: 'Reading what QA found' };
-  }
-  return { activity: 'reading', detail: 'Reading what you said' };
-}
-
-function describeEndedRun(goal: GoalView, reason: RunEndReason): AgentState {
-  if (reason === 'completed' && goal.openRun) return describeFinishedTask(goal, goal.openRun);
-  if (reason === 'stoppedByOwner') return { activity: 'resting', detail: 'Stopped by you' };
-  if (reason === 'interrupted') return { activity: 'resting', detail: 'Interrupted' };
-  if (reason === 'goalBudget' || reason === 'dayBudget') {
-    return { activity: 'resting', detail: 'Stopped at a spending limit' };
-  }
-  return { activity: 'problem', detail: 'Had a problem' };
-}
-
-function describeFinishedTask(goal: GoalView, { taskKind }: OpenRun): AgentState {
-  if (taskKind === 'check' && goal.check && goal.check.findings.length > 0) {
-    return { activity: 'foundProblems', detail: 'Found problems to fix' };
-  }
-  if (taskKind === 'fix' && goal.isCheckDisputed) {
-    return { activity: 'done', detail: 'Told QA why it disagrees' };
-  }
-  return { activity: 'done', detail: FINISHED_DETAILS[taskKind] };
-}
-
 function applyApprovalAnswer(
   goal: GoalView,
   answer: EventDataByType['approval.answered'],
 ): GoalView {
-  const { subject = 'requirements', version } = answer;
+  const { subject = 'requirements', version, planTaskId = null } = answer;
   if (answer.approved) {
     return {
       ...goal,
-      stage: subject === 'plan' ? 'planned' : 'approved',
+      stage: APPROVED_STAGES[subject],
       isPageApproved: true,
-      agents: { orchestrator: RESTING, 'business-analyst': RESTING, qa: RESTING },
-      conversation: [...goal.conversation, { kind: 'approved', subject, version }],
+      waitingTaskId: null,
+      work: changeWorkTask(goal.work, planTaskId, (task) => ({ ...task, isAccepted: true })),
+      agents: letEveryoneRest(goal),
+      conversation: [...goal.conversation, { kind: 'approved', subject, version, planTaskId }],
+    };
+  }
+  if (subject === 'document' || subject === 'result') {
+    const { comment } = answer;
+    return {
+      ...goal,
+      stage: 'working',
+      waitingTaskId: null,
+      work: changeWorkTask(goal.work, planTaskId, (task) => ({
+        ...task,
+        openCorrection: comment,
+      })),
+      conversation: [
+        ...goal.conversation,
+        { kind: 'ownerText', text: `${planTaskId}: ${comment}` },
+      ],
     };
   }
   if (subject === 'plan') {

@@ -8,7 +8,8 @@ import type { GoalView } from '../shared/goalView.ts';
 import { splitAtSources } from '../shared/webSources.ts';
 import { createElement, createWebLink, findElement } from './dom.ts';
 import { createList, createSection } from './pageParts.ts';
-import { createPlanPanel } from './planPanel.ts';
+import { createPlanPanel, isPlanApproved } from './planPanel.ts';
+import { createWorkPanel, type WorkPanel } from './workPanel.ts';
 
 const BASIS_LABELS: Record<RequirementContent['basis'], string> = {
   ownerSaid: 'You said: ',
@@ -17,16 +18,30 @@ const BASIS_LABELS: Record<RequirementContent['basis'], string> = {
 };
 
 let shownKey = '';
+let workPanel: WorkPanel | null = null;
 
 export function showPagePanel(goal: GoalView | undefined): void {
   const key = goal?.page
-    ? [goal.id, goal.pageVersion, goal.isPageApproved, goal.planVersion, goal.stage === 'planned'].join('/')
+    ? [
+        goal.id,
+        goal.pageVersion,
+        goal.isPageApproved,
+        goal.planVersion,
+        isPlanApproved(goal),
+        goal.work !== null,
+      ].join('/')
     : '';
-  if (key === shownKey) return;
+  if (key !== shownKey) rebuildPanel(goal, key);
+  if (goal?.work) workPanel?.showWork(goal, goal.work);
+}
+
+function rebuildPanel(goal: GoalView | undefined, key: string): void {
   shownKey = key;
+  workPanel = goal?.work ? createWorkPanel() : null;
   const panel = findElement('page-panel');
   panel.hidden = key === '';
   panel.replaceChildren(
+    ...(workPanel ? [workPanel.element] : []),
     ...(goal?.plan ? [createPart(createPlanPanel(goal, goal.plan))] : []),
     ...(goal?.page ? [createPart(createPage(goal, goal.page))] : []),
   );

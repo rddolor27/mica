@@ -2,7 +2,12 @@ import { isDeepStrictEqual } from 'node:util';
 import type { EndState, HarnessEvent, RunEndReason, ToolCall } from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
 import type { ModelEntry } from '../shared/models.ts';
-import { calculateCostUsd, canFailedCallCost, estimateMaxCostUsd } from './cost.ts';
+import {
+  calculateCostUsd,
+  canFailedCallCost,
+  estimateMaxCostUsd,
+  type LimitProblem,
+} from './cost.ts';
 import type { EventLog } from './eventLog.ts';
 import type { Message, ModelProvider, ModelRequest } from './model.ts';
 import { findSchemaProblem } from './schema.ts';
@@ -18,17 +23,30 @@ export type RunOutcome =
   | { status: 'waitingForOwner' }
   | { status: 'ended'; reason: RunEndReason; message: string };
 
-export type RunRecord = { runId: string; goalId: string; role: LoadedRole; log: EventLog };
+export type RunRecord = {
+  runId: string;
+  goalId: string;
+  role: LoadedRole;
+  agentName: string;
+  log: EventLog;
+};
 
 export type RunProblem = { reason: RunEndReason; message: string };
+
+export const STOPPED_BY_OWNER: RunProblem = {
+  reason: 'stoppedByOwner',
+  message: 'You stopped the work.',
+};
 
 export type AgentRun = RunRecord & {
   model: ModelEntry;
   provider: ModelProvider;
   tools: Tool[];
   searchInstructions: string;
+  planTaskId: string | null;
   readGoal(): GoalView;
-  findLimitProblem(maxCostUsd: number): RunProblem | null;
+  findLimitProblem(maxCostUsd: number): LimitProblem | null;
+  waitForFinishedCall(signal: AbortSignal): Promise<void>;
 };
 
 type RunProgress = {
@@ -45,16 +63,16 @@ export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promi
   const signal = AbortSignal.any([stopSignal, timeSignal]);
 
   while (true) {
-    if (stopSignal.aborted) return endRun(run, 'stoppedByOwner', 'You stopped the work.');
+    if (stopSignal.aborted) return endRun(run, STOPPED_BY_OWNER.reason, STOPPED_BY_OWNER.message);
     if (timeSignal.aborted) {
-      return endRun(run, 'timeLimit', `${run.role.title} took longer than its time limit.`);
+      return endRun(run, 'timeLimit', `${run.agentName} took longer than its time limit.`);
     }
 
     const progress = rebuildRunProgress(run.log.readRun(run.runId));
     const openCall = progress.openCalls[0];
     if (openCall) {
       if (countIdenticalCalls(progress.toolCalls, openCall) >= MAX_IDENTICAL_CALLS) {
-        return endRun(run, 'repeatedCall', `${run.role.title} kept repeating the same step.`);
+        return endRun(run, 'repeatedCall', `${run.agentName} kept repeating the same step.`);
       }
       const outcome = await runToolCall(run, openCall, signal);
       if (outcome.status === 'waitingForOwner') return outcome;
@@ -63,12 +81,12 @@ export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promi
     }
 
     const failure = canStillUseTool(progress) ? null : findEndStateFailure(progress.lastEndState);
-    if (failure) return endRun(run, failure.reason, `${run.role.title} ${failure.message}`);
+    if (failure) return endRun(run, failure.reason, `${run.agentName} ${failure.message}`);
     if (progress.turnCount >= run.role.maxTurns) {
       return endRun(
         run,
         'turnLimit',
-        `${run.role.title} did not finish in ${run.role.maxTurns} steps.`,
+        `${run.agentName} did not finish in ${run.role.maxTurns} steps.`,
       );
     }
 
@@ -113,8 +131,16 @@ async function requestModelTurn(
   const startTime = new Date();
   const latestEndTime = new Date(startTime.getTime() + findMaxDurationMs(run));
   const maxCostUsd = estimateMaxCostUsd(request, startTime, latestEndTime);
-  const limitProblem = run.findLimitProblem(maxCostUsd);
-  if (limitProblem) return limitProblem;
+  let isWaitingForRoom = false;
+  let limitProblem = run.findLimitProblem(maxCostUsd);
+  while (limitProblem) {
+    if (!limitProblem.canPass) return limitProblem;
+    if (!isWaitingForRoom) recordWaitForRoom(run);
+    isWaitingForRoom = true;
+    await run.waitForFinishedCall(signal);
+    if (signal.aborted) return null;
+    limitProblem = run.findLimitProblem(maxCostUsd);
+  }
 
   const turn = progress.turnCount + 1;
   appendRunEvent(run, { type: 'model.requested', data: { turn, maxCostUsd } });
@@ -134,6 +160,11 @@ async function requestModelTurn(
     recordFailedCall(run, 'Stopped before the answer came.', maxCostUsd);
     return null;
   }
+}
+
+function recordWaitForRoom(run: AgentRun): void {
+  const message = 'Waiting for room under a spending limit';
+  appendRunEvent(run, { type: 'run.waiting', data: { message } });
 }
 
 function recordFailedCall(run: AgentRun, message: string, unconfirmedCostUsd: number): void {
@@ -201,6 +232,7 @@ async function executeTool(
   return tool.execute(call.input, {
     callId: call.id,
     goal: run.readGoal(),
+    planTaskId: run.planTaskId,
     runEvents,
     record,
     searchWeb: (question) => searchWeb(run, question, runEvents, record, signal),

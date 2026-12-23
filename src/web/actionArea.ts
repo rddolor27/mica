@@ -1,34 +1,37 @@
-import type { Answer, ApprovalSubject, Question, RoleId } from '../shared/events.ts';
+import { type AgentCounts, nameAgent } from '../shared/agents.ts';
+import type { Answer, ApprovalSubject, Plan, Question } from '../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../shared/events.ts';
 import {
   findOpenApproval,
   findOpenCorrection,
   hasStoppedByItself,
   isAtSpendingLimit,
+  readAgentState,
   type GoalView,
 } from '../shared/goalView.ts';
+import { findWorkTask, type WorkTask } from '../shared/work.ts';
 import {
   answerApproval,
   answerQuestions,
   createGoal,
+  deliverOwnerTask,
+  leaveTaskOut,
   resumeGoal,
   startPlan,
+  startWork,
   stopGoal,
   withdrawCorrection,
 } from './commands.ts';
 import { createElement, findElement } from './dom.ts';
 import { forgetSentDraft, keepDraft, restoreDraft } from './drafts.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
-
-const ROLE_TITLES: Record<RoleId, string> = {
-  orchestrator: 'Orchestrator',
-  'business-analyst': 'Business analyst',
-  qa: 'QA',
-};
+import { createDocumentChoice, createDoerFields } from './workForms.ts';
 
 const APPROVAL_TEXTS: Record<ApprovalSubject, { question: string; readFirst: string }> = {
   requirements: { question: 'Is this what you meant?', readFirst: 'Read the requirements' },
   plan: { question: 'Do you agree with this plan?', readFirst: 'Read the plan' },
+  document: { question: 'Do you accept this document?', readFirst: 'Read the document' },
+  result: { question: 'Do you approve the documents?', readFirst: 'Read the documents' },
 };
 
 let shownKey = '';
@@ -36,18 +39,17 @@ let microphone: Microphone | null = null;
 
 export function showActionArea(
   goal: GoalView | undefined,
+  mostAtOnce: AgentCounts,
   openGoal: (goalId: string) => void,
 ): void {
-  const key = goal
-    ? [goal.id, goal.stage, goal.pendingQuestions?.callId, goal.pageVersion, goal.planVersion].join('/')
-    : 'new idea';
+  const key = goal ? createKey(goal, mostAtOnce) : 'new idea';
   const container = findElement('action-area');
   if (key !== shownKey) {
     if (!microphone?.keepUnfinishedWords()) microphone?.endListening();
     microphone = null;
     keepDraft(shownKey, container);
     const hadFocus = container.contains(document.activeElement);
-    container.replaceChildren(...createActions(goal, openGoal));
+    container.replaceChildren(...createActions(goal, mostAtOnce, openGoal));
     restoreDraft(key, container);
     if (hadFocus) container.focus({ preventScroll: true });
     container.scrollIntoView({ block: 'end' });
@@ -57,8 +59,20 @@ export function showActionArea(
   if (status && goal) status.textContent = describeWork(goal);
 }
 
+function createKey(goal: GoalView, mostAtOnce: AgentCounts): string {
+  return [
+    goal.id,
+    goal.stage,
+    goal.pendingQuestions?.callId,
+    findOpenApproval(goal)?.version,
+    goal.waitingTaskId,
+    goal.stage === 'planned' && Object.values(mostAtOnce),
+  ].join('/');
+}
+
 function createActions(
   goal: GoalView | undefined,
+  mostAtOnce: AgentCounts,
   openGoal: (goalId: string) => void,
 ): HTMLElement[] {
   if (!goal) return [createNewIdeaForm(openGoal)];
@@ -71,17 +85,22 @@ function createActions(
         : [];
     case 'needsApproval':
     case 'needsPlanApproval':
+    case 'needsDocumentApproval':
+    case 'needsResultApproval':
       return [createApprovalForm(goal)];
+    case 'needsOwnerTask':
+      return [createOwnerTaskForm(goal, findWorkTask(goal.work ?? [], goal.waitingTaskId))];
     case 'paused':
       return [createPausedBar(goal)];
     case 'approved':
       return [createPlanStarter(goal)];
     case 'planned':
+      return goal.plan ? [createWorkStarter(goal, goal.plan, mostAtOnce)] : [];
+    case 'finished':
       return [
         createElement('p', {
           className: 'quiet',
-          textContent:
-            'The plan is approved and saved. The team cannot carry it out yet. That comes in a later version.',
+          textContent: 'This idea is finished. You approved all documents, and they stay saved here.',
         }),
       ];
   }
@@ -210,21 +229,34 @@ function createApprovalForm(goal: GoalView): HTMLElement {
   if (!approval) throw new Error('Nothing waits for an approval');
   const { subject, version } = approval;
   const { question, readFirst } = APPROVAL_TEXTS[subject];
-  const unresolvedCount = goal.check?.findings.length ?? 0;
+  const documentsByTeam = goal.work?.filter(({ doer }) => doer === 'writer') ?? [];
+  const documentChoice = subject === 'result' ? createDocumentChoice(documentsByTeam) : null;
+  const canChange = documentChoice === null || documentsByTeam.length > 0;
+  const changeFields = [
+    createElement('label', { htmlFor: 'correction', textContent: 'Or say what should change' }),
+    ...(documentChoice
+      ? [
+          createElement('p', {
+            className: 'quiet',
+            textContent: 'Only the document that you choose changes, one at a time.',
+          }),
+          documentChoice,
+        ]
+      : []),
+    comment,
+    addMicrophone(comment),
+    createButtonRow(createSubmitButton('Send the change', 'quiet')),
+  ];
   const form = createForm(
-    () => answerApproval(goal.id, subject, version, false, comment.value),
+    () => answerApproval(goal.id, subject, version, false, comment.value, documentChoice?.value),
     createElement('h2', { textContent: question }),
-    subject === 'requirements' &&
-      unresolvedCount > 0 &&
+    hasOpenProblems(goal, subject) &&
       createElement('p', {
         className: 'warning',
         textContent: 'QA still sees problems. Read them above before you approve.',
       }),
     createButtonRow(createReadButton(readFirst), approve),
-    createElement('label', { htmlFor: 'correction', textContent: 'Or say what should change' }),
-    comment,
-    addMicrophone(comment),
-    createButtonRow(createSubmitButton('Send the change', 'quiet')),
+    ...(canChange ? changeFields : []),
   );
   approve.addEventListener('click', () => {
     if (microphone?.keepUnfinishedWords()) return;
@@ -237,6 +269,42 @@ function createApprovalForm(goal: GoalView): HTMLElement {
     runCommand(form, () => answerApproval(goal.id, subject, version, true, ''));
   });
   return form;
+}
+
+function hasOpenProblems(goal: GoalView, subject: ApprovalSubject): boolean {
+  if (subject === 'document') return true;
+  return subject === 'requirements' && (goal.check?.findings.length ?? 0) > 0;
+}
+
+function createWorkStarter(goal: GoalView, plan: Plan, mostAtOnce: AgentCounts): HTMLElement {
+  const { elements, readDoers } = createDoerFields(plan, mostAtOnce);
+  return createForm(
+    () => startWork(goal.id, goal.planVersion, readDoers()),
+    createElement('h2', { textContent: 'The plan is approved' }),
+    createElement('p', {
+      className: 'quiet',
+      textContent:
+        'The team can carry it out now. Each task ends in a document, QA checks it, and you approve all documents at the end.',
+    }),
+    ...elements,
+    createButtonRow(createSubmitButton('Start the work')),
+  );
+}
+
+function createOwnerTaskForm(goal: GoalView, { task }: WorkTask): HTMLElement {
+  const result = createElement('textarea', { id: 'owner-result', rows: 6, required: true });
+  return createForm(
+    () => deliverOwnerTask(goal.id, task.id, result.value),
+    createElement('h2', { textContent: `${task.id} is your task: ${task.title}` }),
+    createElement('p', { className: 'quiet', textContent: `Done when: ${task.doneWhen}` }),
+    createElement('label', { htmlFor: 'owner-result', textContent: task.result }),
+    result,
+    addMicrophone(result),
+    createButtonRow(
+      createSubmitButton('Give it to the team'),
+      createCommandButton('Leave this task out', () => leaveTaskOut(goal.id, task.id)),
+    ),
+  );
 }
 
 function createReadButton(label: string): HTMLButtonElement {
@@ -267,6 +335,7 @@ function createPlanStarter(goal: GoalView): HTMLElement {
 }
 
 function createPausedBar(goal: GoalView): HTMLElement {
+  const failedTasks = goal.work?.filter(({ hasFailed }) => hasFailed) ?? [];
   return createForm(
     () => resumeGoal(goal.id),
     createElement(
@@ -278,6 +347,12 @@ function createPausedBar(goal: GoalView): HTMLElement {
     findOpenCorrection(goal) !== null &&
       createButtonRow(
         createCommandButton('Go back without your last change', () => withdrawCorrection(goal.id)),
+      ),
+    failedTasks.length > 0 &&
+      createButtonRow(
+        ...failedTasks.map(({ task }) =>
+          createCommandButton(`Leave out ${task.id}`, () => leaveTaskOut(goal.id, task.id)),
+        ),
       ),
   );
 }
@@ -370,7 +445,8 @@ function createButtonRow(...buttons: HTMLButtonElement[]): HTMLElement {
 }
 
 function describeWork(goal: GoalView): string {
-  if (!goal.openRun) return 'Passing the work on';
-  const { roleId } = goal.openRun;
-  return `${ROLE_TITLES[roleId]}: ${goal.agents[roleId].detail}`;
+  if (goal.openRuns.length === 0) return 'Passing the work on';
+  return goal.openRuns
+    .map(({ agentId }) => `${nameAgent(agentId)}: ${readAgentState(goal, agentId).detail}`)
+    .join(' \u00b7 ');
 }

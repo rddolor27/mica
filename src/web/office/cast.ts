@@ -1,17 +1,13 @@
-import type { RoleId } from '../../shared/events.ts';
-import {
-  RESTING,
-  type Activity,
-  type AgentState,
-  type GoalView,
-} from '../../shared/goalView.ts';
+import type { AgentId } from '../../shared/agents.ts';
+import { RESTING, type Activity, type AgentState } from '../../shared/agentStates.ts';
+import { readAgentState, type GoalView } from '../../shared/goalView.ts';
 import type { AgentPicture, WalkPicture } from './agentArt.ts';
 import type { WalkLeg } from './characters.ts';
 import type { RoomPlan } from './roomPlan.ts';
 
-export const COURIER_ID: RoleId = 'orchestrator';
+export const COURIER_ID: AgentId = 'orchestrator';
 
-const MAX_WAITING_STATES = 2;
+const MAX_WAITING_STATES = 3;
 const HURRIED_HOLD_MS = 500;
 const CELEBRATION_MS = 1100;
 const GIVING_MS = 350;
@@ -49,7 +45,7 @@ type Actor = { shown: AgentState; shownAtMs: number; waiting: AgentState[] };
 
 type Walk = {
   leg: WalkLeg;
-  targetId: RoleId;
+  targetId: AgentId;
   fromSeat: number;
   toSeat: number;
   startedAtMs: number;
@@ -61,15 +57,14 @@ function hasJustStarted(goal: GoalView): boolean {
 }
 
 export class Cast {
-  readonly #seatIds: RoleId[];
+  readonly #seatIds: AgentId[];
   readonly #homeSeat: number;
-  readonly #actors: Map<RoleId, Actor>;
-  readonly #handoverTargets = new WeakMap<AgentState, RoleId>();
+  readonly #actors: Map<AgentId, Actor>;
   #goalId: string | undefined;
   #walk: Walk | null = null;
   #walkedHandover: AgentState | null = null;
 
-  constructor(seatIds: RoleId[]) {
+  constructor(seatIds: AgentId[]) {
     this.#seatIds = seatIds;
     this.#homeSeat = seatIds.indexOf(COURIER_ID);
     this.#actors = new Map(
@@ -80,11 +75,7 @@ export class Cast {
   follow(goal: GoalView | undefined, nowMs: number): void {
     if (goal?.id !== this.#goalId) this.#openGoal(goal, nowMs);
     if (!goal) return;
-    for (const [id, actor] of this.#actors) queueState(actor, goal.agents[id]);
-    const courierState = goal.agents[COURIER_ID];
-    if (goal.openRun && courierState.activity === 'handingOver') {
-      this.#handoverTargets.set(courierState, goal.openRun.roleId);
-    }
+    for (const [id, actor] of this.#actors) queueState(actor, readAgentState(goal, id));
   }
 
   advance(nowMs: number, bayWidth: number, canMove: boolean): void {
@@ -104,7 +95,7 @@ export class Cast {
     this.#walkedHandover = this.#readActor(COURIER_ID).shown;
   }
 
-  readShownState(id: RoleId): AgentState {
+  readShownState(id: AgentId): AgentState {
     return this.#readActor(id).shown;
   }
 
@@ -122,17 +113,17 @@ export class Cast {
   }
 
   createPictures(nowMs: number, plan: RoomPlan, canMove: boolean): AgentPicture[] {
-    return [...this.#actors].map(([roleId, actor]) => {
+    return [...this.#actors].map(([agentId, actor]) => {
       const elapsedMs = canMove ? nowMs - actor.shownAtMs : STILL_PICTURE_MS;
       return {
-        roleId,
-        centre: plan.seatCentres.get(roleId) ?? 0,
+        agentId,
+        centre: plan.seatCentres.get(agentId) ?? 0,
         activity: actor.shown.activity,
         beat: (beatMs, beatCount) => Math.floor(elapsedMs / beatMs) % beatCount,
         isCelebrating: canMove && isCelebrating(actor, nowMs),
         holdsPaper: !canMove && actor.shown.activity === 'handingOver',
         handoverDirection: this.#findHandoverDirection(actor.shown),
-        walk: roleId === COURIER_ID ? this.#createWalkPicture(nowMs, plan) : null,
+        walk: agentId === COURIER_ID ? this.#createWalkPicture(nowMs, plan) : null,
       };
     });
   }
@@ -141,12 +132,12 @@ export class Cast {
     this.#goalId = goal?.id;
     for (const [id, actor] of this.#actors) {
       actor.waiting = [];
-      actor.shown = goal && !hasJustStarted(goal) ? goal.agents[id] : RESTING;
+      actor.shown = goal && !hasJustStarted(goal) ? readAgentState(goal, id) : RESTING;
     }
     this.settle(nowMs);
   }
 
-  #showNextState(id: RoleId, nowMs: number): void {
+  #showNextState(id: AgentId, nowMs: number): void {
     const actor = this.#readActor(id);
     const next = actor.waiting[0];
     if (!next || !this.#canChange(id, actor, nowMs)) return;
@@ -155,7 +146,7 @@ export class Cast {
     actor.shownAtMs = nowMs;
   }
 
-  #canChange(id: RoleId, actor: Actor, nowMs: number): boolean {
+  #canChange(id: AgentId, actor: Actor, nowMs: number): boolean {
     if (this.#walk && this.#walk.leg !== 'returning' && id === COURIER_ID) return false;
     const isWaitingForPaper = this.#walk?.leg === 'carrying' && this.#walk.targetId === id;
     if (isWaitingForPaper && !MOVING_ACTIVITIES.includes(actor.shown.activity)) return false;
@@ -166,8 +157,8 @@ export class Cast {
 
   #startWaitingHandover(nowMs: number, bayWidth: number): void {
     const { shown } = this.#readActor(COURIER_ID);
-    const targetId = this.#handoverTargets.get(shown);
-    if (!targetId || shown === this.#walkedHandover || shown.activity !== 'handingOver') return;
+    const targetId = shown.handsTo;
+    if (!targetId || shown === this.#walkedHandover) return;
     const targetSeat = this.#seatIds.indexOf(targetId);
     const homeSide = Math.sign(this.#homeSeat - targetSeat);
     this.#walkedHandover = shown;
@@ -200,7 +191,7 @@ export class Cast {
 
   #createWalk(
     leg: WalkLeg,
-    targetId: RoleId,
+    targetId: AgentId,
     toSeat: number,
     nowMs: number,
     bayWidth: number,
@@ -218,9 +209,8 @@ export class Cast {
     return fromSeat + (toSeat - fromSeat) * progress;
   }
 
-  #findHandoverDirection(state: AgentState): number {
-    const targetId = this.#handoverTargets.get(state);
-    return targetId ? Math.sign(this.#seatIds.indexOf(targetId) - this.#homeSeat) : 0;
+  #findHandoverDirection({ handsTo }: AgentState): number {
+    return handsTo ? Math.sign(this.#seatIds.indexOf(handsTo) - this.#homeSeat) : 0;
   }
 
   #createWalkPicture(nowMs: number, plan: RoomPlan): WalkPicture | null {
@@ -238,7 +228,7 @@ export class Cast {
     };
   }
 
-  #readActor(id: RoleId): Actor {
+  #readActor(id: AgentId): Actor {
     const actor = this.#actors.get(id);
     if (!actor) throw new Error(`The office has no desk for ${id}`);
     return actor;

@@ -1,6 +1,6 @@
 # Agent harness
 
-A small company of AI agents that you oversee. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator can make a plan. An office shows what each agent is doing.
+A small company of AI agents that you oversee. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. An office shows what each agent is doing.
 
 The app starts with a fake model. It is free and needs no API key, but it only repeats your sentences. Choose a real model in Settings when you are ready.
 
@@ -36,7 +36,7 @@ Then open http://localhost:4700. Press Ctrl+C in the terminal to stop the app. W
 
 3. Start the app again and open **Settings**. The provider now says "Key set".
 4. Press **Check connection**. It sends one very short request, which can cost a tiny amount.
-5. Choose the model for the orchestrator, the business analyst and QA, then save.
+5. Choose the model for the orchestrator, the business analyst, the Writer and QA, then save.
 
 Never share the `.env` file or paste a key into a chat. Git ignores the file, and the app never shows a key on the screen or saves it with your work.
 
@@ -52,7 +52,22 @@ The app never installs or starts an engine. It asks only engines on this compute
 
 ## Make a plan
 
-After you approve the requirements, press **Make a plan**. The orchestrator splits the work into tasks: who does each one, what it delivers and which requirements it is for. You approve the plan or say what should change. The app saves the plan, but the team can't carry it out yet.
+After you approve the requirements, press **Make a plan**. The orchestrator splits the work into tasks: who does each one, what it delivers and which requirements it is for. You approve the plan or say what should change.
+
+## Let the team do the work
+
+Press **Start the work** after you approve the plan. Each task ends in a document that you can read and copy on the right side of the screen.
+
+- **How many agents work depends on the plan.** Tasks that don't need each other are done at the same time, by up to three writers and two QA agents. A task that needs an earlier result waits for it. You can change the most for each role with `maxAtOnce` in `roles/team.json`.
+- **A model on this computer does one job at a time,** so then one agent works at a time.
+- **When a task needs a role that the team doesn't have,** you choose: the Writer does it, you do it yourself, or it is left out.
+- **QA checks every document.** After two failed corrections, you decide.
+- **You approve all documents at the end.** You can also choose one document and say what should change. Documents that were built on it stay as they are.
+- **When one agent has a problem,** the others finish their step and the work pauses. You can try again or leave that task out.
+
+The writers can't look things up on the web. What they don't know, they put under "Still open" in the document.
+
+Keep a copy of the `data/` folder before you go back to an older version of the app. An older version can't open an idea whose work has started.
 
 ## Web search
 

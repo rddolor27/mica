@@ -61,6 +61,7 @@ function readTeamInfo(): TeamInfo {
       title: role.title,
       modelLabel: chosen?.model.label ?? null,
     })),
+    mostAtOnce: flow.readMostAgentsAtOnce(),
     usesFakeModel: roles.some(({ chosen }) => chosen?.provider.isFake),
     limits: settings.read().limits,
   };

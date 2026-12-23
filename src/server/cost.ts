@@ -96,6 +96,8 @@ function estimateMaxTokenCostUsd(
   return (cost / TOKENS_PER_PRICE) * highestMultiplier;
 }
 
+export type LimitProblem = RunProblem & { canPass: boolean };
+
 export function canFailedCallCost(kind: ModelErrorKind): boolean {
   return !NEVER_CHARGED.includes(kind);
 }
@@ -105,7 +107,7 @@ export function findLimitProblem(
   limits: SpendingLimits,
   goalSpending: Spending,
   daySpending: Spending,
-): RunProblem | null {
+): LimitProblem | null {
   if (maxCostUsd === 0) return null;
   const checkedLimits: CheckedLimit[] = [
     {
@@ -126,13 +128,18 @@ export function findLimitProblem(
         'To go on, raise the limit in Settings and press Continue, or press Continue tomorrow.',
     },
   ];
-  const reached = checkedLimits.find(({ limitUsd, spending }) => {
-    const { costUsd, unconfirmedCostUsd, openCallsMaxCostUsd } = spending;
-    return costUsd + unconfirmedCostUsd + openCallsMaxCostUsd + maxCostUsd > limitUsd;
-  });
-  return reached
-    ? { reason: reached.reason, message: describeReachedLimit(reached, maxCostUsd) }
-    : null;
+  const isPassed = ({ limitUsd, spending }: CheckedLimit, openCallsMaxCostUsd: number) =>
+    spending.costUsd + spending.unconfirmedCostUsd + openCallsMaxCostUsd + maxCostUsd > limitUsd;
+  const lastingLimit = checkedLimits.find((limit) => isPassed(limit, 0));
+  const reached =
+    lastingLimit ??
+    checkedLimits.find((limit) => isPassed(limit, limit.spending.openCallsMaxCostUsd));
+  if (!reached) return null;
+  return {
+    reason: reached.reason,
+    message: describeReachedLimit(reached, maxCostUsd),
+    canPass: !lastingLimit,
+  };
 }
 
 function describeReachedLimit(reached: CheckedLimit, maxCostUsd: number): string {
@@ -151,7 +158,7 @@ function describeUncertainSpending(spending: Spending): string[] {
     unconfirmedCostUsd > 0 &&
       `Stopped or failed steps may have cost up to ${formatUsd(unconfirmedCostUsd)} more.`,
     openCallsMaxCostUsd > 0 &&
-      `Another idea is working now and can cost up to ${formatUsd(openCallsMaxCostUsd)} more. When it is finished, Continue may work again.`,
+      `The steps that are running now can cost up to ${formatUsd(openCallsMaxCostUsd)} more.`,
   ].filter((sentence) => sentence !== false);
 }
 

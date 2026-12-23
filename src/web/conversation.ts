@@ -1,14 +1,18 @@
-import type { WebFinding } from '../shared/events.ts';
+import { describeAgentCounts, nameAgent } from '../shared/agents.ts';
+import type { Finding, WebFinding } from '../shared/events.ts';
 import type { ConversationItem, GoalView } from '../shared/goalView.ts';
 import type { PageChanges } from '../shared/pageChanges.ts';
 import { countOf, createElement, createWebLink, findElement } from './dom.ts';
+import { createFindingList } from './pageParts.ts';
 
 let shownGoalId: string | null = null;
 let shownCount = 0;
 
 export function showConversation(goal: GoalView | undefined): void {
   const container = findElement('conversation');
-  if (shownGoalId !== (goal?.id ?? null)) {
+  const isOtherGoal = shownGoalId !== (goal?.id ?? null);
+  const isReadingTheEnd = isInView(findElement('action-area'));
+  if (isOtherGoal) {
     container.replaceChildren();
     shownGoalId = goal?.id ?? null;
     shownCount = 0;
@@ -16,7 +20,14 @@ export function showConversation(goal: GoalView | undefined): void {
   if (!goal || goal.conversation.length === shownCount) return;
   container.append(...goal.conversation.slice(shownCount).map(createConversationItem));
   shownCount = goal.conversation.length;
-  container.lastElementChild?.scrollIntoView({ block: 'start' });
+  if (isOtherGoal || isReadingTheEnd) {
+    container.lastElementChild?.scrollIntoView({ block: 'start' });
+  }
+}
+
+function isInView(element: HTMLElement): boolean {
+  const { top, bottom } = element.getBoundingClientRect();
+  return top < window.innerHeight && bottom > 0;
 }
 
 function createConversationItem(item: ConversationItem): HTMLElement {
@@ -77,25 +88,7 @@ function createConversationItem(item: ConversationItem): HTMLElement {
       if (item.findings.length === 0) {
         return createNote('QA', `Version ${item.version} matches what you said.`);
       }
-      return createMessage(
-        'QA',
-        'agent',
-        createElement('p', {
-          textContent: `Found ${countOf(item.findings.length, 'problem')} in version ${item.version}:`,
-        }),
-        createElement(
-          'ul',
-          {},
-          ...item.findings.map(({ where, problem }) =>
-            createElement(
-              'li',
-              {},
-              createElement('strong', { textContent: `${where}: ` }),
-              problem,
-            ),
-          ),
-        ),
-      );
+      return createProblemMessage('QA', item.findings, `version ${item.version}`);
 
     case 'pageKept':
       return createMessage(
@@ -115,7 +108,30 @@ function createConversationItem(item: ConversationItem): HTMLElement {
       );
 
     case 'approved':
-      return createNote('You', `Approved version ${item.version} of the ${item.subject}.`);
+      return createNote('You', describeApproval(item));
+
+    case 'workStarted':
+      return createNote(
+        'You',
+        `Started the work. ${describeAgentCounts(item.agentCounts)} joined.`,
+      );
+
+    case 'documentSaved':
+      return createNote(
+        item.authorId ? nameAgent(item.authorId) : 'You',
+        `Finished version ${item.version} of ${item.planTaskId}: ${item.title}`,
+      );
+
+    case 'documentChecked': {
+      const checker = nameAgent(item.checkerId);
+      const version = `version ${item.version} of ${item.planTaskId}`;
+      return item.findings.length === 0
+        ? createNote(checker, `Found no problems in ${version}.`)
+        : createProblemMessage(checker, item.findings, version);
+    }
+
+    case 'taskLeftOut':
+      return createNote('You', `Left out ${item.planTaskId}: ${item.title}`);
 
     case 'correctionWithdrawn':
       return createNote('You', `Took back this change: ${item.comment}`);
@@ -123,6 +139,33 @@ function createConversationItem(item: ConversationItem): HTMLElement {
     case 'paused':
       return createNote('Paused', item.message);
   }
+}
+
+function describeApproval({
+  subject,
+  version,
+  planTaskId,
+}: Extract<ConversationItem, { kind: 'approved' }>): string {
+  switch (subject) {
+    case 'requirements':
+    case 'plan':
+      return `Approved version ${version} of the ${subject}.`;
+    case 'document':
+      return `Accepted version ${version} of ${planTaskId}.`;
+    case 'result':
+      return 'Approved the documents.';
+  }
+}
+
+function createProblemMessage(author: string, findings: Finding[], where: string): HTMLElement {
+  return createMessage(
+    author,
+    'agent',
+    createElement('p', {
+      textContent: `Found ${countOf(findings.length, 'problem')} in ${where}:`,
+    }),
+    createFindingList(findings),
+  );
 }
 
 function createWebFinding({ question, text, sources }: WebFinding): HTMLElement {

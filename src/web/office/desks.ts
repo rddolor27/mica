@@ -1,5 +1,6 @@
-import type { RoleId } from '../../shared/events.ts';
-import { findLocalDay, type AgentState, type GoalView } from '../../shared/goalView.ts';
+import { type AgentId, nameAgent } from '../../shared/agents.ts';
+import type { AgentState } from '../../shared/agentStates.ts';
+import { findLocalDay, readAgentState, type GoalView } from '../../shared/goalView.ts';
 import type { TeamInfo } from '../../shared/teamInfo.ts';
 import { createElement } from '../dom.ts';
 
@@ -8,19 +9,26 @@ type Member = TeamInfo['members'][number];
 export type DeskLabel = {
   element: HTMLElement;
   showLabel(state: AgentState): void;
-  showFacts(member: Member, goal: GoalView | undefined): void;
+  showFacts(member: Member | undefined, goal: GoalView | undefined): void;
 };
 
-export function createDeskLabel(roleId: RoleId): DeskLabel {
-  const name = createElement('span', { className: 'office-name' });
+export function createDeskLabel(agentId: AgentId): DeskLabel {
+  const agentName = nameAgent(agentId);
+  const name = createElement('span', { className: 'office-name', textContent: agentName });
   const detail = createElement('span', { className: 'office-detail' });
   const plate = createElement('span', { className: 'office-plate' }, name, detail);
   const button = createElement('button', { type: 'button', className: 'office-desk' }, plate);
   const facts = createElement('dl', {});
-  const heading = createElement('h2', {});
+  const heading = createElement('h2', { textContent: agentName });
   const card = createElement(
     'div',
-    { id: `office-card-${roleId}`, className: 'office-card', popover: 'auto', role: 'group' },
+    {
+      id: `office-card-${agentId}`,
+      className: 'office-card',
+      popover: 'auto',
+      role: 'group',
+      ariaLabel: `About ${agentName}`,
+    },
     heading,
     facts,
   );
@@ -33,13 +41,14 @@ export function createDeskLabel(roleId: RoleId): DeskLabel {
       if (detail.textContent !== state.detail) detail.textContent = state.detail;
     },
     showFacts(member, goal) {
-      name.textContent = member.title;
-      heading.textContent = member.title;
-      card.ariaLabel = `About ${member.title}`;
+      const since = goal?.agentsSince[agentId];
       facts.replaceChildren(
-        ...createFact('Model', member.modelLabel ?? 'None. Choose one in Settings.'),
-        ...createFact('Now', goal ? goal.agents[roleId].detail : 'Resting. No idea needs work.'),
-        ...(goal ? createFact('Since', formatTime(new Date(goal.agentsSince[roleId]))) : []),
+        ...createFact('Model', member?.modelLabel ?? 'None. Choose one in Settings.'),
+        ...createFact(
+          'Now',
+          goal ? readAgentState(goal, agentId).detail : 'Resting. No idea needs work.',
+        ),
+        ...(since ? createFact('Since', formatTime(new Date(since))) : []),
       );
     },
   };

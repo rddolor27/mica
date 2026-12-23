@@ -1,8 +1,19 @@
-export type RoleId = 'orchestrator' | 'business-analyst' | 'qa';
+import type { AgentCounts, AgentId } from './agents.ts';
 
-export type TaskKind = 'understand' | 'write' | 'fix' | 'revise' | 'check' | 'plan';
+export type RoleId = 'orchestrator' | 'business-analyst' | 'writer' | 'qa';
 
-export type ApprovalSubject = 'requirements' | 'plan';
+export type TaskKind =
+  | 'understand'
+  | 'write'
+  | 'fix'
+  | 'revise'
+  | 'check'
+  | 'plan'
+  | 'writeDocument'
+  | 'fixDocument'
+  | 'checkDocument';
+
+export type ApprovalSubject = 'requirements' | 'plan' | 'document' | 'result';
 
 export type Question = { question: string; why: string; suggestions: string[] };
 
@@ -39,7 +50,7 @@ export type Finding = { where: string; problem: string };
 export type PlanTask = {
   id: string;
   title: string;
-  worker: 'business-analyst' | 'qa' | 'owner' | 'newRole';
+  worker: 'business-analyst' | 'qa' | 'writer' | 'owner' | 'newRole';
   newRoleName: string;
   result: string;
   doneWhen: string;
@@ -48,6 +59,17 @@ export type PlanTask = {
 };
 
 export type Plan = { summary: string; tasks: PlanTask[]; risks: string[] };
+
+export type TaskDoer = 'writer' | 'owner' | 'nobody';
+
+export type DocumentSection = { heading: string; text: string };
+
+export type TaskDocument = {
+  title: string;
+  summary: string;
+  sections: DocumentSection[];
+  openPoints: string[];
+};
 
 export type ToolCall = { id: string; name: string; input: unknown };
 
@@ -85,14 +107,22 @@ export type RunEndReason =
 export type EventDataByType = {
   'goal.created': { text: string };
   'goal.paused': { reason: RunEndReason; message: string };
-  'task.assigned': { toRoleId: RoleId; taskKind: TaskKind };
+  'task.assigned': {
+    toRoleId: RoleId;
+    taskKind: TaskKind;
+    toAgentId?: AgentId;
+    planTaskId?: string;
+  };
   'run.started': {
     taskKind: TaskKind;
     taskMessage: string;
     toolNames: string[];
     modelId: string;
     instructionsHash: string;
+    agentId?: AgentId;
+    planTaskId?: string;
   };
+  'run.waiting': { message: string };
   'model.requested': { turn: number; maxCostUsd?: number };
   'model.responded': {
     message: AssistantMessage;
@@ -119,13 +149,23 @@ export type EventDataByType = {
   'page.kept': { version: number; reason: string };
   'plan.requested': { pageVersion: number };
   'plan.saved': { version: number; plan: Plan };
-  'approval.requested': { version: number; subject?: ApprovalSubject };
+  'approval.requested': { version: number; subject?: ApprovalSubject; planTaskId?: string };
   'approval.answered': {
     version: number;
     approved: boolean;
     comment: string;
     subject?: ApprovalSubject;
+    planTaskId?: string;
   };
+  'work.started': {
+    planVersion: number;
+    doers: Record<string, TaskDoer>;
+    agentCounts: AgentCounts;
+  };
+  'document.saved': { planTaskId: string; version: number; document: TaskDocument };
+  'document.checked': { planTaskId: string; version: number; findings: Finding[] };
+  'ownerTask.requested': { planTaskId: string };
+  'task.leftOut': { planTaskId: string };
   'correction.withdrawn': { comment: string };
   'run.ended': { reason: RunEndReason; message: string };
 };

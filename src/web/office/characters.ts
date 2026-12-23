@@ -1,3 +1,4 @@
+import { type AgentId, findAgentNumber, findRoleId } from '../../shared/agents.ts';
 import type { RoleId } from '../../shared/events.ts';
 import { SIGNAL, type RoomColours } from './colours.ts';
 import { drawFramedBox, drawSprite, fill, type Brush, type Sprite } from './pixels.ts';
@@ -187,62 +188,113 @@ const CARRYING_ARM: Sprite = ['occooooo.', 'occcccaso', '.ooooooo.'];
 
 const SWINGING_ARM: Sprite = ['occo', 'occo', 'occo', 'oaao', 'osso', '.oo.'];
 
-export const LOOKS: Record<RoleId, Look> = {
-  orchestrator: {
-    head: SHORT_HAIR,
-    colours: {
-      o: '#241c2e',
-      h: '#c3cad6',
-      H: '#eef1f6',
-      s: '#9a6440',
-      S: '#7f4f31',
-      c: '#5a4bb8',
-      C: '#43368f',
-      a: '#f6f3ff',
-      t: '#f2b632',
-      p: '#332c55',
-    },
-    hasGlasses: false,
-    rugColour: '#8377d6',
-    rugShade: '#6457bd',
+const ORCHESTRATOR_LOOK: Look = {
+  head: SHORT_HAIR,
+  colours: {
+    o: '#241c2e',
+    h: '#c3cad6',
+    H: '#eef1f6',
+    s: '#9a6440',
+    S: '#7f4f31',
+    c: '#5a4bb8',
+    C: '#43368f',
+    a: '#f6f3ff',
+    t: '#f2b632',
+    p: '#332c55',
   },
-  'business-analyst': {
-    head: LONG_BOB,
-    colours: {
-      o: '#33191a',
-      h: '#c9522a',
-      H: '#ea8248',
-      s: '#f7cda8',
-      S: '#e2ab84',
-      c: '#2f9a70',
-      C: '#207352',
-      a: '#f8f1dd',
-      t: '#45b688',
-      p: '#3a4657',
-    },
-    hasGlasses: false,
-    rugColour: '#5fb58f',
-    rugShade: '#43946f',
-  },
-  qa: {
-    head: SPIKY_HAIR,
-    colours: {
-      o: '#1b2136',
-      h: '#2f4a8c',
-      H: '#4d70c4',
-      s: '#eab98c',
-      S: '#cf9868',
-      c: '#f4f7fb',
-      C: '#c3cddb',
-      a: '#e4574b',
-      t: '#e4574b',
-      p: '#46536b',
-    },
-    hasGlasses: true,
-    rugColour: '#e58d72',
-    rugShade: '#c96f55',
-  },
+  hasGlasses: false,
+  rugColour: '#8377d6',
+  rugShade: '#6457bd',
 };
+
+const ANALYST_LOOK: Look = {
+  head: LONG_BOB,
+  colours: {
+    o: '#33191a',
+    h: '#c9522a',
+    H: '#ea8248',
+    s: '#f7cda8',
+    S: '#e2ab84',
+    c: '#2f9a70',
+    C: '#207352',
+    a: '#f8f1dd',
+    t: '#45b688',
+    p: '#3a4657',
+  },
+  hasGlasses: false,
+  rugColour: '#5fb58f',
+  rugShade: '#43946f',
+};
+
+const WRITER_LOOK: Look = {
+  head: LONG_BOB,
+  colours: {
+    o: '#1d1a2b',
+    h: '#2c2433',
+    H: '#51415c',
+    s: '#c98d5e',
+    S: '#ab7248',
+    c: '#d9a028',
+    C: '#b17f16',
+    a: '#fdf6e3',
+    t: '#7a4fa0',
+    p: '#3b3a52',
+  },
+  hasGlasses: true,
+  rugColour: '#e0bd6a',
+  rugShade: '#c39f49',
+};
+
+const SECOND_WRITER_LOOK: Look = {
+  ...WRITER_LOOK,
+  head: SHORT_HAIR,
+  colours: { ...WRITER_LOOK.colours, h: '#7a4a24', H: '#a56b38', s: '#f3c9a2', S: '#dba67c' },
+  hasGlasses: false,
+};
+
+const THIRD_WRITER_LOOK: Look = {
+  ...WRITER_LOOK,
+  head: SPIKY_HAIR,
+  colours: { ...WRITER_LOOK.colours, h: '#d8b04a', H: '#f3d684', s: '#8a5636', S: '#6f4329' },
+  hasGlasses: false,
+};
+
+const QA_LOOK: Look = {
+  head: SPIKY_HAIR,
+  colours: {
+    o: '#1b2136',
+    h: '#2f4a8c',
+    H: '#4d70c4',
+    s: '#eab98c',
+    S: '#cf9868',
+    c: '#f4f7fb',
+    C: '#c3cddb',
+    a: '#e4574b',
+    t: '#e4574b',
+    p: '#46536b',
+  },
+  hasGlasses: true,
+  rugColour: '#e58d72',
+  rugShade: '#c96f55',
+};
+
+const SECOND_QA_LOOK: Look = {
+  ...QA_LOOK,
+  head: LONG_BOB,
+  colours: { ...QA_LOOK.colours, h: '#6b2f4f', H: '#97486f', s: '#b57a4e', S: '#96613b' },
+};
+
+const LOOKS: Record<RoleId, [Look, ...Look[]]> = {
+  orchestrator: [ORCHESTRATOR_LOOK],
+  'business-analyst': [ANALYST_LOOK],
+  writer: [WRITER_LOOK, SECOND_WRITER_LOOK, THIRD_WRITER_LOOK],
+  qa: [QA_LOOK, SECOND_QA_LOOK],
+};
+
+export function findLook(agentId: AgentId): Look {
+  const looks = LOOKS[findRoleId(agentId)];
+  return looks[(findAgentNumber(agentId) - 1) % looks.length] ?? looks[0];
+}
 
 const HEAD_HEIGHT = 11;
 const SHOULDER_DEPTH = 16;

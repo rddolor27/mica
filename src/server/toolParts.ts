@@ -11,6 +11,7 @@ export type ToolOutcome =
 export type ToolContext = {
   callId: string;
   goal: GoalView;
+  planTaskId: string | null;
   runEvents: HarnessEvent[];
   record(event: RunEvent): void;
   searchWeb(question: string): Promise<WebSearchOutcome>;

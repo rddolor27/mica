@@ -5,9 +5,13 @@
   display: grid;
   flex: none;
   overflow: hidden;
-  container-type: inline-size;
+  contain: inline-size;
   border-bottom: 1px solid var(--line);
   background: var(--office-front);
+}
+
+.office-scrolls {
+  overflow-x: auto;
 }
 
 .office-room {
@@ -89,10 +93,8 @@
   font-weight: 700;
 }
 
-@container (max-width: 743px) {
-  .office-desk {
-    grid-template-rows: var(--room-height) minmax(calc(3lh + 18px), auto);
-  }
+.office-narrow-desks .office-desk {
+  grid-template-rows: var(--room-height) minmax(calc(3lh + 18px), auto);
 }
 
 .office-card {

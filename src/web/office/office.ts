@@ -1,5 +1,10 @@
-import type { RoleId } from '../../shared/events.ts';
-import { needsOwner, type GoalView } from '../../shared/goalView.ts';
+import { type AgentId, findRoleId, nameAgent } from '../../shared/agents.ts';
+import {
+  listAgentsInOffice,
+  needsOwner,
+  readAgentState,
+  type GoalView,
+} from '../../shared/goalView.ts';
 import type { TeamInfo } from '../../shared/teamInfo.ts';
 import { createElement, findElement } from '../dom.ts';
 import { drawAgents } from './agentArt.ts';
@@ -8,41 +13,44 @@ import { chooseRoomColours } from './colours.ts';
 import { createDeskLabel, type DeskLabel } from './desks.ts';
 import type { Brush } from './pixels.ts';
 import { drawRoom } from './roomArt.ts';
-import { ROOM_HEIGHT, orderSeats, planRoom, type RoomPlan } from './roomPlan.ts';
+import {
+  MIN_BAY_WIDTH,
+  ROOM_HEIGHT,
+  orderSeats,
+  planRoom,
+  type RoomPlan,
+} from './roomPlan.ts';
 
 const LOOP_FRAME_MS = 80;
 const NORMAL_PIXEL_SIZE = 2;
 const LARGE_PIXEL_SIZE = 3;
 const TALL_WINDOW_HEIGHT = 920;
-const WIDE_OFFICE_WIDTH = 700;
+const WIDTH_FOR_LARGE_DESK = 233;
+const WIDTH_FOR_SHORT_LABELS = 248;
 
 type Office = { show(teamInfo: TeamInfo, goal: GoalView | undefined): void };
 
 let office: Office | null = null;
 
 export function showOffice(teamInfo: TeamInfo, goal: GoalView | undefined): void {
-  office ??= openOffice(teamInfo.members.map(({ id }) => id));
+  office ??= openOffice();
   office.show(teamInfo, goal);
 }
 
-function openOffice(memberIds: RoleId[]): Office {
+function openOffice(): Office {
   const section = findElement('office');
-  const seatIds = orderSeats(memberIds, COURIER_ID);
-  const cast = new Cast(seatIds);
-  const labels = new Map<RoleId, DeskLabel>(seatIds.map((id) => [id, createDeskLabel(id)]));
   const canvas = createElement('canvas', { className: 'office-room', ariaHidden: 'true' });
   const alarm = createElement('p', { className: 'office-alarm', role: 'status' });
-  const desks = createElement(
-    'ul',
-    { className: 'office-desks' },
-    ...[...labels.values()].map(({ element }) => element),
-  );
+  const desks = createElement('ul', { className: 'office-desks' });
   section.replaceChildren(canvas, desks, alarm);
 
   const brush = createBrush(canvas);
   const emptyRoom = createBrush(createElement('canvas', {}));
   const darkMode = matchMedia('(prefers-color-scheme: dark)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let seatIds: AgentId[] = [COURIER_ID];
+  let cast = new Cast(seatIds);
+  let labels = new Map<AgentId, DeskLabel>();
   let plan: RoomPlan = planRoom(0, seatIds);
   let cancelNextFrame = () => {};
 
@@ -60,32 +68,49 @@ function openOffice(memberIds: RoleId[]): Office {
 
   return {
     show(teamInfo, goal) {
-      for (const member of teamInfo.members) {
-        labels.get(member.id)?.showFacts(member, goal);
+      const wantedSeatIds = orderSeats(listAgentsInOffice(goal), COURIER_ID);
+      if (wantedSeatIds.join() !== seatIds.join()) seatAgents(wantedSeatIds);
+      for (const [id, label] of labels) {
+        const member = teamInfo.members.find((candidate) => candidate.id === findRoleId(id));
+        label.showFacts(member, goal);
       }
-      const alarmText = goal ? describeAlarm(goal, teamInfo.members) : '';
+      const alarmText = goal ? describeAlarm(goal) : '';
       if (alarm.textContent !== alarmText) alarm.textContent = alarmText;
       cast.follow(goal, performance.now());
       drawFrame();
     },
   };
 
+  function seatAgents(newSeatIds: AgentId[]): void {
+    seatIds = newSeatIds;
+    cast = new Cast(seatIds);
+    labels = new Map(seatIds.map((id) => [id, createDeskLabel(id)]));
+    desks.replaceChildren(...[...labels.values()].map(({ element }) => element));
+    rebuildRoom();
+  }
+
   function rebuildRoom(): void {
     const isLarge =
-      window.innerHeight >= TALL_WINDOW_HEIGHT && section.clientWidth >= WIDE_OFFICE_WIDTH;
+      window.innerHeight >= TALL_WINDOW_HEIGHT &&
+      section.clientWidth >= seatIds.length * WIDTH_FOR_LARGE_DESK;
     const screenPixelsPerPixel = Math.max(
       1,
       Math.round((isLarge ? LARGE_PIXEL_SIZE : NORMAL_PIXEL_SIZE) * devicePixelRatio),
     );
     const pixelSize = screenPixelsPerPixel / devicePixelRatio;
-    plan = planRoom(Math.ceil(section.clientWidth / pixelSize), seatIds);
+    const visibleWidth = Math.ceil(section.clientWidth / pixelSize);
+    const neededWidth = seatIds.length * MIN_BAY_WIDTH;
+    section.classList.toggle('office-scrolls', neededWidth > visibleWidth);
+    plan = planRoom(Math.max(visibleWidth, neededWidth), seatIds);
     for (const { canvas: surface } of [brush, emptyRoom]) {
       surface.width = plan.width;
       surface.height = ROOM_HEIGHT;
     }
     canvas.style.width = `${plan.width * pixelSize}px`;
     section.style.setProperty('--room-height', `${ROOM_HEIGHT * pixelSize}px`);
-    section.style.setProperty('--bay-width', `${plan.bayWidth * pixelSize}px`);
+    const deskWidth = plan.bayWidth * pixelSize;
+    section.classList.toggle('office-narrow-desks', deskWidth < WIDTH_FOR_SHORT_LABELS);
+    section.style.setProperty('--bay-width', `${deskWidth}px`);
     drawRoom(emptyRoom, plan, chooseRoomColours(darkMode.matches));
     drawFrame();
   }
@@ -117,10 +142,11 @@ function createBrush(canvas: HTMLCanvasElement): Brush {
   return brush;
 }
 
-function describeAlarm(goal: GoalView, members: TeamInfo['members']): string {
+function describeAlarm(goal: GoalView): string {
   const loudActivity = needsOwner(goal) ? 'needsOwner' : 'problem';
-  return members
-    .filter(({ id }) => goal.agents[id].activity === loudActivity)
-    .map(({ id, title }) => `${title}: ${goal.agents[id].detail}`)
+  return listAgentsInOffice(goal)
+    .map((id) => ({ id, state: readAgentState(goal, id) }))
+    .filter(({ state }) => state.activity === loudActivity)
+    .map(({ id, state }) => `${nameAgent(id)}: ${state.detail}`)
     .join('. ');
 }

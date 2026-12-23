@@ -6,6 +6,10 @@ import type { LoadedRole } from './team.ts';
 
 export type ChosenModel = { model: ModelEntry; provider: ModelProvider };
 
+export function doesOneJobAtATime({ model, provider }: ChosenModel): boolean {
+  return model.runsLocally && !provider.isFake;
+}
+
 export class ModelChooser {
   readonly #catalogue: Map<string, ModelEntry>;
   readonly #providers: Map<string, ModelProvider>;

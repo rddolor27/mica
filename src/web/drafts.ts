@@ -1,4 +1,4 @@
-type Field = HTMLInputElement | HTMLTextAreaElement;
+type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 type FieldState = { value: string; checked: boolean };
 
@@ -34,5 +34,5 @@ export function forgetSentDraft(key: string, form: HTMLFormElement): void {
 }
 
 function findFields(container: HTMLElement): Field[] {
-  return [...container.querySelectorAll<Field>('input, textarea')];
+  return [...container.querySelectorAll<Field>('input, textarea, select')];
 }

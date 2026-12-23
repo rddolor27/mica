@@ -1,4 +1,4 @@
-import type { Answer, ApprovalSubject } from '../shared/events.ts';
+import type { Answer, ApprovalSubject, TaskDoer } from '../shared/events.ts';
 import { request } from './requests.ts';
 
 export const createGoal = (text: string) => request<{ goalId: string }>('/api/goals', { text });
@@ -16,9 +16,33 @@ export const answerApproval = (
   version: number,
   approved: boolean,
   comment: string,
-) => request(`/api/goals/${goalId}/approval`, { subject, version, approved, comment });
+  correctedTaskId?: string,
+) =>
+  request(`/api/goals/${goalId}/approval`, {
+    subject,
+    version,
+    approved,
+    comment,
+    correctedTaskId,
+  });
 
 export const startPlan = (goalId: string) => request(`/api/goals/${goalId}/plan`, {});
+
+export const startWork = (
+  goalId: string,
+  planVersion: number,
+  doers: Record<string, TaskDoer>,
+) =>
+  request(`/api/goals/${goalId}/work`, {
+    planVersion,
+    doers: Object.entries(doers).map(([planTaskId, doer]) => ({ planTaskId, doer })),
+  });
+
+export const deliverOwnerTask = (goalId: string, planTaskId: string, text: string) =>
+  request(`/api/goals/${goalId}/deliver`, { planTaskId, text });
+
+export const leaveTaskOut = (goalId: string, planTaskId: string) =>
+  request(`/api/goals/${goalId}/leaveout`, { planTaskId });
 
 export const stopGoal = (goalId: string) => request(`/api/goals/${goalId}/stop`, {});
 

@@ -1,9 +1,9 @@
-import type { RoleId } from '../../shared/events.ts';
+import type { AgentId } from '../../shared/agents.ts';
 
 export const ROOM_HEIGHT = 88;
 export const FLOOR_TOP = 36;
 
-const MIN_BAY_WIDTH = 66;
+export const MIN_BAY_WIDTH = 66;
 const MAX_BAY_WIDTH = 124;
 const MIN_DECORATED_BAY_WIDTH = 76;
 const WINDOW_OFFSET = 12;
@@ -30,17 +30,17 @@ export type Decor = { kind: DecorKind; left: number };
 export type RoomPlan = {
   width: number;
   bayWidth: number;
-  seatCentres: Map<RoleId, number>;
+  seatCentres: Map<AgentId, number>;
   windowLefts: number[];
   decor: Decor[];
 };
 
-export function orderSeats(memberIds: RoleId[], middleId: RoleId): RoleId[] {
-  const others = memberIds.filter((id) => id !== middleId);
+export function orderSeats(agentIds: AgentId[], middleId: AgentId): AgentId[] {
+  const others = agentIds.filter((id) => id !== middleId);
   return others.toSpliced(Math.floor(others.length / 2), 0, middleId);
 }
 
-export function planRoom(width: number, seatIds: RoleId[]): RoomPlan {
+export function planRoom(width: number, seatIds: AgentId[]): RoomPlan {
   const middle = Math.floor(width / 2);
   const roomPerBay = Math.floor(width / seatIds.length);
   const bayWidth = Math.max(MIN_BAY_WIDTH, Math.min(MAX_BAY_WIDTH, roomPerBay));

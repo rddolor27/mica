@@ -1,4 +1,4 @@
-import type { Activity } from '../../shared/goalView.ts';
+import type { Activity } from '../../shared/agentStates.ts';
 import { SIGNAL, type RoomColours } from './colours.ts';
 import { drawFramedBox, drawSprite, fill, type Brush, type Sprite } from './pixels.ts';
 

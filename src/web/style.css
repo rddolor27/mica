@@ -68,7 +68,7 @@ h2 {
 
 .sidebar nav {
   flex: 1;
-  min-height: 80px;
+  min-height: 132px;
   overflow-y: auto;
 }
 
@@ -130,6 +130,11 @@ h2 {
 .goal-list a[data-stopped='true'] .goal-stage {
   color: var(--problem);
   font-weight: 600;
+}
+
+.team {
+  min-height: 160px;
+  overflow-y: auto;
 }
 
 .team h2 {
@@ -284,6 +289,7 @@ form > label + .quiet {
 }
 
 textarea,
+select,
 input[type='text'] {
   width: 100%;
   padding: 10px 12px;
@@ -362,6 +368,7 @@ legend {
 
 .button-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -437,6 +444,59 @@ legend {
 
 .support {
   color: var(--quiet);
+}
+
+.work-tasks {
+  margin-top: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.work-task {
+  border-top: 1px solid var(--line);
+}
+
+.work-task summary {
+  padding: 12px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.work-task[open] {
+  padding-bottom: 20px;
+}
+
+.work-task-state {
+  display: block;
+  width: fit-content;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.work-task[data-look='working'] .work-task-state,
+.work-task[data-look='finished'] .work-task-state {
+  color: var(--main);
+}
+
+.work-task[data-look='needsOwner'] .work-task-state {
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--attention);
+  color: var(--on-attention);
+  font-weight: 600;
+}
+
+.work-task[data-look='problem'] .work-task-state {
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.work-task .work-bar {
+  margin-top: 12px;
+}
+
+.document-text > * + * {
+  margin-top: 8px;
 }
 
 .panel-part + .panel-part {

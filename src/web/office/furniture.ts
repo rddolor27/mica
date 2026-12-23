@@ -58,6 +58,7 @@ const RUBBER_DUCK: Sprite = [
 const DESK_ITEMS: Record<RoleId, Sprite> = {
   orchestrator: DESK_BELL,
   'business-analyst': PENCIL_CUP,
+  writer: PENCIL_CUP,
   qa: RUBBER_DUCK,
 };
 

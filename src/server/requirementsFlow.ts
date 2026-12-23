@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { type AgentCounts, nameAgent } from '../shared/agents.ts';
 import type {
   Answer,
   ApprovalSubject,
+  HarnessEvent,
   RoleId,
   RunEndReason,
-  TaskKind,
+  TaskDoer,
 } from '../shared/events.ts';
 import {
   addUpDaySpending,
@@ -14,37 +16,46 @@ import {
   findOpenApproval,
   findOpenCorrection,
   type GoalView,
+  type OpenRun,
 } from '../shared/goalView.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
-import { continueRun, endRun, type AgentRun, type RunRecord } from './agentLoop.ts';
+import {
+  countAgentsNeeded,
+  findUndecidedTask,
+  findWorkTask,
+  isTaskFailure,
+} from '../shared/work.ts';
+import {
+  continueRun,
+  endRun,
+  STOPPED_BY_OWNER,
+  type AgentRun,
+  type RunOutcome,
+  type RunProblem,
+  type RunRecord,
+} from './agentLoop.ts';
 import { findLimitProblem } from './cost.ts';
+import { MAX_DOCUMENT_CHARACTERS } from './documentTool.ts';
 import type { EventLog } from './eventLog.ts';
-import type { ChosenModel, ModelChooser } from './modelChooser.ts';
+import { doesOneJobAtATime, type ChosenModel, type ModelChooser } from './modelChooser.ts';
 import { buildTaskMessage } from './taskMessage.ts';
 import type { LoadedRole } from './team.ts';
+import type { RunEvent } from './toolParts.ts';
 import { tools } from './tools.ts';
 import { canSearchWeb } from './webSearch.ts';
+import { chooseNextStep, TASK_SETUPS, type RunStep } from './workSteps.ts';
 
-const MAX_TIMES_SENT_BACK = 2;
-
-type Task = { roleId: RoleId; toolNames: string[] };
-
-const TASKS: Record<TaskKind, Task> = {
-  understand: {
-    roleId: 'business-analyst',
-    toolNames: ['search_web', 'share_understanding', 'save_requirements'],
-  },
-  write: { roleId: 'business-analyst', toolNames: ['search_web', 'save_requirements'] },
-  fix: { roleId: 'business-analyst', toolNames: ['change_requirements', 'keep_page'] },
-  revise: {
-    roleId: 'business-analyst',
-    toolNames: ['search_web', 'share_understanding', 'change_requirements'],
-  },
-  check: { roleId: 'qa', toolNames: ['report_check'] },
-  plan: { roleId: 'orchestrator', toolNames: ['save_plan'] },
-};
+const CALL_ENDINGS: HarnessEvent['type'][] = [
+  'model.responded',
+  'model.failed',
+  'search.answered',
+  'search.failed',
+  'run.ended',
+];
 
 export type CommandResult = { ok: true } | { ok: false; message: string };
+
+type FinishedRun = { runId: string; outcome: RunOutcome };
 
 export class RequirementsFlow {
   readonly #log: EventLog;
@@ -79,21 +90,15 @@ export class RequirementsFlow {
     for (const goal of this.#goals.values()) {
       if (goal.stage !== 'working') continue;
       const message = 'The app was closed while the team was working.';
-      if (goal.openRun) endRun(this.#findOpenRunRecord(goal.id), 'interrupted', message);
+      this.#endOpenRuns(goal.id, 'interrupted', message);
       this.#pauseGoal(goal.id, 'interrupted', message);
     }
   }
 
   createGoal(text: string): string {
     const goalId = randomUUID();
-    this.#log.append({
-      type: 'goal.created',
-      goalId,
-      runId: null,
-      roleId: null,
-      data: { text },
-    });
-    this.#startWork(goalId);
+    this.#recordOwnerStep(goalId, { type: 'goal.created', data: { text } });
+    this.#letTeamWork(goalId);
     return goalId;
   }
 
@@ -110,25 +115,101 @@ export class RequirementsFlow {
     this.#log.append({
       type: 'owner.answered',
       goalId,
-      runId: goal.openRun?.runId ?? null,
+      runId: goal.openRuns[0]?.runId ?? null,
       roleId: null,
       data: { callId, answers: givenAnswers, comment: comment.trim() },
     });
-    this.#startWork(goalId);
+    this.#letTeamWork(goalId);
     return { ok: true };
   }
 
   startPlan(goalId: string): CommandResult {
     const goal = this.#goals.get(goalId);
     if (goal?.stage !== 'approved') return reject('A plan needs approved requirements.');
-    this.#log.append({
+    this.#recordOwnerStep(goalId, {
       type: 'plan.requested',
-      goalId,
-      runId: null,
-      roleId: null,
       data: { pageVersion: goal.pageVersion },
     });
-    this.#startWork(goalId);
+    this.#letTeamWork(goalId);
+    return { ok: true };
+  }
+
+  startWork(
+    goalId: string,
+    planVersion: number,
+    doers: Record<string, TaskDoer>,
+  ): CommandResult {
+    const goal = this.#goals.get(goalId);
+    if (goal?.stage !== 'planned' || !goal.plan || goal.planVersion !== planVersion) {
+      return reject('The work needs an approved plan.');
+    }
+    const undecidedTask = findUndecidedTask(goal.plan, doers);
+    if (undecidedTask) return reject(`Choose who does ${undecidedTask.id}.`);
+    if (goal.plan.tasks.every(({ id }) => doers[id] === 'nobody')) {
+      return reject('Leave at least one task in.');
+    }
+    const agentCounts = countAgentsNeeded(goal.plan, doers, this.readMostAgentsAtOnce());
+    this.#recordOwnerStep(goalId, {
+      type: 'work.started',
+      data: { planVersion, doers, agentCounts },
+    });
+    this.#letTeamWork(goalId);
+    return { ok: true };
+  }
+
+  readMostAgentsAtOnce(): AgentCounts {
+    const countMost = (roleId: RoleId) => {
+      const role = this.#findRole(roleId);
+      const chosen = this.#modelChooser.findRoleModel(role);
+      return chosen && doesOneJobAtATime(chosen) ? 1 : role.maxAtOnce;
+    };
+    return {
+      orchestrator: countMost('orchestrator'),
+      'business-analyst': countMost('business-analyst'),
+      writer: countMost('writer'),
+      qa: countMost('qa'),
+    };
+  }
+
+  deliverOwnerTask(goalId: string, planTaskId: string, text: string): CommandResult {
+    const goal = this.#goals.get(goalId);
+    if (!goal?.work || goal.stage !== 'needsOwnerTask' || goal.waitingTaskId !== planTaskId) {
+      return reject('This task does not wait for you anymore.');
+    }
+    const result = text.trim();
+    if (result === '') return reject('Write the result, or leave the task out.');
+    if (result.length > MAX_DOCUMENT_CHARACTERS) {
+      return reject(
+        `Your text has ${result.length} characters, and ${MAX_DOCUMENT_CHARACTERS} is the most.`,
+      );
+    }
+    const { task, version } = findWorkTask(goal.work, planTaskId);
+    this.#recordOwnerStep(goalId, {
+      type: 'document.saved',
+      data: {
+        planTaskId,
+        version: version + 1,
+        document: {
+          title: task.title,
+          summary: 'The owner wrote this.',
+          sections: [{ heading: task.result, text: result }],
+          openPoints: [],
+        },
+      },
+    });
+    this.#letTeamWork(goalId);
+    return { ok: true };
+  }
+
+  leaveTaskOut(goalId: string, planTaskId: string): CommandResult {
+    const goal = this.#goals.get(goalId);
+    const isWaiting = goal?.stage === 'needsOwnerTask' && goal.waitingTaskId === planTaskId;
+    const hasFailed =
+      goal?.stage === 'paused' &&
+      goal.work?.some(({ task, hasFailed }) => task.id === planTaskId && hasFailed);
+    if (!isWaiting && !hasFailed) return reject('This task cannot be left out now.');
+    this.#recordOwnerStep(goalId, { type: 'task.leftOut', data: { planTaskId } });
+    this.#letTeamWork(goalId);
     return { ok: true };
   }
 
@@ -138,6 +219,7 @@ export class RequirementsFlow {
     version: number,
     approved: boolean,
     comment: string,
+    correctedTaskId?: string,
   ): CommandResult {
     const goal = this.#goals.get(goalId);
     const openApproval = goal ? findOpenApproval(goal) : null;
@@ -145,14 +227,19 @@ export class RequirementsFlow {
       return reject('This version is not waiting for your approval anymore.');
     }
     if (!approved && comment.trim() === '') return reject('Say what should change.');
-    this.#log.append({
+    const isResultCorrection = subject === 'result' && !approved;
+    const planTaskId = isResultCorrection ? correctedTaskId : (goal?.waitingTaskId ?? undefined);
+    const isWrittenByTeam = goal?.work?.some(
+      ({ task, doer }) => task.id === planTaskId && doer === 'writer',
+    );
+    if (isResultCorrection && !isWrittenByTeam) {
+      return reject('Choose the document that should change.');
+    }
+    this.#recordOwnerStep(goalId, {
       type: 'approval.answered',
-      goalId,
-      runId: null,
-      roleId: null,
-      data: { subject, version, approved, comment: comment.trim() },
+      data: { subject, version, approved, comment: comment.trim(), planTaskId },
     });
-    if (!approved) this.#startWork(goalId);
+    if (!approved || subject === 'document') this.#letTeamWork(goalId);
     return { ok: true };
   }
 
@@ -166,15 +253,15 @@ export class RequirementsFlow {
     if (goal?.stage !== 'needsAnswers' && goal?.stage !== 'working') {
       return reject('Nothing is running.');
     }
-    const message = 'You stopped the work.';
-    if (goal.openRun) endRun(this.#findOpenRunRecord(goalId), 'stoppedByOwner', message);
-    this.#pauseGoal(goalId, 'stoppedByOwner', message);
+    const { reason, message } = STOPPED_BY_OWNER;
+    this.#endOpenRuns(goalId, reason, message);
+    this.#pauseGoal(goalId, reason, message);
     return { ok: true };
   }
 
   resumeGoal(goalId: string): CommandResult {
     if (this.#goals.get(goalId)?.stage !== 'paused') return reject('This work is not paused.');
-    this.#startWork(goalId);
+    this.#letTeamWork(goalId);
     return { ok: true };
   }
 
@@ -182,98 +269,151 @@ export class RequirementsFlow {
     const goal = this.#goals.get(goalId);
     const comment = goal?.stage === 'paused' ? findOpenCorrection(goal) : null;
     if (!comment) return reject('There is no change to take back.');
-    this.#log.append({
-      type: 'correction.withdrawn',
-      goalId,
-      runId: null,
-      roleId: null,
-      data: { comment },
-    });
-    this.#startWork(goalId);
+    this.#recordOwnerStep(goalId, { type: 'correction.withdrawn', data: { comment } });
+    this.#letTeamWork(goalId);
     return { ok: true };
   }
 
-  #startWork(goalId: string): void {
+  #letTeamWork(goalId: string): void {
     const stopControl = new AbortController();
     this.#stopControls.set(goalId, stopControl);
-    this.#workUntilOwnerIsNeeded(goalId, stopControl.signal)
+    this.#workUntilOwnerIsNeeded(goalId, stopControl)
       .catch((error: unknown) => this.#recordAppError(goalId, error))
       .catch((error: unknown) => console.error('This error could not be saved:', error))
       .finally(() => this.#stopControls.delete(goalId));
   }
 
-  async #workUntilOwnerIsNeeded(goalId: string, stopSignal: AbortSignal): Promise<void> {
-    while (true) {
-      const run = this.#readGoal(goalId).openRun
-        ? this.#reopenRun(goalId)
-        : this.#assignNextTask(goalId);
-      if (!run) return;
-      const outcome = await continueRun(run, stopSignal);
-      if (outcome.status === 'waitingForOwner') return;
-      if (outcome.reason !== 'completed') {
-        this.#pauseGoal(goalId, outcome.reason, outcome.message);
-        return;
+  async #workUntilOwnerIsNeeded(goalId: string, stopControl: AbortController): Promise<void> {
+    const workingAgents = new Map<string, Promise<FinishedRun>>();
+    const startAgent = (run: AgentRun) =>
+      workingAgents.set(run.runId, this.#carryOutRun(run, stopControl.signal));
+    let problem: RunProblem | null = null;
+    try {
+      for (const openRun of this.#readGoal(goalId).openRuns) {
+        startAgent(this.#reopenRun(goalId, openRun));
       }
+      while (true) {
+        if (stopControl.signal.aborted) problem ??= STOPPED_BY_OWNER;
+        problem ??= this.#giveOutTasks(goalId, startAgent);
+        if (workingAgents.size === 0) break;
+        const { runId, outcome } = await Promise.race(workingAgents.values());
+        workingAgents.delete(runId);
+        if (outcome.status === 'ended' && outcome.reason !== 'completed') problem ??= outcome;
+      }
+    } catch (error) {
+      stopControl.abort();
+      await Promise.allSettled(workingAgents.values());
+      throw error;
+    }
+    if (problem) this.#pauseGoal(goalId, problem.reason, problem.message);
+  }
+
+  async #carryOutRun(run: AgentRun, stopSignal: AbortSignal): Promise<FinishedRun> {
+    const { runId, planTaskId } = run;
+    const outcome = await continueRun(run, stopSignal).catch((error: unknown) => {
+      console.error(error);
+      return endRun(run, 'appError', describeAppError(error));
+    });
+    const isAboutTask = planTaskId && outcome.status === 'ended' && isTaskFailure(outcome.reason);
+    return {
+      runId,
+      outcome: isAboutTask ? { ...outcome, message: `${planTaskId}: ${outcome.message}` } : outcome,
+    };
+  }
+
+  #giveOutTasks(goalId: string, startAgent: (run: AgentRun) => void): RunProblem | null {
+    while (true) {
+      const goal = this.#readGoal(goalId);
+      const step = chooseNextStep(goal, (roleId) => this.#canStartNow(goal, roleId));
+      if (step.kind === 'wait') return null;
+      if (step.kind === 'askApproval') {
+        const { subject, version, planTaskId } = step;
+        this.#recordOrchestratorStep(goalId, {
+          type: 'approval.requested',
+          data: { subject, version, planTaskId },
+        });
+        return null;
+      }
+      if (step.kind === 'askOwnerTask') {
+        const { planTaskId } = step;
+        this.#recordOrchestratorStep(goalId, { type: 'ownerTask.requested', data: { planTaskId } });
+        return null;
+      }
+      const role = this.#findRole(TASK_SETUPS[step.taskKind].roleId);
+      const chosen = this.#modelChooser.findRoleModel(role);
+      if (!chosen) {
+        return {
+          reason: 'modelError',
+          message: `${role.title} has no model. Choose one in Settings.`,
+        };
+      }
+      startAgent(this.#assignTask(goal, step, role, chosen));
     }
   }
 
-  #assignNextTask(goalId: string): AgentRun | null {
-    const goal = this.#readGoal(goalId);
-    const taskKind = chooseNextTask(goal);
-    if (!taskKind) {
-      this.#log.append({
-        type: 'approval.requested',
-        goalId,
-        runId: null,
-        roleId: 'orchestrator',
-        data: goal.isPageApproved
-          ? { subject: 'plan', version: goal.planVersion }
-          : { subject: 'requirements', version: goal.pageVersion },
-      });
-      return null;
-    }
-    const { roleId } = TASKS[taskKind];
-    const role = this.#findRole(roleId);
-    const chosen = this.#modelChooser.findRoleModel(role);
-    if (!chosen) {
-      this.#pauseGoal(goalId, 'modelError', `${role.title} has no model. Choose one in Settings.`);
-      return null;
-    }
-    this.#log.append({
+  #canStartNow(goal: GoalView, roleId: RoleId): boolean {
+    const chosen = this.#modelChooser.findRoleModel(this.#findRole(roleId));
+    return (
+      !chosen ||
+      !doesOneJobAtATime(chosen) ||
+      !goal.openRuns.some(({ modelId }) =>
+        doesOneJobAtATime(this.#modelChooser.findModel(modelId)),
+      )
+    );
+  }
+
+  #assignTask(
+    goal: GoalView,
+    { taskKind, agentId, planTaskId }: RunStep,
+    role: LoadedRole,
+    chosen: ChosenModel,
+  ): AgentRun {
+    const runId = randomUUID();
+    this.#recordOrchestratorStep(goal.id, {
       type: 'task.assigned',
-      goalId,
-      runId: null,
-      roleId: 'orchestrator',
-      data: { toRoleId: roleId, taskKind },
+      data: { toRoleId: role.id, toAgentId: agentId, taskKind, planTaskId },
     });
-    const run = this.#createRun({ goalId, runId: randomUUID(), role, log: this.#log }, taskKind, chosen);
+    const openRun: OpenRun = {
+      runId,
+      roleId: role.id,
+      agentId,
+      taskKind,
+      planTaskId: planTaskId ?? null,
+      modelId: chosen.model.id,
+      openCall: null,
+    };
+    const run = this.#createRun(goal.id, openRun, chosen);
     this.#log.append({
       type: 'run.started',
-      goalId,
-      runId: run.runId,
-      roleId,
+      goalId: goal.id,
+      runId,
+      roleId: role.id,
       data: {
         taskKind,
-        taskMessage: buildTaskMessage(goal, taskKind, role.maxTurns, [...this.#team.values()]),
+        taskMessage: buildTaskMessage(
+          goal,
+          taskKind,
+          role.maxTurns,
+          [...this.#team.values()],
+          openRun.planTaskId,
+        ),
         toolNames: run.tools.map(({ name }) => name),
         modelId: chosen.model.id,
         instructionsHash: role.instructionsHash,
+        agentId,
+        planTaskId,
       },
     });
     return run;
   }
 
-  #reopenRun(goalId: string): AgentRun {
-    const { taskKind, modelId } = this.#readOpenRun(goalId);
-    return this.#createRun(
-      this.#findOpenRunRecord(goalId),
-      taskKind,
-      this.#modelChooser.findModel(modelId),
-    );
+  #reopenRun(goalId: string, openRun: OpenRun): AgentRun {
+    return this.#createRun(goalId, openRun, this.#modelChooser.findModel(openRun.modelId));
   }
 
-  #createRun(record: RunRecord, taskKind: TaskKind, chosen: ChosenModel): AgentRun {
-    const { toolNames } = TASKS[taskKind];
+  #createRun(goalId: string, openRun: OpenRun, chosen: ChosenModel): AgentRun {
+    const record = this.#createRunRecord(goalId, openRun);
+    const { toolNames } = TASK_SETUPS[openRun.taskKind];
     const canSearch = record.role.maxWebSearches > 0 && canSearchWeb(chosen);
     return {
       ...record,
@@ -282,26 +422,55 @@ export class RequirementsFlow {
         ({ name }) => toolNames.includes(name) && (name !== 'search_web' || canSearch),
       ),
       searchInstructions: this.#searchInstructions,
-      readGoal: () => this.#readGoal(record.goalId),
+      planTaskId: openRun.planTaskId,
+      readGoal: () => this.#readGoal(goalId),
       findLimitProblem: (maxCostUsd) =>
         findLimitProblem(
           maxCostUsd,
           this.#readLimits(),
-          findGoalSpending(this.#readGoal(record.goalId)),
+          findGoalSpending(this.#readGoal(goalId)),
           addUpDaySpending([...this.#goals.values()], findLocalDay(new Date())),
         ),
+      waitForFinishedCall: (signal) => this.#waitForFinishedCall(signal),
     };
   }
 
-  #findOpenRunRecord(goalId: string): RunRecord {
-    const { runId, roleId } = this.#readOpenRun(goalId);
-    return { goalId, runId, role: this.#findRole(roleId), log: this.#log };
+  #waitForFinishedCall(signal: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+      const stopWaiting = () => {
+        unsubscribe();
+        signal.removeEventListener('abort', stopWaiting);
+        resolve();
+      };
+      const unsubscribe = this.#log.subscribe(({ type }) => {
+        if (CALL_ENDINGS.includes(type)) stopWaiting();
+      });
+      signal.addEventListener('abort', stopWaiting);
+    });
   }
 
-  #readOpenRun(goalId: string): NonNullable<GoalView['openRun']> {
-    const { openRun } = this.#readGoal(goalId);
-    if (!openRun) throw new Error(`Goal ${goalId} has no open run`);
-    return openRun;
+  #createRunRecord(goalId: string, { runId, roleId, agentId }: OpenRun): RunRecord {
+    return {
+      goalId,
+      runId,
+      role: this.#findRole(roleId),
+      agentName: nameAgent(agentId),
+      log: this.#log,
+    };
+  }
+
+  #endOpenRuns(goalId: string, reason: RunEndReason, message: string): void {
+    for (const openRun of this.#readGoal(goalId).openRuns) {
+      endRun(this.#createRunRecord(goalId, openRun), reason, message);
+    }
+  }
+
+  #recordOwnerStep(goalId: string, event: RunEvent): void {
+    this.#log.append({ ...event, goalId, runId: null, roleId: null });
+  }
+
+  #recordOrchestratorStep(goalId: string, event: RunEvent): void {
+    this.#log.append({ ...event, goalId, runId: null, roleId: 'orchestrator' });
   }
 
   #findRole(roleId: RoleId): LoadedRole {
@@ -327,22 +496,15 @@ export class RequirementsFlow {
   }
 
   #recordAppError(goalId: string, error: unknown): void {
-    const message = `The app had an error: ${error instanceof Error ? error.message : String(error)}`;
     console.error(error);
-    if (this.#readGoal(goalId).openRun) {
-      endRun(this.#findOpenRunRecord(goalId), 'appError', message);
-    }
+    const message = describeAppError(error);
+    this.#endOpenRuns(goalId, 'appError', message);
     this.#pauseGoal(goalId, 'appError', message);
   }
 }
 
-function chooseNextTask(goal: GoalView): TaskKind | null {
-  if (goal.isPageApproved) return goal.plan && !goal.openPlanCorrection ? null : 'plan';
-  if (!goal.page) return goal.isUnderstood ? 'write' : 'understand';
-  if (goal.openCorrection) return 'revise';
-  if (goal.check?.version !== goal.pageVersion) return 'check';
-  const canSendBack = !goal.isCheckDisputed && goal.failedCheckCount <= MAX_TIMES_SENT_BACK;
-  return goal.check.findings.length > 0 && canSendBack ? 'fix' : null;
+function describeAppError(error: unknown): string {
+  return `The app had an error: ${error instanceof Error ? error.message : String(error)}`;
 }
 
 function reject(message: string): CommandResult {

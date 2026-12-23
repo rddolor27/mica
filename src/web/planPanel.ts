@@ -6,12 +6,17 @@ import { createList, createSection } from './pageParts.ts';
 const WORKER_NAMES: Record<PlanTask['worker'], string> = {
   'business-analyst': 'Business analyst',
   qa: 'QA',
+  writer: 'Writer',
   owner: 'You',
   newRole: 'New role',
 };
 
+export function isPlanApproved({ stage, work }: GoalView): boolean {
+  return stage === 'planned' || work !== null;
+}
+
 export function createPlanPanel(goal: GoalView, plan: Plan): HTMLElement[] {
-  const state = goal.stage === 'planned' ? 'Approved' : 'Not approved yet';
+  const state = isPlanApproved(goal) ? 'Approved' : 'Not approved yet';
   const newRoles = new Set(
     plan.tasks.filter(({ worker }) => worker === 'newRole').map(({ newRoleName }) => newRoleName),
   );

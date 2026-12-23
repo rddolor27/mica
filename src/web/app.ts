@@ -72,7 +72,7 @@ function showEverything(): void {
   showOffice(teamInfo, goalInOffice);
   showSpending(teamInfo.limits, goal, newestFirst);
   showPagePanel(goal);
-  showActionArea(goal, openGoal);
+  showActionArea(goal, teamInfo.mostAtOnce, openGoal);
   showConversation(goal);
 }
 

@@ -17,6 +17,7 @@ export const settingsSchema: ObjectSchema = {
       properties: {
         orchestrator: { type: 'string', minLength: 1 },
         'business-analyst': { type: 'string', minLength: 1 },
+        writer: { type: 'string', minLength: 1 },
         qa: { type: 'string', minLength: 1 },
       },
       required: [],

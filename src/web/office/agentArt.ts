@@ -1,7 +1,6 @@
-import type { RoleId } from '../../shared/events.ts';
-import type { Activity } from '../../shared/goalView.ts';
+import { type AgentId, findRoleId } from '../../shared/agents.ts';
+import type { Activity } from '../../shared/agentStates.ts';
 import {
-  LOOKS,
   drawFoldedArms,
   drawForearm,
   drawFront,
@@ -12,6 +11,7 @@ import {
   drawTypingArms,
   drawWalking,
   drawWavingArm,
+  findLook,
   type Eyes,
   type Look,
   type Mouth,
@@ -58,7 +58,7 @@ export type WalkPicture = {
 };
 
 export type AgentPicture = {
-  roleId: RoleId;
+  agentId: AgentId;
   centre: number;
   activity: Activity;
   beat: Beat;
@@ -87,7 +87,7 @@ export function drawAgents(brush: Brush, agents: AgentPicture[], colours: RoomCo
   for (const agent of agents) {
     if (agent.walk) {
       const { centre, ...walk } = agent.walk;
-      drawWalking(brush, LOOKS[agent.roleId], centre, WALKING_HEAD_TOP, walk, colours);
+      drawWalking(brush, findLook(agent.agentId), centre, WALKING_HEAD_TOP, walk, colours);
     }
   }
   for (const agent of agents) drawDeskWork(brush, agent, colours);
@@ -96,7 +96,7 @@ export function drawAgents(brush: Brush, agents: AgentPicture[], colours: RoomCo
 
 function drawBehindDesk(brush: Brush, agent: AgentPicture, colours: RoomColours): void {
   const { activity, beat, centre } = agent;
-  const look = LOOKS[agent.roleId];
+  const look = findLook(agent.agentId);
   drawRug(brush, look, centre, colours);
   drawChair(brush, centre, colours);
   drawWallScreen(brush, centre, colours, activity, beat, agent.handoverDirection);
@@ -119,9 +119,9 @@ function drawBehindDesk(brush: Brush, agent: AgentPicture, colours: RoomColours)
 
 function drawDeskWork(brush: Brush, agent: AgentPicture, colours: RoomColours): void {
   const { activity, beat, centre } = agent;
-  const look = LOOKS[agent.roleId];
+  const look = findLook(agent.agentId);
   drawDesk(brush, centre, colours);
-  drawDeskItem(brush, agent.roleId, centre);
+  drawDeskItem(brush, findRoleId(agent.agentId), centre);
   if (agent.walk) return drawClosedLaptop(brush, centre, colours);
   switch (activity) {
     case 'resting':

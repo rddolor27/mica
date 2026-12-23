@@ -13,6 +13,7 @@ type AgentRole = {
   maxTurns: number;
   maxMinutes: number;
   maxWebSearches: number;
+  maxAtOnce: number;
 };
 
 export type LoadedRole = AgentRole & { instructions: string; instructionsHash: string };
@@ -23,7 +24,7 @@ const teamSchema: JsonSchema = {
   items: {
     type: 'object',
     properties: {
-      id: { type: 'string', enum: ['orchestrator', 'business-analyst', 'qa'] },
+      id: { type: 'string', enum: ['orchestrator', 'business-analyst', 'writer', 'qa'] },
       title: { type: 'string', minLength: 1 },
       canDo: { type: 'string', minLength: 1 },
       defaultModelId: { type: 'string', minLength: 1 },
@@ -31,6 +32,7 @@ const teamSchema: JsonSchema = {
       maxTurns: { type: 'integer' },
       maxMinutes: { type: 'integer' },
       maxWebSearches: { type: 'integer' },
+      maxAtOnce: { type: 'integer' },
     },
     required: [
       'id',
@@ -41,6 +43,7 @@ const teamSchema: JsonSchema = {
       'maxTurns',
       'maxMinutes',
       'maxWebSearches',
+      'maxAtOnce',
     ],
     additionalProperties: false,
   },

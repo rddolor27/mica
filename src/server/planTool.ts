@@ -30,7 +30,7 @@ export const savePlan: Tool = {
             title: shortText('What is done, in one short sentence.'),
             worker: {
               type: 'string',
-              enum: ['business-analyst', 'qa', 'owner', 'newRole'],
+              enum: ['writer', 'owner', 'newRole'],
               description: 'Who does it. Use newRole when nobody on the team can do it.',
             },
             newRoleName: {

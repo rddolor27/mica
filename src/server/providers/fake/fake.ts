@@ -8,6 +8,7 @@ import type {
   Question,
   RequirementContent,
   RequirementsPage,
+  TaskDocument,
 } from '../../../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../../../shared/events.ts';
 import type {
@@ -21,6 +22,7 @@ import type {
 
 const REPLY_DELAY_MS = 1200;
 const MAX_SENTENCES = 12;
+const MAX_TASKS_SIDE_BY_SIDE = 4;
 const NO_USAGE = { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
 const PRETEND_SOURCE = { title: 'Example page', url: 'https://example.com/' };
 const UNCHECKABLE = 'It works well.';
@@ -92,6 +94,24 @@ const scenarios: Record<string, Scenario> = {
     offers(request, 'save_plan') && !hasFailedCall(request)
       ? callTool('save_plan', changeFirstTask(request, { waitsFor: ['T2'] }))
       : answerFromTemplate(request),
+  needsNewRole: (request) =>
+    offers(request, 'save_plan')
+      ? callTool('save_plan', needNewRole(makePlan(request)))
+      : answerFromTemplate(request),
+  documentAlwaysFails: (request) =>
+    isAboutDocument(request)
+      ? (complainAboutFirst(request) ?? answerFromTemplate(request))
+      : answerFromTemplate(request),
+  secondTaskFails: (request) =>
+    offers(request, 'save_document') && readTask(request).id === 'T2'
+      ? { ok: false, kind: 'serverError', message: 'The fake writer fails here, on purpose.' }
+      : answerFromTemplate(request),
+  writersHang: async (request) => {
+    if (offers(request, 'save_document')) {
+      await wait(600_000, undefined, { signal: request.signal });
+    }
+    return answerFromTemplate(request);
+  },
   searchFails: answerFromTemplate,
   searchFindsNothing: answerFromTemplate,
   searchHangs: answerFromTemplate,
@@ -151,7 +171,10 @@ function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {
 
 function answerFromTemplate(request: ModelRequest): ModelReply {
   if (offers(request, 'save_plan')) return callTool('save_plan', makePlan(request));
-  if (offers(request, 'report_check')) return checkPage(request);
+  if (offers(request, 'save_document')) return callTool('save_document', writeDocument(request));
+  if (offers(request, 'report_check')) {
+    return isAboutDocument(request) ? checkDocument(request) : checkPage(request);
+  }
   if (offers(request, 'change_requirements')) return changePage(request);
   const hasShared = request.messages.some((message) => message.role === 'toolResults');
   if (offers(request, 'share_understanding') && !hasShared) return shareUnderstanding(request);
@@ -271,7 +294,7 @@ function makePlan(request: ModelRequest): FakePlan {
   const corrections = readBlocks(request.messages, 'correction').flatMap(splitIntoSentences);
   return {
     summary:
-      'This is the fake model. It made a plan with fixed steps. A real model plans the work that your idea needs.',
+      'This is the fake model. It made one task for each of your first requirements, then a decision and a summary. A real model plans the work that your idea needs.',
     tasks: [
       ...(savedTasks ?? createFixedTasks(requirementIds)),
       ...corrections.map((correction) => ({
@@ -289,35 +312,97 @@ function makePlan(request: ModelRequest): FakePlan {
 }
 
 function createFixedTasks(requirementIds: string[]): FakePlan['tasks'] {
-  return [
-    {
-      title: 'Find out how others solve this.',
-      worker: 'newRole',
-      newRoleName: 'Researcher',
-      result: 'A short list of examples with their sources.',
-      doneWhen: 'You can open each example.',
-      covers: requirementIds.slice(0, 1),
+  const firstTasks: FakePlan['tasks'] = requirementIds
+    .slice(0, MAX_TASKS_SIDE_BY_SIDE)
+    .map((requirementId) => ({
+      title: `Describe how ${requirementId} works.`,
+      worker: 'writer',
+      newRoleName: '',
+      result: `A short description of ${requirementId}.`,
+      doneWhen: `A reader can explain ${requirementId} after reading it once.`,
+      covers: [requirementId],
       waitsFor: [],
-    },
+    }));
+  const firstIds = firstTasks.map((_, index) => `T${index + 1}`);
+  return [
+    ...firstTasks,
     {
-      title: 'Make the first version.',
-      worker: 'newRole',
-      newRoleName: 'Maker',
-      result: 'A first version that you can try.',
-      doneWhen: 'Every requirement can be tried once.',
-      covers: requirementIds,
-      waitsFor: ['T1'],
-    },
-    {
-      title: 'Try the first version and decide.',
+      title: 'Decide what comes first.',
       worker: 'owner',
       newRoleName: '',
-      result: 'Your decision, or a list of changes.',
-      doneWhen: 'You have said yes, or what should change.',
+      result: 'Your decision.',
+      doneWhen: 'You have named one thing.',
+      covers: requirementIds.slice(0, 1),
+      waitsFor: firstIds,
+    },
+    {
+      title: 'Write the summary.',
+      worker: 'writer',
+      newRoleName: '',
+      result: 'One page that puts everything together.',
+      doneWhen: 'Every earlier document is in the summary.',
       covers: requirementIds,
-      waitsFor: ['T2'],
+      waitsFor: [...firstIds, `T${firstIds.length + 1}`],
     },
   ];
+}
+
+function writeDocument(request: ModelRequest): TaskDocument {
+  const task = readTask(request);
+  const isFirstVersion = readBlocks(request.messages, 'document').length === 0;
+  const earlierTitles = readBlocks(request.messages, 'earlier_document').map(
+    (block) => (JSON.parse(block) as TaskDocument).title,
+  );
+  return {
+    title: removeFullStop(task.title),
+    summary: 'This is the fake model. A real model writes the document here.',
+    sections: [
+      {
+        heading: removeFullStop(task.result),
+        text: isFirstVersion && task.id === 'T1' ? UNCHECKABLE : describeProof(task.doneWhen),
+      },
+      ...(earlierTitles.length > 0
+        ? [{ heading: 'Built on', text: earlierTitles.map((title) => `- ${title}`).join('\n') }]
+        : []),
+      ...readBlocks(request.messages, 'correction').map((correction) => ({
+        heading: 'Your change',
+        text: correction,
+      })),
+    ],
+    openPoints: ['The fake model knows no facts.'],
+  };
+}
+
+function removeFullStop(text: string): string {
+  return text.replace(/\.$/, '');
+}
+
+function checkDocument(request: ModelRequest): ModelReply {
+  const [document] = readBlocks(request.messages, 'document').map(
+    (block) => JSON.parse(block) as TaskDocument,
+  );
+  const findings: Finding[] = (document?.sections ?? [])
+    .filter(({ text }) => text === UNCHECKABLE)
+    .map(({ heading }) => ({
+      where: heading,
+      problem: `"${UNCHECKABLE}" does not show this: ${readTask(request).doneWhen}`,
+    }));
+  return callTool('report_check', { findings });
+}
+
+function isAboutDocument(request: ModelRequest): boolean {
+  return readBlocks(request.messages, 'task').length > 0;
+}
+
+function readTask(request: ModelRequest): PlanTask {
+  return JSON.parse(readBlocks(request.messages, 'task').at(-1) ?? '') as PlanTask;
+}
+
+function needNewRole(plan: FakePlan): FakePlan {
+  const [firstTask, ...otherTasks] = plan.tasks;
+  if (!firstTask) return plan;
+  const newTask = { ...firstTask, worker: 'newRole' as const, newRoleName: 'Researcher' };
+  return { ...plan, tasks: [newTask, ...otherTasks] };
 }
 
 function changeFirstTask(

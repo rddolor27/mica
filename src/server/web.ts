@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
 import { extname, join } from 'node:path';
-import type { Answer, ApprovalSubject } from '../shared/events.ts';
+import type { Answer, ApprovalSubject, TaskDoer } from '../shared/events.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
@@ -179,13 +179,52 @@ const answersSchema: ObjectSchema = {
   additionalProperties: false,
 };
 
+const taskId = { type: 'string', minLength: 1, maxLength: 10 } as const;
+
+const workSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    planVersion: { type: 'integer' },
+    doers: {
+      type: 'array',
+      maxItems: 15,
+      items: {
+        type: 'object',
+        properties: {
+          planTaskId: taskId,
+          doer: { type: 'string', enum: ['writer', 'owner', 'nobody'] },
+        },
+        required: ['planTaskId', 'doer'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['planVersion', 'doers'],
+  additionalProperties: false,
+};
+
+const deliverySchema: ObjectSchema = {
+  type: 'object',
+  properties: { planTaskId: taskId, text: ownerText },
+  required: ['planTaskId', 'text'],
+  additionalProperties: false,
+};
+
+const leaveOutSchema: ObjectSchema = {
+  type: 'object',
+  properties: { planTaskId: taskId },
+  required: ['planTaskId'],
+  additionalProperties: false,
+};
+
 const approvalSchema: ObjectSchema = {
   type: 'object',
   properties: {
-    subject: { type: 'string', enum: ['requirements', 'plan'] },
+    subject: { type: 'string', enum: ['requirements', 'plan', 'document', 'result'] },
     version: { type: 'integer' },
     approved: { type: 'boolean' },
     comment: ownerText,
+    correctedTaskId: taskId,
   },
   required: ['subject', 'version', 'approved', 'comment'],
   additionalProperties: false,
@@ -248,13 +287,48 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
       {
         schema: approvalSchema,
         run(goalId, body) {
-          const { subject, version, approved, comment } = body as {
+          const { subject, version, approved, comment, correctedTaskId } = body as {
             subject: ApprovalSubject;
             version: number;
             approved: boolean;
             comment: string;
+            correctedTaskId?: string;
           };
-          return flow.answerApproval(goalId, subject, version, approved, comment);
+          return flow.answerApproval(goalId, subject, version, approved, comment, correctedTaskId);
+        },
+      },
+    ],
+    [
+      'work',
+      {
+        schema: workSchema,
+        run(goalId, body) {
+          const { planVersion, doers } = body as {
+            planVersion: number;
+            doers: { planTaskId: string; doer: TaskDoer }[];
+          };
+          const doerByTask = doers.map(({ planTaskId, doer }) => [planTaskId, doer] as const);
+          return flow.startWork(goalId, planVersion, Object.fromEntries(doerByTask));
+        },
+      },
+    ],
+    [
+      'deliver',
+      {
+        schema: deliverySchema,
+        run(goalId, body) {
+          const { planTaskId, text } = body as { planTaskId: string; text: string };
+          return flow.deliverOwnerTask(goalId, planTaskId, text);
+        },
+      },
+    ],
+    [
+      'leaveout',
+      {
+        schema: leaveOutSchema,
+        run(goalId, body) {
+          const { planTaskId } = body as { planTaskId: string };
+          return flow.leaveTaskOut(goalId, planTaskId);
         },
       },
     ],

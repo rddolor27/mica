@@ -1,8 +1,10 @@
+import { findAgentNumber, findRoleId, nameAgent } from '../shared/agents.ts';
 import {
   hasStoppedByItself,
   isAtSpendingLimit,
+  listAgentsInOffice,
   needsOwner,
-  RESTING,
+  readAgentState,
   type GoalView,
   type Stage,
 } from '../shared/goalView.ts';
@@ -16,6 +18,10 @@ const STAGE_LABELS: Record<Stage, string> = {
   approved: 'Requirements approved',
   needsPlanApproval: 'Needs your approval',
   planned: 'Plan approved',
+  needsOwnerTask: 'Needs you for a task',
+  needsDocumentApproval: 'Needs your decision',
+  needsResultApproval: 'Needs your approval',
+  finished: 'Finished',
   paused: 'Paused',
 };
 
@@ -44,16 +50,18 @@ function describeStage(goal: GoalView): string {
 }
 
 export function showTeam(teamInfo: TeamInfo, goal: GoalView | undefined): void {
-  const members = teamInfo.members.map(({ id, title, modelLabel }) => {
-    const state = goal?.agents[id] ?? RESTING;
+  const agents = listAgentsInOffice(goal).map((agentId) => {
+    const state = readAgentState(goal, agentId);
+    const member = teamInfo.members.find(({ id }) => id === findRoleId(agentId));
     return createElement(
       'li',
       { data: { activity: state.activity } },
-      createElement('span', { className: 'member-title', textContent: title }),
-      createElement('span', {
-        className: 'member-model',
-        textContent: modelLabel ?? 'No model. Choose one in Settings.',
-      }),
+      createElement('span', { className: 'member-title', textContent: nameAgent(agentId) }),
+      findAgentNumber(agentId) === 1 &&
+        createElement('span', {
+          className: 'member-model',
+          textContent: member?.modelLabel ?? 'No model. Choose one in Settings.',
+        }),
       createElement('span', { className: 'member-detail', textContent: state.detail }),
     );
   });
@@ -63,5 +71,5 @@ export function showTeam(teamInfo: TeamInfo, goal: GoalView | undefined): void {
         textContent: countOf(goal.modelCallCount, 'model call'),
       })
     : null;
-  findElement('team-list').replaceChildren(...members, ...(cost ? [cost] : []));
+  findElement('team-list').replaceChildren(...agents, ...(cost ? [cost] : []));
 }

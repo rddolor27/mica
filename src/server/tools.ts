@@ -8,6 +8,8 @@ import type {
 } from '../shared/events.ts';
 import { collectQuotableWords, type GoalView } from '../shared/goalView.ts';
 import { splitAtSources } from '../shared/webSources.ts';
+import { findWorkTask } from '../shared/work.ts';
+import { saveDocument } from './documentTool.ts';
 import { savePlan } from './planTool.ts';
 import type { JsonSchema } from './schema.ts';
 import { describeOwnerAnswer, describeWebFindings } from './taskMessage.ts';
@@ -270,7 +272,7 @@ const keepPage: Tool = {
 const reportCheck: Tool = {
   name: 'report_check',
   description:
-    'Report what you found. This ends your task. An empty list of findings means the page passes.',
+    'Report what you found. This ends your task. An empty list of findings means that it passes.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -280,8 +282,8 @@ const reportCheck: Tool = {
         items: {
           type: 'object',
           properties: {
-            where: shortText('A requirement id such as R3, a part of the page, or "missing".'),
-            problem: shortText('What is wrong and what the owner said about it.'),
+            where: shortText('A requirement id such as R3, a heading, or "missing".'),
+            problem: shortText('What is wrong, with the words that show it.'),
           },
           required: ['where', 'problem'],
           additionalProperties: false,
@@ -293,9 +295,15 @@ const reportCheck: Tool = {
   },
   execute(input, context) {
     const { findings } = input as { findings: Finding[] };
+    const { goal, planTaskId } = context;
+    if (goal.work && planTaskId) {
+      const { version } = findWorkTask(goal.work, planTaskId);
+      context.record({ type: 'document.checked', data: { planTaskId, version, findings } });
+      return succeed('Reported.', { completesRun: true });
+    }
     context.record({
       type: 'page.checked',
-      data: { version: context.goal.pageVersion, findings },
+      data: { version: goal.pageVersion, findings },
     });
     return succeed('Reported.', { completesRun: true });
   },
@@ -309,6 +317,7 @@ export const tools = [
   keepPage,
   reportCheck,
   savePlan,
+  saveDocument,
 ];
 
 type RequirementsChange = {
