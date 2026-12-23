@@ -23,6 +23,7 @@ A company of AI agents that the owner oversees. The owner gives a goal. A main o
 | 11 | The owner talks to the business analyst first. Its job is to understand the owner and turn that into requirements | The owner types or speaks freely. Planning starts only from approved requirements |
 | 12 | TypeScript for the whole app | See `.claude/docs/adr/0001-typescript.md` |
 | 13 | English only, for typing, speaking and documents | An English-only speech model is enough |
+| 14 | The number of agents that work at the same time depends on the work | Tasks that don't need each other run side by side. See `.claude/docs/requirements/carry-out-plan.md` |
 
 ## The first job: idea to requirements
 
@@ -42,8 +43,7 @@ It needs three roles: orchestrator, business analyst and QA. The orchestrator pa
 | Memory | 48 GB |
 | Processor | AMD Ryzen 5 3600, 6 cores |
 | System | Windows 10 |
-| Installed | Node.js, pnpm, Docker, Git, GitHub CLI, Rust, Python |
-| Not installed | Ollama or another local model runner |
+| Installed | Node.js, pnpm, Docker, Git, GitHub CLI, Rust, Python, Ollama with Granite 4.2 3B |
 
 ## Open questions
 
