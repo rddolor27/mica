@@ -1,6 +1,7 @@
 import type { ModelEntry } from '../shared/models.ts';
-import type { Settings, SettingsInfo } from '../shared/settings.ts';
+import type { ProviderNeed, Settings, SettingsInfo } from '../shared/settings.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
+import type { HarnessDetector } from './harnesses/harnessDetector.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult } from './requirementsFlow.ts';
 import type { SettingsStore } from './settings.ts';
@@ -10,22 +11,28 @@ export class SettingsEditor {
   readonly #settings: SettingsStore;
   readonly #modelChooser: ModelChooser;
   readonly #engineDetector: EngineDetector;
+  readonly #harnessDetector: HarnessDetector;
   readonly #team: Team;
 
   constructor(
     settings: SettingsStore,
     modelChooser: ModelChooser,
     engineDetector: EngineDetector,
+    harnessDetector: HarnessDetector,
     team: Team,
   ) {
     this.#settings = settings;
     this.#modelChooser = modelChooser;
     this.#engineDetector = engineDetector;
+    this.#harnessDetector = harnessDetector;
     this.#team = team;
   }
 
   async readInfo(): Promise<SettingsInfo> {
-    const { computer, engines } = await this.#engineDetector.detect();
+    const [{ computer, engines }, harnesses] = await Promise.all([
+      this.#engineDetector.detect(),
+      this.#harnessDetector.detect(),
+    ]);
     return {
       fileProblem: this.#settings.findFileProblem(),
       roles: this.#team.listStandardRoles().map((role) => ({
@@ -43,7 +50,7 @@ export class SettingsEditor {
           return {
             id: provider.id,
             label: provider.label,
-            needsKey: models.some((model) => !model.runsLocally),
+            needs: findProviderNeed(models),
             setupProblem,
             models: setupProblem === null ? models : this.#addChosenModels(models, provider.id),
           };
@@ -51,6 +58,7 @@ export class SettingsEditor {
         .filter(({ models }) => models.length > 0),
       computer,
       engines,
+      harnesses,
     };
   }
 
@@ -73,4 +81,9 @@ export class SettingsEditor {
       ? this.#settings.save(settings)
       : { ok: false, message: `The model list has no "${unknownModelId}".` };
   }
+}
+
+function findProviderNeed(models: ModelEntry[]): ProviderNeed {
+  if (models.some(({ usesPlan }) => usesPlan)) return 'signIn';
+  return models.some(({ runsLocally }) => !runsLocally) ? 'key' : 'nothing';
 }

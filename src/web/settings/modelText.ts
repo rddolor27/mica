@@ -1,5 +1,5 @@
 import type { ModelEntry, PeakHours, Pricing } from '../../shared/models.ts';
-import type { ProviderInfo } from '../../shared/settings.ts';
+import type { ProviderInfo, ProviderNeed } from '../../shared/settings.ts';
 
 const priceFormat = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -15,15 +15,17 @@ export function describeModel(model: ModelEntry): string {
   return [describePlaceAndPrice(model), describeWebSearch(model)].filter(Boolean).join(' ');
 }
 
-function describeWebSearch({ webSearch }: ModelEntry): string {
+function describeWebSearch({ webSearch, usesPlan }: ModelEntry): string {
   if (!webSearch) return '';
+  if (usesPlan) return 'Can search the web.';
   const price = priceFormat.format(webSearch.usdPerSearch);
   return webSearch.usdPerSearch > 0
     ? `Can search the web, for ${price} a search plus the text it reads.`
     : 'Pretends to search the web.';
 }
 
-function describePlaceAndPrice({ runsLocally, pricing }: ModelEntry): string {
+function describePlaceAndPrice({ runsLocally, usesPlan, pricing }: ModelEntry): string {
+  if (usesPlan) return 'In the cloud, with your own plan. It has no price for each use.';
   const place = runsLocally ? 'On this computer' : 'In the cloud';
   if (!pricing) return `${place}. Free.`;
   const { inputUsdPerMillion, outputUsdPerMillion, peakHours } = pricing;
@@ -46,12 +48,21 @@ function formatPrices(inputUsd: number, outputUsd: number): string {
   return `${priceFormat.format(inputUsd)} in / ${priceFormat.format(outputUsd)} out`;
 }
 
-export function describeReadiness({ needsKey, setupProblem }: ProviderInfo): string {
-  if (!setupProblem) return needsKey ? 'Key set' : 'No key needed';
-  return needsKey ? `Key not set. ${setupProblem} Then start the app again.` : setupProblem;
+const READY_TEXTS: Record<ProviderNeed, string> = {
+  key: 'Key set',
+  signIn: 'Signed in',
+  nothing: 'No key needed',
+};
+
+export function describeReadiness({ needs, setupProblem }: ProviderInfo): string {
+  if (!setupProblem) return READY_TEXTS[needs];
+  return needs === 'key'
+    ? `Key not set. ${setupProblem} Then start the app again.`
+    : setupProblem;
 }
 
-export function describeCheckCost(costUsd: number): string {
+export function describeCheckCost(costUsd: number, usesPlan: boolean): string {
+  if (usesPlan) return 'It used a little of your plan.';
   if (costUsd === 0) return 'It cost nothing.';
   const cost = costUsd.toLocaleString('en-US', {
     style: 'currency',

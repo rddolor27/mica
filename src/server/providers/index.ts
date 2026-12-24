@@ -1,5 +1,8 @@
 import type { EngineDetector } from '../engines/detection/engineDetector.ts';
 import type { EngineCatalogue } from '../engines/engine.ts';
+import type { Harness } from '../harnesses/harness.ts';
+import type { HarnessDetector } from '../harnesses/harnessDetector.ts';
+import { createHarnessProvider } from '../harnesses/shared/harnessProvider.ts';
 import type { ModelProvider } from '../model.ts';
 import { createClaudeProvider } from './claude/claude.ts';
 import { createDeepSeekProvider } from './deepseek/deepseek.ts';
@@ -11,12 +14,15 @@ export function createProviders(
   fakeScenario: string,
   { engines, ...limits }: EngineCatalogue,
   detector: EngineDetector,
+  harnesses: Harness[],
+  harnessDetector: HarnessDetector,
 ): Map<string, ModelProvider> {
   const providers = [
     createClaudeProvider(),
     createOpenAiProvider(),
     createGeminiProvider(),
     createDeepSeekProvider(),
+    ...harnesses.map((harness) => createHarnessProvider(harness, harnessDetector)),
     ...engines.map((engine) => engine.createProvider(engine, detector, limits)),
     createFakeProvider(fakeScenario),
   ];

@@ -1,6 +1,6 @@
 import type { ComputerInfo, EngineInfo, EngineState, GraphicsCard } from '../../shared/engines.ts';
-import { countOf, createElement, createWebLink } from '../dom.ts';
-import { type ConnectionState, createConnectionRow } from './connectionRow.ts';
+import { countOf, createElement } from '../dom.ts';
+import { type ConnectionState, createConnectionRow, createSteps } from './connectionRow.ts';
 
 const STATES: Record<EngineState, ConnectionState> = {
   running: { look: 'ready', label: 'Running' },
@@ -56,7 +56,7 @@ function rankEngine({ state, isMadeForThisComputer }: EngineInfo): number {
 }
 
 function createEngineRow(engine: EngineInfo): HTMLElement {
-  const { state, stateText, strength, isMadeForThisComputer } = engine;
+  const { label, state, stateText, strength, websiteUrl, isMadeForThisComputer } = engine;
   return createConnectionRow(
     engine,
     STATES[state],
@@ -71,25 +71,8 @@ function createEngineRow(engine: EngineInfo): HTMLElement {
       strength,
     ),
     state === 'notRunning'
-      ? createStartSteps(engine)
+      ? createSteps('How to start it', { label, steps: stateText, websiteUrl })
       : createElement('p', { className: 'quiet', textContent: stateText }),
-  );
-}
-
-function createStartSteps({ label, stateText, websiteUrl }: EngineInfo): HTMLElement {
-  return createElement(
-    'details',
-    { className: 'start-steps' },
-    createElement('summary', {
-      textContent: 'How to start it',
-      ariaLabel: `How to start ${label}`,
-    }),
-    createElement(
-      'p',
-      { className: 'quiet' },
-      `${stateText} `,
-      createWebLink(websiteUrl, `Official page of ${label}`),
-    ),
   );
 }
 

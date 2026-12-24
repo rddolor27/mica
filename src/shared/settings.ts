@@ -1,5 +1,6 @@
 import type { ComputerInfo, EngineInfo } from './engines.ts';
 import type { StandardRoleId } from './events.ts';
+import type { HarnessInfo } from './harnesses.ts';
 import type { ModelEntry } from './models.ts';
 import type { OwnAgent } from './ownAgents.ts';
 
@@ -14,10 +15,12 @@ export type Settings = {
 
 export type RoleModel = { id: StandardRoleId; title: string; modelId: string };
 
+export type ProviderNeed = 'key' | 'signIn' | 'nothing';
+
 export type ProviderInfo = {
   id: string;
   label: string;
-  needsKey: boolean;
+  needs: ProviderNeed;
   setupProblem: string | null;
   models: ModelEntry[];
 };
@@ -31,8 +34,9 @@ export type SettingsInfo = {
   providers: ProviderInfo[];
   computer: ComputerInfo;
   engines: EngineInfo[];
+  harnesses: HarnessInfo[];
 };
 
 export type ConnectionCheck =
-  | { works: true; modelLabel: string; durationMs: number; costUsd: number }
+  | { works: true; modelLabel: string; durationMs: number; costUsd: number; usesPlan: boolean }
   | { works: false; message: string };

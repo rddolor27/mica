@@ -47,6 +47,7 @@ export class EngineDetector {
       providerId: engine.id,
       providerModelId: modelName,
       runsLocally: true,
+      usesPlan: false,
       contextTokens: null,
       maxOutputTokens: this.#catalogue.maxOutputTokens,
       pricing: null,

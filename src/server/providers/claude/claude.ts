@@ -14,6 +14,7 @@ import { readApiKey } from '../../secrets.ts';
 import { isRecord, isRecordList, isTokenCount, type JsonRecord } from '../shared/answerParts.ts';
 import { joinCitedText, type CitedText } from '../shared/citedText.ts';
 import { postJson } from '../shared/http.ts';
+import { readClaudeUsage } from './claudeUsage.ts';
 
 const LABEL = 'Claude';
 const KEY_NAME = 'ANTHROPIC_API_KEY';
@@ -248,23 +249,9 @@ function describeUnusableStop(stopReason: string): string {
 function readAnswer(value: unknown): ClaudeAnswer | null {
   if (!isRecord(value)) return null;
   const { stop_reason: stopReason, content } = value;
-  const usage = readUsage(value.usage);
+  const usage = readClaudeUsage(value.usage);
   if (typeof stopReason !== 'string' || !Array.isArray(content) || !usage) return null;
   return content.every(isRecord) ? { stopReason, content, usage } : null;
-}
-
-function readUsage(usage: unknown): Usage | null {
-  if (!isRecord(usage)) return null;
-  const inputTokens = usage.input_tokens;
-  const cachedInputTokens = usage.cache_read_input_tokens ?? 0;
-  const cacheWriteTokens = usage.cache_creation_input_tokens ?? 0;
-  const outputTokens = usage.output_tokens;
-  return isTokenCount(inputTokens) &&
-    isTokenCount(cachedInputTokens) &&
-    isTokenCount(cacheWriteTokens) &&
-    isTokenCount(outputTokens)
-    ? { inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens }
-    : null;
 }
 
 function readToolCalls(content: JsonRecord[]): ToolCall[] | null {

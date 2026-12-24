@@ -1,0 +1,56 @@
+# Other harnesses as models: requirements
+
+Status: the owner asked for this on 24 December 2026 ("add Claude Code, Codex and all the others"). The answers marked "assumed" need the owner's yes.
+
+## Goal
+
+The owner already pays for a Claude plan and uses Claude Code. Mica's agents can work through such a program, with the plan that the owner has, and without an API key.
+
+## Answers
+
+| # | Question | Answer | Decided by |
+|---|---|---|---|
+| 1 | Can Mica use the owner's Claude plan? | Yes, through the Claude Code on this computer. This changes decision 6 | Owner |
+| 2 | Which other harnesses? | Codex and the others like it, where it is possible and allowed. See the table below | Owner; the choice for each one is assumed |
+| 3 | Who signs in? | The owner, in the program itself. Mica never sees, reads or saves the login | Assumed |
+| 4 | Who installs it? | The owner. Mica only shows that it is missing and links to the official page | Assumed |
+| 5 | What may the program do? | Only answer. Its own tools, settings and memory are off. Mica's tools, steps, approvals and event log stay in charge | Assumed |
+| 6 | How does it count for the spending limits? | It doesn't. Its cost is $0 in Mica, and it counts for the limits of the owner's plan. The limits on steps, time and searches still work | Assumed |
+| 7 | What if it is signed in with an account that pays for each use? | Mica refuses it, because it can't count that money | Assumed |
+
+## Which harnesses
+
+What their makers say, read on 24 December 2026:
+
+| Harness | State | Why |
+|---|---|---|
+| Claude Code | Built, and tried for real | One call for each answer, a fixed answer form, and its own tools can be turned off |
+| Codex | Built from its documents and source, version 0.180.0. Not tried for real | It is not on this computer |
+| OpenCode | Later | It can do it, but has no fixed answer form, and it may use accounts that pay for each use |
+| Grok Build, which replaced the Cursor program | Later | It is new, and important parts are not documented |
+| GitHub Copilot CLI | Later | Its answers are not documented. One real run would show them |
+| Antigravity CLI, which replaced Gemini CLI for personal plans | No | Its [terms](https://antigravity.google/terms/) forbid using it as the model behind the agents of another program. Google can close the access |
+| Gemini CLI | No | It no longer works with a personal plan. Mica already has Gemini with an API key |
+| Qwen Code | No | The terms of its [plans](https://help.aliyun.com/en/model-studio/coding-plan) forbid use from another program |
+
+## Acceptance criteria
+
+- [x] Settings has "Harnesses". Each one says if it is ready, not signed in or not installed, and what to do next.
+- [x] Check sends one short message and says if it works. It names the plan and shows no price.
+- [x] Under Team, and for each own agent, the owner can choose Claude Haiku, Sonnet or Opus in Claude Code.
+- [x] An idea goes from the first words to finished documents with Claude Code only, and QA checks each result.
+- [x] An own agent with web search finds facts through Claude Code, and the sources show in the conversation.
+- [x] Stop ends the program and everything it started, within a second.
+- [x] When the plan is used up, or nobody is signed in, the work pauses and says why.
+- [x] No API key, login or email address reaches the program's input, the event log or the screen.
+- [ ] Codex does the same with a real account.
+
+## Out of scope
+
+Letting a harness work with its own tools, such as changing files or running commands. A sign-in button in Mica. Showing how much of the plan is left.
+
+## Follow-ups for the owner
+
+- Codex, OpenCode, Grok Build and Copilot need a real run on this computer. Each one must be installed and signed in first.
+- Mica is a public project. Using your own plan on your own computer is your choice. If Mica is ever offered to other people as a product, Anthropic asks for API keys instead: see its [legal page](https://code.claude.com/docs/en/legal-and-compliance).
+- The first lines of `.claude/CLAUDE.md` still say that Mica uses API keys for cloud models.

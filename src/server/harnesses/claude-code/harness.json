@@ -1,0 +1,10 @@
+{
+  "label": "Claude Code",
+  "command": "claude",
+  "strength": "Anthropic's own agent program. Your agents can use Claude with the Claude plan that you already pay for.",
+  "howToInstall": "Install it from its official page.",
+  "howToSignIn": "To sign in, open a terminal, type \"claude auth login\" and follow the steps in your browser. Then open Settings again.",
+  "websiteUrl": "https://code.claude.com/docs/en/setup",
+  "sourceUrl": "https://code.claude.com/docs/en/cli-reference",
+  "checkedOn": "2026-12-24"
+}

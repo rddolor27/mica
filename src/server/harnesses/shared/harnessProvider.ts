@@ -1,0 +1,42 @@
+import type { ModelFailure, ModelProvider } from '../../model.ts';
+import type { Harness, HarnessFacts } from '../harness.ts';
+import type { HarnessDetector } from '../harnessDetector.ts';
+import { failAsNotSetUp } from './harnessFailures.ts';
+import { type ProgramRequest, type ProgramResult, runProgram } from './runProgram.ts';
+
+export function createHarnessProvider(harness: Harness, detector: HarnessDetector): ModelProvider {
+  const { id, label, webSearch } = harness;
+  return {
+    id,
+    label,
+    isFake: false,
+    findSetupProblem: () => detector.findSetupProblem(id),
+    requestReply: (request) =>
+      runHarness(harness.describeTurn(request), request.signal, harness.readReply),
+    ...(webSearch && {
+      searchWeb: (request) =>
+        runHarness(webSearch.describeSearch(request), request.signal, webSearch.readReply),
+    }),
+  };
+
+  async function runHarness<Reply extends { ok: true }>(
+    request: ProgramRequest,
+    signal: AbortSignal,
+    readReply: (result: ProgramResult, facts: HarnessFacts) => Reply | ModelFailure,
+  ): Promise<Reply | ModelFailure> {
+    const program = await detector.findReadyProgram(harness);
+    if (!program) return failAsNotSetUp(`${label}: ${detector.findSetupProblem(id)}`);
+    const reply = await runProgram(program, { ...request, signal }).then(
+      (result) => readReply(result, harness),
+      describeFailedStart,
+    );
+    if (!reply.ok && reply.kind === 'notSetUp') detector.forgetReading(id);
+    return reply;
+
+    function describeFailedStart(error: unknown): ModelFailure {
+      if (signal.aborted) throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      return failAsNotSetUp(`${label} could not be started. ${reason}`);
+    }
+  }
+}

@@ -1,0 +1,13 @@
+[
+  {
+    "id": "codex-recommended",
+    "label": "Codex",
+    "providerId": "codex",
+    "providerModelId": "recommended",
+    "runsLocally": false,
+    "usesPlan": true,
+    "contextTokens": 200000,
+    "maxOutputTokens": 32000,
+    "note": "Codex chooses the model that OpenAI recommends for your plan."
+  }
+]

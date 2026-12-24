@@ -1,0 +1,38 @@
+[
+  {
+    "id": "claude-code-haiku",
+    "label": "Claude Haiku in Claude Code",
+    "providerId": "claude-code",
+    "providerModelId": "haiku",
+    "runsLocally": false,
+    "usesPlan": true,
+    "contextTokens": 200000,
+    "maxOutputTokens": 32000,
+    "webSearch": { "usdPerSearch": 0, "reservedInputTokens": 0 },
+    "note": "The smallest one. It uses the least of your plan, but it can be slower than Sonnet. Good for simple jobs."
+  },
+  {
+    "id": "claude-code-sonnet",
+    "label": "Claude Sonnet in Claude Code",
+    "providerId": "claude-code",
+    "providerModelId": "sonnet",
+    "runsLocally": false,
+    "usesPlan": true,
+    "contextTokens": 200000,
+    "maxOutputTokens": 32000,
+    "webSearch": { "usdPerSearch": 0, "reservedInputTokens": 0 },
+    "note": "Good and fast. A sensible choice for everyday work."
+  },
+  {
+    "id": "claude-code-opus",
+    "label": "Claude Opus in Claude Code",
+    "providerId": "claude-code",
+    "providerModelId": "opus",
+    "runsLocally": false,
+    "usesPlan": true,
+    "contextTokens": 200000,
+    "maxOutputTokens": 32000,
+    "webSearch": { "usdPerSearch": 0, "reservedInputTokens": 0 },
+    "note": "The strongest of these three. It uses the most of your plan, and some plans don't have it."
+  }
+]

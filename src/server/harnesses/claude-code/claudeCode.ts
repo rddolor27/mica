@@ -1,0 +1,183 @@
+import type { WebSource } from '../../../shared/events.ts';
+import type {
+  ModelErrorKind,
+  ModelFailure,
+  ModelReply,
+  ModelRequest,
+  WebSearchReply,
+  WebSearchRequest,
+} from '../../model.ts';
+import { readClaudeUsage } from '../../providers/claude/claudeUsage.ts';
+import {
+  cleanErrorDetail,
+  isRecord,
+  isRecordList,
+  type JsonRecord,
+  parseJson,
+} from '../../providers/shared/answerParts.ts';
+import { failAsServerError } from '../../providers/shared/chatFormat.ts';
+import { joinCitedText } from '../../providers/shared/citedText.ts';
+import type { HarnessConnection, HarnessFacts, SignIn } from '../harness.ts';
+import { failAsNotSignedIn } from '../shared/harnessFailures.ts';
+import type { ProgramRequest, ProgramResult } from '../shared/runProgram.ts';
+import {
+  createAnswerForm,
+  readToolCalls,
+  writeConversation,
+  writeInstructions,
+} from '../shared/turnText.ts';
+
+const EFFORT = 'medium';
+const SEARCH_EFFORT = 'low';
+const SEARCH_TOOL = 'WebSearch';
+const INSTRUCTIONS_FILE = 'instructions.md';
+const OWN_SETTINGS_OFF = [
+  '--setting-sources',
+  '',
+  '--strict-mcp-config',
+  '--disable-slash-commands',
+  '--no-session-persistence',
+];
+const ONE_FIELD = { minProperties: 1, maxProperties: 1 };
+const NOT_SIGNED_IN = /not logged in|\/login/i;
+
+const ERROR_KINDS = new Map<unknown, ModelErrorKind>([
+  [400, 'badRequest'],
+  [404, 'badRequest'],
+  [413, 'tooLong'],
+  [429, 'rateLimited'],
+]);
+
+type FinishedTurn = { ok: true; turn: JsonRecord };
+
+export const claudeCode: HarnessConnection = {
+  signInCheck: ['auth', 'status', '--json'],
+  readSignIn,
+  describeTurn,
+  readReply,
+  webSearch: { describeSearch, readReply: readSearchReply },
+};
+
+function readSignIn({ output }: ProgramResult): SignIn {
+  const status = parseJson(output);
+  if (!isRecord(status) || typeof status.loggedIn !== 'boolean') return 'unknown';
+  if (!status.loggedIn) return 'nobody';
+  return status.authMethod === 'claude.ai' ? 'withPlan' : 'paidPerUse';
+}
+
+function describeTurn({ model, instructions, messages, tools }: ModelRequest): ProgramRequest {
+  const answerForm = { ...createAnswerForm(tools), ...ONE_FIELD };
+  return {
+    arguments: [
+      ...describeCall(model.providerModelId, EFFORT),
+      '--output-format',
+      'json',
+      '--tools',
+      '',
+      ...(tools.length > 0 ? ['--json-schema', JSON.stringify(answerForm)] : []),
+    ],
+    input: writeConversation(messages),
+    files: { [INSTRUCTIONS_FILE]: writeInstructions(instructions, tools) },
+  };
+}
+
+function describeSearch(request: WebSearchRequest): ProgramRequest {
+  const { model, instructions, question, maxSearches } = request;
+  return {
+    arguments: [
+      ...describeCall(model.providerModelId, SEARCH_EFFORT),
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--tools',
+      SEARCH_TOOL,
+      '--allowedTools',
+      SEARCH_TOOL,
+    ],
+    input: question,
+    files: {
+      [INSTRUCTIONS_FILE]: `${instructions.trimEnd()}\n\nSearch at most ${maxSearches} times. Write the full address of the source after each fact.\n`,
+    },
+  };
+}
+
+function describeCall(modelName: string, effort: string): string[] {
+  return [
+    '--print',
+    '--model',
+    modelName,
+    '--effort',
+    effort,
+    '--system-prompt-file',
+    INSTRUCTIONS_FILE,
+    ...OWN_SETTINGS_OFF,
+  ];
+}
+
+function readReply(result: ProgramResult, facts: HarnessFacts): ModelReply {
+  const finished = readFinishedTurn(parseJson(result.output), result, facts);
+  if (!finished.ok) return finished;
+  const { turn } = finished;
+  const usage = readClaudeUsage(turn.usage);
+  if (!usage) return failAsUnreadable(facts, result);
+  const toolCalls = readToolCalls(turn.structured_output) ?? [];
+  const text = toolCalls.length > 0 ? '' : String(turn.result ?? '');
+  const endState = toolCalls.length > 0 ? 'toolCalls' : 'finished';
+  return {
+    ok: true,
+    message: { role: 'assistant', text, toolCalls, raw: null },
+    endState: turn.stop_reason === 'refusal' ? 'refused' : endState,
+    usage,
+  };
+}
+
+function readSearchReply(result: ProgramResult, facts: HarnessFacts): WebSearchReply {
+  const events = result.output.trim().split('\n').map(parseJson).filter(isRecord);
+  const finished = readFinishedTurn(events.at(-1), result, facts);
+  if (!finished.ok) return finished;
+  const usage = readClaudeUsage(finished.turn.usage);
+  if (!usage) return failAsUnreadable(facts, result);
+  const searches = events.map(({ tool_use_result: found }) => found).filter(isRecord);
+  const answer = String(finished.turn.result ?? '');
+  const sources = searches.flatMap(listFoundPages).filter(({ url }) => answer.includes(url));
+  return {
+    ok: true,
+    ...joinCitedText([{ text: answer, sources }]),
+    problem: finished.turn.stop_reason === 'refusal' ? `${facts.label} refused to answer.` : null,
+    searchCount: searches.length,
+    usage,
+  };
+}
+
+function listFoundPages({ results }: JsonRecord): WebSource[] {
+  const pageLists = Array.isArray(results) ? results.filter(isRecord) : [];
+  return pageLists
+    .flatMap(({ content }) => (isRecordList(content) ? content : []))
+    .flatMap(({ title, url }) =>
+      typeof title === 'string' && typeof url === 'string' ? [{ title, url }] : [],
+    );
+}
+
+function readFinishedTurn(
+  turn: unknown,
+  result: ProgramResult,
+  facts: HarnessFacts,
+): FinishedTurn | ModelFailure {
+  if (!isRecord(turn) || turn.type !== 'result') return failAsUnreadable(facts, result);
+  if (turn.subtype === 'success' && turn.is_error === false) return { ok: true, turn };
+  const detail = cleanErrorDetail(String(turn.result ?? describeEnd(turn.subtype)));
+  if (NOT_SIGNED_IN.test(detail)) return failAsNotSignedIn(facts);
+  const kind = ERROR_KINDS.get(turn.api_error_status) ?? 'serverError';
+  return { ok: false, kind, message: `${facts.label} did not finish its answer. ${detail}` };
+}
+
+function describeEnd(subtype: unknown): string {
+  return subtype === 'error_max_structured_output_retries'
+    ? 'It could not put the answer in the form that this step needs. Try again.'
+    : String(subtype);
+}
+
+function failAsUnreadable({ label }: HarnessFacts, { errorOutput }: ProgramResult): ModelFailure {
+  const detail = cleanErrorDetail(errorOutput.trim());
+  return failAsServerError(`${label} sent an answer that this app cannot read. ${detail}`.trim());
+}

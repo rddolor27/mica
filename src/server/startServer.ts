@@ -5,6 +5,8 @@ import type { TeamInfo, TeamMember } from '../shared/teamInfo.ts';
 import { EngineDetector } from './engines/detection/engineDetector.ts';
 import { loadEngineCatalogue } from './engines/engineCatalogue.ts';
 import { describeLogProblem, EventLog } from './eventLog.ts';
+import { loadHarnesses } from './harnesses/harnessCatalogue.ts';
+import { HarnessDetector } from './harnesses/harnessDetector.ts';
 import { loadModelCatalogue } from './modelCatalogue.ts';
 import { ModelChooser } from './modelChooser.ts';
 import { createProviders } from './providers/index.ts';
@@ -40,9 +42,17 @@ export async function startServer(): Promise<RunningServer> {
   const settings = new SettingsStore(join(dataFolder, 'settings.json'));
   const engineCatalogue = loadEngineCatalogue();
   const engineDetector = new EngineDetector(engineCatalogue);
+  const harnesses = loadHarnesses();
+  const harnessDetector = new HarnessDetector(harnesses);
   const modelChooser = new ModelChooser(
     loadModelCatalogue(),
-    createProviders(process.env.FAKE_MODEL_SCENARIO ?? 'normal', engineCatalogue, engineDetector),
+    createProviders(
+      process.env.FAKE_MODEL_SCENARIO ?? 'normal',
+      engineCatalogue,
+      engineDetector,
+      harnesses,
+      harnessDetector,
+    ),
     engineDetector,
     settings,
   );
@@ -71,7 +81,13 @@ export async function startServer(): Promise<RunningServer> {
     log,
     flow,
     modelChooser,
-    settingsEditor: new SettingsEditor(settings, modelChooser, engineDetector, team),
+    settingsEditor: new SettingsEditor(
+      settings,
+      modelChooser,
+      engineDetector,
+      harnessDetector,
+      team,
+    ),
     readTeamInfo,
   });
   server.listen(port, '127.0.0.1');

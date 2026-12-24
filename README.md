@@ -2,7 +2,7 @@
 
 # Mica
 
-Mica is an agent harness that works with 7 engines, and you choose which one to use. An engine is a program that runs AI models on your own computer. Mica knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM, and shows which ones your computer can run. It also connects to Claude, OpenAI, Gemini and DeepSeek in the cloud. You choose the model for each agent, and you can mix them.
+Mica is an agent harness that works with 7 engines, and you choose which one to use. An engine is a program that runs AI models on your own computer. Mica knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM, and shows which ones your computer can run. It also connects to Claude, OpenAI, Gemini and DeepSeek in the cloud, and it can work through Claude Code or Codex with the plan you already have. You choose the model for each agent, and you can mix them.
 
 The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. You can add agents of your own, each with its own role.
 
@@ -67,6 +67,20 @@ The list on the left shows the same projects, ideas and states in words. Ideas f
 
 Never share the `.env` file or paste a key into a chat. Git ignores the file, and the app never shows a key on the screen or saves it with your work.
 
+## Use a plan you already have
+
+If you use Claude Code or Codex, your agents can work through it. You need no API key.
+
+1. Install the program and sign in there. **How to set it up** in Settings shows the steps.
+2. Open **Settings**, then **Harnesses**. When it says "Ready", press **Check**. This sends one very short message.
+3. Under **Team**, choose its models, then save. Each agent of your own can use them too.
+
+- **It counts for the limits of your plan,** not for the spending limits in Mica. Several agents at once use a plan quickly. When the plan is used up, the work pauses and tells you. Press Continue later.
+- **The program only answers.** Its own tools, such as changing files or running commands, are off. Your approvals, the plan and QA work the same.
+- **Mica never sees your login.** It only asks the program if you are signed in. An account that pays for each use is not accepted, because Mica can't count that money.
+- **What your agents send** follows the privacy settings of that account.
+- **Codex was not tried with a real account yet.** It was built from the official documents.
+
 ## Use a model on this computer
 
 An engine is a program that runs a model on your own computer, for free. Open **Settings**, then **Engines**. The app checks your system and your graphics card, and turns off the engines that can't run here. It knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM.
@@ -84,7 +98,7 @@ Press the plus next to **Team**, or open **Settings**, then **Your agents**. Pre
 - **Name and what it does.** The orchestrator reads this when it decides who gets a task, so say it in one clear sentence.
 - **How it should work:** what it must always do, and what it must leave out. You can leave this empty.
 - **Where it works:** in every project, or only in one.
-- **Web search:** on or off. It works with Claude and OpenAI models.
+- **Web search:** on or off. It works with Claude and OpenAI models, and with Claude Code.
 - **Model:** each agent can have a different one.
 
 Each task of an agent ends in a document, and QA checks it. When you change or remove an agent, finished work stays as it is. Open work that needs a removed agent pauses and tells you.
@@ -110,7 +124,7 @@ Keep a copy of the `data/` folder before you go back to an older version of the 
 
 ## Web search
 
-With a Claude or OpenAI model, the business analyst can look up facts on the web, at most three times for each task. An agent of your own can do it up to five times, when you turn it on. You see each question, the answer and links to the sources. The app sends the question only, never your whole text. A search costs $0.01, plus the text the model reads, and it counts for your spending limits. The other models work without web search.
+With a Claude or OpenAI model, or with Claude Code, the business analyst can look up facts on the web, at most three times for each task. An agent of your own can do it up to five times, when you turn it on. You see each question, the answer and links to the sources. The app sends the question only, never your whole text. A search costs $0.01, plus the text the model reads, and it counts for your spending limits. With Claude Code it counts for your plan instead. The other models work without web search.
 
 ## Speak instead of typing
 
@@ -118,7 +132,7 @@ Speaking works in an up-to-date Chrome, but not in Mica's own window yet. While 
 
 ## Spending limits
 
-The app stops before it can spend more than $2 on one idea or $5 in one day. You can change both limits in Settings. Prices are in the `models.json` file of each provider, such as `src/server/providers/claude/models.json`, with the source and the date they were checked.
+The app stops before it can spend more than $2 on one idea or $5 in one day. Work through Claude Code or Codex costs $0 here, because it uses your plan. You can change both limits in Settings. Prices are in the `models.json` file of each provider, such as `src/server/providers/claude/models.json`, with the source and the date they were checked.
 
 ## Other settings
 
@@ -140,6 +154,7 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/server/` | The event log, the agent loop, the tools and the workflow |
 | `src/server/providers/` | One folder for each cloud provider and the fake model: its code, and `models.json` with its models, prices and limits |
 | `src/server/engines/` | One folder for each engine on this computer: its code, and `engine.json` with what it needs. `limits.json` holds what we ask of them all |
+| `src/server/harnesses/` | One folder for each harness that Mica can work through: its code, `harness.json` with its facts, and `models.json` |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the conversation, the settings, the office and the microphone |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |

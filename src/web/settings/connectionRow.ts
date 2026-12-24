@@ -1,5 +1,5 @@
 import type { ConnectionCheck } from '../../shared/settings.ts';
-import { createElement } from '../dom.ts';
+import { createElement, createWebLink } from '../dom.ts';
 import type { Reply } from '../requests.ts';
 import { describeCheckCost } from './modelText.ts';
 import { requestConnectionCheck } from './settingsRequests.ts';
@@ -38,6 +38,23 @@ export function createConnectionRow(
   );
 }
 
+export function createSteps(
+  question: string,
+  { label, steps, websiteUrl }: { label: string; steps: string; websiteUrl: string },
+): HTMLElement {
+  return createElement(
+    'details',
+    { className: 'start-steps' },
+    createElement('summary', { textContent: question, ariaLabel: `${question}: ${label}` }),
+    createElement(
+      'p',
+      { className: 'quiet' },
+      `${steps} `,
+      createWebLink(websiteUrl, `Official page of ${label}`),
+    ),
+  );
+}
+
 function createCheckButton(id: string, label: string, result: HTMLElement): HTMLButtonElement {
   const button = createElement('button', {
     type: 'button',
@@ -61,7 +78,8 @@ function createCheckButton(id: string, label: string, result: HTMLElement): HTML
 function describeCheck(reply: Reply<ConnectionCheck>): string {
   if (!reply.ok) return reply.message;
   if (!reply.value.works) return `Does not work. ${reply.value.message}`;
-  const { modelLabel, durationMs, costUsd } = reply.value;
+  const { modelLabel, durationMs, costUsd, usesPlan } = reply.value;
   const seconds = (durationMs / 1000).toFixed(1);
-  return `Works. ${modelLabel} answered in ${seconds} seconds. ${describeCheckCost(costUsd)}`;
+  const cost = describeCheckCost(costUsd, usesPlan);
+  return `Works. ${modelLabel} answered in ${seconds} seconds. ${cost}`;
 }

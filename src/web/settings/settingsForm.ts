@@ -1,6 +1,7 @@
 import type { Settings, SettingsInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import { createComputerFacts, createEngineList } from './engineList.ts';
+import { createHarnessList } from './harnessList.ts';
 import { createLimitField } from './limitField.ts';
 import { createModelPicker } from './modelPicker.ts';
 import { createOwnAgentList } from './ownAgentList.ts';
@@ -15,6 +16,8 @@ const PRICE_TEXT =
 const LIMITS_TEXT = 'The team stops before it goes over a limit. A new limit works right away.';
 const ENGINES_TEXT =
   'An engine is a program that runs a model on this computer, for free. The app checks again each time you open Settings. When an engine is running, you can choose its models under Team.';
+const HARNESSES_TEXT =
+  'Mica can also work through another harness on this computer, with the account that you are signed in to there. You need no API key. The work counts for the limits of your plan there, and not for the spending limits here.';
 const CONNECTIONS_TEXT =
   'A check sends one very short message to the cheapest model. With a cloud model it may cost a tiny amount. That amount is not in your spending totals.';
 
@@ -24,7 +27,7 @@ const AGENTS_TEXT =
 const OFFICE_TEXT =
   'The office is a map where you can watch your team. Every project is a building, and every idea is a floor.';
 
-export type SectionId = 'engines' | 'cloud' | 'team' | 'agents' | 'limits' | 'office';
+export type SectionId = 'engines' | 'harnesses' | 'cloud' | 'team' | 'agents' | 'limits' | 'office';
 
 export type SettingsForm = { element: HTMLElement; canClose(): boolean };
 
@@ -35,8 +38,8 @@ export function createSettingsForm(
   closeButton: HTMLButtonElement,
   afterSave: () => Promise<void>,
 ): SettingsForm {
-  const engineIds = info.engines.map(({ id }) => id);
-  const otherProviders = info.providers.filter(({ id }) => !engineIds.includes(id));
+  const listedIds = [...info.engines, ...info.harnesses].map(({ id }) => id);
+  const otherProviders = info.providers.filter(({ id }) => !listedIds.includes(id));
   const pickers = info.roles.map((role) => ({
     roleId: role.id,
     ...createModelPicker(role, info.providers),
@@ -66,6 +69,7 @@ export function createSettingsForm(
       createComputerFacts(info.computer),
       ...createEngineList(info.engines),
     ),
+    createSection('harnesses', 'Harnesses', HARNESSES_TEXT, createHarnessList(info.harnesses)),
     createSection('cloud', 'Cloud models', CONNECTIONS_TEXT, createProviderList(otherProviders)),
     createSection(
       'team',

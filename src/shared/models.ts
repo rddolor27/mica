@@ -30,6 +30,7 @@ export type ModelEntry = {
   providerId: string;
   providerModelId: string;
   runsLocally: boolean;
+  usesPlan: boolean;
   contextTokens: number | null;
   maxOutputTokens: number;
   pricing: Pricing | null;
