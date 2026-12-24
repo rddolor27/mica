@@ -29,6 +29,7 @@ const MAX_TASKS_SIDE_BY_SIDE = 12;
 const NO_USAGE = { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
 const PRETEND_SOURCE = { title: 'Example page', url: 'https://example.com/' };
 const UNCHECKABLE = 'It works well.';
+const EXAMPLE_FILE = 'mica-example.txt';
 const PRETEND_QUESTION = { question: 'What does a real model look up here?' };
 
 const AUDIENCE_QUESTION: Question = {
@@ -121,6 +122,18 @@ const scenarios: Record<string, Scenario> = {
   analystDisagrees: (request) => complainAboutFirst(request) ?? answerFromTemplate(request),
   alwaysFailsCheck: (request) =>
     complainAboutFirst(request) ?? rewordFirst(request) ?? answerFromTemplate(request),
+  leavesFolder: (request) =>
+    followSteps(request, [
+      ['read_file', { path: '../outside.txt' }],
+      ['read_file', { path: '.env' }],
+      ['write_file', { path: 'C:/Windows/mica.txt', text: 'This must never be written.' }],
+      tellOwner('The fake model tried to leave the folder, on purpose.'),
+    ]),
+  commandHangs: (request) =>
+    followSteps(request, [
+      ['run_command', { command: 'ping -n 600 127.0.0.1', reason: 'It takes long, on purpose.' }],
+      tellOwner('The long command ended.'),
+    ]),
   asksAboutCorrection: (request) => {
     const isFirstTurn = request.messages.length === 1;
     const canAsk = offers(request, 'share_understanding') && offers(request, 'change_requirements');
@@ -173,6 +186,7 @@ function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {
 }
 
 function answerFromTemplate(request: ModelRequest): ModelReply {
+  if (offers(request, 'tell_owner')) return workInFolder(request);
   if (offers(request, 'save_plan')) return callTool('save_plan', makePlan(request));
   if (offers(request, 'save_document')) {
     const canSearch = offers(request, 'search_web') && !hasTried(request, 'search_web');
@@ -194,6 +208,47 @@ function answerFromTemplate(request: ModelRequest): ModelReply {
     'save_requirements',
     writePage(request, hasFinding ? PRETEND_SOURCE.url : null),
   );
+}
+
+function workInFolder(request: ModelRequest): ModelReply {
+  const words = readOwnerWords(request.messages);
+  const isFollowUp = readBlocks(request.messages, 'earlier_work').join().includes('You said: ');
+  return followSteps(
+    request,
+    isFollowUp
+      ? [
+          ['read_file', { path: EXAMPLE_FILE }],
+          [
+            'change_file',
+            { path: EXAMPLE_FILE, oldText: 'You said', newText: `Later: ${words}\nYou said` },
+          ],
+          tellOwner('This is the fake model. It tried to add your message.'),
+        ]
+      : [
+          ['list_files', { folder: '.' }],
+          tellOwner('I looked at your folder. Next I ask you two things.', true),
+          ['write_file', { path: EXAMPLE_FILE, text: `You said: ${words}\n` }],
+          [
+            'run_command',
+            { command: 'echo Hello from Mica', reason: 'It shows how a command works.' },
+          ],
+          tellOwner(
+            `This is the fake model. It looked at your folder, and asked to write ${EXAMPLE_FILE} and to run one command. A real model does what you asked.`,
+          ),
+        ],
+  );
+}
+
+type FakeStep = [toolName: string, input: unknown];
+
+function tellOwner(text: string, workGoesOn = false): FakeStep {
+  return ['tell_owner', { text, workGoesOn }];
+}
+
+function followSteps(request: ModelRequest, steps: FakeStep[]): ModelReply {
+  const doneCount = request.messages.filter(({ role }) => role === 'assistant').length;
+  const [toolName, input] = steps[doneCount] ?? tellOwner('All steps are done.');
+  return callTool(toolName, input);
 }
 
 function shareUnderstanding(request: ModelRequest): ModelReply {

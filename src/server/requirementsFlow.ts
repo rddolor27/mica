@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { basename } from 'node:path';
 import {
   type AgentCounts,
   findRoleId,
@@ -10,6 +11,7 @@ import type {
   Answer,
   ApprovalSubject,
   HarnessEvent,
+  RoleId,
   RunEndReason,
   TaskDoer,
 } from '../shared/events.ts';
@@ -23,6 +25,7 @@ import {
   type GoalView,
   type OpenRun,
 } from '../shared/goalView.ts';
+import { MAX_PROJECT_NAME_LENGTH } from '../shared/projects.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
 import {
   countAgentsNeeded,
@@ -43,6 +46,7 @@ import {
 import { findLimitProblem } from './cost.ts';
 import { MAX_DOCUMENT_CHARACTERS } from './documentTool.ts';
 import type { EventLog } from './eventLog.ts';
+import { findWorkFolder, type Refusal } from './folderWork/workFolder.ts';
 import { doesOneJobAtATime, type ChosenModel, type ModelChooser } from './modelChooser.ts';
 import { buildTaskMessage } from './taskMessage.ts';
 import type { LoadedRole, Team } from './team.ts';
@@ -112,6 +116,56 @@ export class RequirementsFlow {
     this.#recordOwnerStep(goalId, { type: 'goal.created', data: { text, project } });
     this.#letTeamWork(goalId);
     return goalId;
+  }
+
+  startFolderWork(text: string, typedFolder: string): { ok: true; goalId: string } | Refusal {
+    const found = findWorkFolder(typedFolder);
+    if (!found.ok) return found;
+    const { folder } = found;
+    const project = basename(folder).slice(0, MAX_PROJECT_NAME_LENGTH);
+    const goalId = randomUUID();
+    this.#recordOwnerStep(goalId, { type: 'goal.created', data: { text, project, folder } });
+    this.#letTeamWork(goalId);
+    return { ok: true, goalId };
+  }
+
+  sendMessage(goalId: string, text: string): CommandResult {
+    const goal = this.#goals.get(goalId);
+    if (!goal?.folderWork) return reject('Only an agent in a folder takes messages.');
+    if (goal.stage !== 'answered' && goal.stage !== 'paused') {
+      return reject('The agent is still working. Press Stop first.');
+    }
+    this.#recordOwnerStep(goalId, { type: 'owner.wrote', data: { text } });
+    this.#letTeamWork(goalId);
+    return { ok: true };
+  }
+
+  answerPermission(
+    goalId: string,
+    callId: string,
+    allowed: boolean,
+    comment: string,
+    coversFileChanges: boolean,
+  ): CommandResult {
+    const goal = this.#goals.get(goalId);
+    const openRequest = goal?.folderWork?.openRequest;
+    if (!goal || openRequest?.callId !== callId) {
+      return reject('The agent does not wait for this answer anymore.');
+    }
+    this.#log.append({
+      type: 'permission.answered',
+      goalId,
+      runId: goal.openRuns[0]?.runId ?? null,
+      roleId: null,
+      data: {
+        callId,
+        allowed,
+        comment: comment.trim(),
+        coversFileChanges: allowed && coversFileChanges && openRequest.action.kind === 'changeFile',
+      },
+    });
+    this.#letTeamWork(goalId);
+    return { ok: true };
   }
 
   answerQuestions(goalId: string, callId: string, answers: Answer[], comment: string): CommandResult {
@@ -264,8 +318,8 @@ export class RequirementsFlow {
       stopControl.abort();
       return { ok: true };
     }
-    const goal = this.#goals.get(goalId);
-    if (goal?.stage !== 'needsAnswers' && goal?.stage !== 'working') {
+    const stage = this.#goals.get(goalId)?.stage;
+    if (stage !== 'needsAnswers' && stage !== 'needsPermission' && stage !== 'working') {
       return reject('Nothing is running.');
     }
     const { reason, message } = STOPPED_BY_OWNER;
@@ -355,7 +409,7 @@ export class RequirementsFlow {
         return null;
       }
       const roleId = findRoleId(step.agentId);
-      const role = this.#team.findRole(roleId, goal.project);
+      const role = this.#findRole(goal, roleId);
       if (!role) {
         return {
           reason: 'modelError',
@@ -427,15 +481,19 @@ export class RequirementsFlow {
     return run;
   }
 
+  #findRole({ folderWork, project }: GoalView, roleId: RoleId): LoadedRole | null {
+    return folderWork ? this.#team.readFolderRole() : this.#team.findRole(roleId, project);
+  }
+
   #reopenRun(goalId: string, openRun: OpenRun): AgentRun {
     const goal = this.#readGoal(goalId);
-    const role = this.#team.findRole(openRun.roleId, goal.project);
+    const role = this.#findRole(goal, openRun.roleId);
     if (!role) throw new Error(`The team has no ${openRun.roleId}`);
     return this.#createRun(goal, openRun, role, this.#modelChooser.findModel(openRun.modelId));
   }
 
   #createRun(
-    { id: goalId, project }: GoalView,
+    { id: goalId, project, folderWork }: GoalView,
     openRun: OpenRun,
     role: LoadedRole,
     chosen: ChosenModel,
@@ -446,11 +504,15 @@ export class RequirementsFlow {
       ...this.#createRunRecord(goalId, openRun),
       ...chosen,
       role,
-      tools: createTools(this.#team.listAuthorIds(project)).filter(
+      tools: createTools(
+        this.#team.listAuthorIds(project),
+        folderWork?.folder ?? null,
+      ).filter(
         ({ name }) => toolNames.includes(name) && (name !== 'search_web' || canSearch),
       ),
       searchInstructions: this.#searchInstructions,
       planTaskId: openRun.planTaskId,
+      acceptsPlainAnswer: folderWork !== null,
       readGoal: () => this.#readGoal(goalId),
       findLimitProblem: (maxCostUsd) =>
         findLimitProblem(

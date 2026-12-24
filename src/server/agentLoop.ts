@@ -51,18 +51,22 @@ export type AgentRun = RunRecord & {
   tools: Tool[];
   searchInstructions: string;
   planTaskId: string | null;
+  acceptsPlainAnswer: boolean;
   readGoal(): GoalView;
   findLimitProblem(maxCostUsd: number): LimitProblem | null;
   isComputerBusy(): boolean;
   waitForFinishedCall(signal: AbortSignal): Promise<void>;
 };
 
+type FinishedCall = ToolCall & { resultText: string };
+
 type RunProgress = {
   messages: Message[];
   turnCount: number;
-  finishedCalls: ToolCall[];
+  finishedCalls: FinishedCall[];
   openCalls: ToolCall[];
   lastEndState: EndState | null;
+  lastText: string;
   answersWithoutCall: number;
   isWaiting: boolean;
 };
@@ -82,7 +86,7 @@ export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promi
     const progress = rebuildRunProgress(run.log.readRun(run.runId));
     const openCall = progress.openCalls[0];
     if (openCall) {
-      if (countIdenticalCalls(progress.finishedCalls, openCall) + 1 >= MAX_IDENTICAL_CALLS) {
+      if (countUselessRepeats(progress.finishedCalls, openCall) + 1 >= MAX_IDENTICAL_CALLS) {
         return endRun(run, 'repeatedCall', `${run.agentName} kept repeating the same step.`);
       }
       const outcome = await runToolCall(run, openCall, signal);
@@ -91,7 +95,12 @@ export async function continueRun(run: AgentRun, stopSignal: AbortSignal): Promi
       continue;
     }
 
-    const failure = canStillUseTool(progress) ? null : findEndStateFailure(progress.lastEndState);
+    const { lastEndState, lastText } = progress;
+    if (run.acceptsPlainAnswer && lastEndState === 'finished' && lastText !== '') {
+      appendRunEvent(run, { type: 'owner.told', data: { text: lastText, workGoesOn: false } });
+      return endRun(run, 'completed', '');
+    }
+    const failure = canStillUseTool(progress) ? null : findEndStateFailure(lastEndState);
     if (failure) return endRun(run, failure.reason, `${run.agentName} ${failure.message}`);
     if (progress.turnCount >= run.role.maxTurns) {
       return endRun(
@@ -114,7 +123,7 @@ export function endRun(run: RunRecord, reason: RunEndReason, message: string): R
   for (const call of openCalls) {
     appendRunEvent(run, {
       type: 'tool.finished',
-      data: { callId: call.id, succeeded: false, resultText: `Not run. The task ended: ${reason}.` },
+      data: { callId: call.id, succeeded: false, resultText: `No result. The task ended: ${reason}.` },
     });
   }
   appendRunEvent(run, { type: 'run.ended', data: { reason, message } });
@@ -243,6 +252,7 @@ async function executeTool(
     goal: run.readGoal(),
     planTaskId: run.planTaskId,
     runEvents,
+    signal,
     record,
     searchWeb: (question) => searchWeb(run, question, runEvents, record, signal),
   });
@@ -285,6 +295,7 @@ function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
     finishedCalls: [],
     openCalls: [],
     lastEndState: null,
+    lastText: '',
     answersWithoutCall: 0,
     isWaiting: false,
   };
@@ -302,6 +313,7 @@ function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
       progress.turnCount += 1;
       progress.openCalls.push(...usableCalls);
       progress.lastEndState = endState;
+      progress.lastText = message.text.trim();
       if (endState === 'finished') {
         progress.answersWithoutCall += 1;
         progress.messages.push(remindToUseTool(toolNames));
@@ -313,15 +325,18 @@ function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
       const lastMessage = progress.messages.at(-1);
       if (lastMessage?.role === 'toolResults') lastMessage.results.push(result);
       else progress.messages.push({ role: 'toolResults', results: [result] });
-      progress.finishedCalls.push(...progress.openCalls.filter((call) => call.id === callId));
+      const finished = progress.openCalls.filter((call) => call.id === callId);
+      progress.finishedCalls.push(...finished.map((call) => ({ ...call, resultText })));
       progress.openCalls = progress.openCalls.filter((call) => call.id !== callId);
     }
   }
   return progress;
 }
 
-function countIdenticalCalls(calls: ToolCall[], call: ToolCall): number {
-  return calls.filter(
+function countUselessRepeats(calls: FinishedCall[], call: ToolCall): number {
+  const identicalCalls = calls.filter(
     (other) => other.name === call.name && isDeepStrictEqual(other.input, call.input),
-  ).length;
+  );
+  const lastResult = identicalCalls.at(-1)?.resultText;
+  return identicalCalls.filter(({ resultText }) => resultText === lastResult).length;
 }

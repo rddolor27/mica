@@ -22,8 +22,12 @@ prepareStartBackground();
 prepareOfficePanel(showEverything);
 let teamInfo = await fetchTeamInfo();
 let lastOpenProject: string | undefined;
+let hasReadGoals = false;
 const goals = followGoals({
-  showGoals: showEverything,
+  showGoals() {
+    hasReadGoals = true;
+    showEverything();
+  },
   showConnection(isConnected) {
     findElement('connection-notice').hidden = isConnected;
   },
@@ -57,7 +61,13 @@ function listProjectNames(): string[] {
   return groupByProject(goals.values()).map(({ name }) => name);
 }
 
+function listKnownFolders(): string[] {
+  const folders = [...goals.values()].flatMap(({ folderWork }) => folderWork?.folder ?? []);
+  return [...new Set(folders.toReversed())];
+}
+
 function showEverything(): void {
+  if (!hasReadGoals) return;
   const goal = goals.get(location.hash.slice(1));
   const oldestFirst = [...goals.values()];
   const projects = groupByProject(oldestFirst);
@@ -72,6 +82,7 @@ function showEverything(): void {
   showActionArea(goal, {
     members: listMembers(teamInfo, goal?.project ?? ''),
     projectNames: listProjectNames(),
+    knownFolders: listKnownFolders(),
     openGoal,
     showChosenProject: showEverything,
   });

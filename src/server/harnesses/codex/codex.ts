@@ -31,6 +31,7 @@ import { dropEmptyFields, toStrictForm } from './strictForm.ts';
 const ANSWER_FORM_FILE = 'answer-form.json';
 const SEARCH_EFFORT = 'low';
 const RECOMMENDED_MODEL = 'recommended';
+const WAY_TO_ANSWER = 'Your answer is structured output.';
 const SIGNED_IN_WITH_PLAN = /logged in using chatgpt/i;
 const NOT_SIGNED_IN = /not logged in/i;
 const PLAN_LIMIT = /hit your (usage limit|spend cap)/i;
@@ -140,7 +141,10 @@ function describeTurn({ model, instructions, messages, tools }: ModelRequest): P
   const hasTools = tools.length > 0;
   return {
     arguments: [
-      ...describeCall(model.providerModelId, writeInstructions(instructions, tools)),
+      ...describeCall(
+        model.providerModelId,
+        writeInstructions(instructions, tools, WAY_TO_ANSWER),
+      ),
       '--web-search',
       'disabled',
       ...(hasTools ? ['--output-schema', ANSWER_FORM_FILE] : []),

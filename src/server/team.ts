@@ -29,6 +29,7 @@ export type TeamFiles = {
   standardRoles: LoadedRole<StandardRoleId>[];
   ownAgentLimits: RoleLimits;
   ownAgentInstructions: string;
+  folderRole: LoadedRole<'orchestrator'>;
 };
 
 const ROLE_IDS: StandardRoleId[] = ['orchestrator', 'business-analyst', 'writer', 'qa'];
@@ -98,6 +99,10 @@ export class Team {
     return ['writer', ...ownAgents.map(findOwnAgentId)];
   }
 
+  readFolderRole(): LoadedRole {
+    return this.#files.folderRole;
+  }
+
   findRole(roleId: RoleId, project: string): LoadedRole | null {
     return this.listRoles(project).find(({ id }) => id === roleId) ?? null;
   }
@@ -134,7 +139,19 @@ export function loadTeamFiles(folder: string): TeamFiles {
     ),
     ownAgentLimits: readRoleFile<RoleLimits>(folder, 'own-agent.json', limitsSchema),
     ownAgentInstructions: readFileSync(join(folder, 'own-agent.md'), 'utf8'),
+    folderRole: loadFolderRole(folder, roles),
   };
+}
+
+function loadFolderRole(
+  folder: string,
+  roles: AgentRole<StandardRoleId>[],
+): LoadedRole<'orchestrator'> {
+  const lead = roles.find(({ id }) => id === 'orchestrator');
+  if (!lead) throw new Error('team.json has no role "orchestrator"');
+  const limits = readRoleFile<RoleLimits>(folder, 'folder-work.json', limitsSchema);
+  const instructions = readFileSync(join(folder, 'folder-work.md'), 'utf8');
+  return addInstructions({ ...lead, ...limits, id: 'orchestrator' }, instructions);
 }
 
 export function describeTeamProblem(folder: string, error: unknown): string {

@@ -44,6 +44,15 @@ export function startProgram({ file, arguments: values, folder, variables }: Pro
   });
 }
 
+export function startCommand(command: string, folder: string) {
+  return spawn(command, {
+    shell: true,
+    cwd: folder,
+    env: readPassedVariables(),
+    windowsHide: true,
+  });
+}
+
 export function runToEnd(
   start: ProgramStart,
   signal: AbortSignal,

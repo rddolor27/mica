@@ -14,7 +14,7 @@
   container: action-form / inline-size;
 }
 
-.action-area:not([data-stage='newIdea'], [data-stage='working']) > form {
+.action-area:not([data-stage='newIdea'], [data-stage='working'], [data-stage='answered']) > form {
   padding: 22px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
@@ -27,7 +27,8 @@
     [data-stage='needsPlanApproval'],
     [data-stage='needsOwnerTask'],
     [data-stage='needsDocumentApproval'],
-    [data-stage='needsResultApproval']
+    [data-stage='needsResultApproval'],
+    [data-stage='needsPermission']
   )
   > form {
   border-color: var(--main-edge);
@@ -80,10 +81,8 @@
   text-align: center;
 }
 
-.action-area[data-stage='newIdea'] > form > label + .quiet {
-  margin: 14px 0 34px;
-  font-size: 1.1429rem;
-  text-align: center;
+.action-area[data-stage='newIdea'] .composer {
+  margin-top: 30px;
 }
 
 .action-area h2 {

@@ -26,6 +26,7 @@ import type { SettingsEditor } from './settingsEditor.ts';
 const MAX_BODY_BYTES = 500_000;
 const KEEP_ALIVE_MS = 25_000;
 const MAX_TEXT_LENGTH = 100_000;
+const MAX_PATH_LENGTH = 1000;
 const OTHER_SITES = ['cross-site', 'same-site'];
 
 const UNREAD_BY_PAGE: { [T in HarnessEvent['type']]?: (keyof EventDataByType[T])[] } = {
@@ -175,6 +176,35 @@ const newGoalSchema: ObjectSchema = {
   additionalProperties: false,
 };
 
+const folderWorkSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    text: { ...ownerText, minLength: 1 },
+    folder: { type: 'string', maxLength: MAX_PATH_LENGTH },
+  },
+  required: ['text', 'folder'],
+  additionalProperties: false,
+};
+
+const messageSchema: ObjectSchema = {
+  type: 'object',
+  properties: { text: { ...ownerText, minLength: 1 } },
+  required: ['text'],
+  additionalProperties: false,
+};
+
+const permissionSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    callId: { type: 'string', minLength: 1 },
+    allowed: { type: 'boolean' },
+    comment: ownerText,
+    coversFileChanges: { type: 'boolean' },
+  },
+  required: ['callId', 'allowed', 'comment', 'coversFileChanges'],
+  additionalProperties: false,
+};
+
 const leadModelSchema: ObjectSchema = {
   type: 'object',
   properties: { modelId: { type: 'string', minLength: 1 } },
@@ -298,6 +328,19 @@ function createAppCommands({
       },
     ],
     [
+      '/api/folder-work',
+      {
+        schema: folderWorkSchema,
+        run(body) {
+          const { text, folder } = body as { text: string; folder: string };
+          const started = flow.startFolderWork(text.trim(), folder);
+          return started.ok
+            ? { status: 201, body: { goalId: started.goalId } }
+            : { status: 400, body: { message: started.message } };
+        },
+      },
+    ],
+    [
       '/api/settings',
       { schema: settingsSchema, run: (body) => toWebReply(settingsEditor.save(body as Settings)) },
     ],
@@ -350,6 +393,31 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
             comment: string;
           };
           return flow.answerQuestions(goalId, callId, answers, comment);
+        },
+      },
+    ],
+    [
+      'message',
+      {
+        schema: messageSchema,
+        run(goalId, body) {
+          const { text } = body as { text: string };
+          return flow.sendMessage(goalId, text.trim());
+        },
+      },
+    ],
+    [
+      'permission',
+      {
+        schema: permissionSchema,
+        run(goalId, body) {
+          const { callId, allowed, comment, coversFileChanges } = body as {
+            callId: string;
+            allowed: boolean;
+            comment: string;
+            coversFileChanges: boolean;
+          };
+          return flow.answerPermission(goalId, callId, allowed, comment, coversFileChanges);
         },
       },
     ],

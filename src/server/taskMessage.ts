@@ -1,6 +1,7 @@
 import type { Answer, Finding, TaskKind, WebFinding } from '../shared/events.ts';
-import type { GoalView } from '../shared/goalView.ts';
+import type { FolderWork, GoalView } from '../shared/goalView.ts';
 import { findWorkTask, type WorkTask } from '../shared/work.ts';
+import { describeEarlierWork } from './folderWork/earlierWork.ts';
 import type { LoadedRole } from './team.ts';
 
 const BLOCK_NAMES = [
@@ -15,6 +16,7 @@ const BLOCK_NAMES = [
   'task',
   'document',
   'earlier_document',
+  'earlier_work',
 ] as const;
 
 type BlockName = (typeof BLOCK_NAMES)[number];
@@ -35,6 +37,7 @@ const TASKS: Record<TaskKind, string> = {
     'Change your document. Fix what QA found, or do what the correction asks, and leave everything else as it is.',
   checkDocument:
     'Follow "Checking a document". Compare the document with its task, and report every problem in it. The page is approved, so use it only to compare facts.',
+  workInFolder: 'Do what the owner wants now, in the folder that they chose. Then give your answer.',
 };
 
 export function buildTaskMessage(
@@ -58,8 +61,20 @@ function listInputs(
   team: LoadedRole[],
   planTaskId: string | null,
 ): (string | false | null)[] {
+  if (goal.folderWork) return listFolderInputs(goal, goal.folderWork);
   if (goal.work && planTaskId) return listDocumentInputs(goal, goal.work, taskKind, planTaskId);
   return taskKind === 'plan' ? listPlanInputs(goal, team) : listPageInputs(goal, taskKind);
+}
+
+function listFolderInputs(
+  { conversation }: GoalView,
+  { unansweredWords }: FolderWork,
+): (string | false)[] {
+  const earlierWork = describeEarlierWork(conversation, unansweredWords.length);
+  return [
+    earlierWork !== '' && wrap('earlier_work', earlierWork),
+    wrap('owner_words', unansweredWords.join('\n\n')),
+  ];
 }
 
 function listDocumentInputs(

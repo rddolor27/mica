@@ -1,5 +1,5 @@
 import type { AgentId } from './agents.ts';
-import type { RunEndReason, TaskKind } from './events.ts';
+import type { FolderAction, RunEndReason, TaskKind } from './events.ts';
 
 export type Activity =
   | 'resting'
@@ -29,6 +29,18 @@ const TOOL_STATES: Record<string, AgentState> = {
   report_check: { activity: 'checking', detail: 'Writing down what it found' },
   save_plan: { activity: 'writing', detail: 'Writing the plan' },
   save_document: { activity: 'writing', detail: 'Writing' },
+  list_files: { activity: 'reading', detail: 'Looking at the files' },
+  read_file: { activity: 'reading', detail: 'Reading a file' },
+  search_files: { activity: 'searching', detail: 'Searching in the files' },
+  change_file: { activity: 'writing', detail: 'Changing a file' },
+  write_file: { activity: 'writing', detail: 'Writing a file' },
+  run_command: { activity: 'writing', detail: 'Running a command' },
+  tell_owner: { activity: 'writing', detail: 'Writing to you' },
+};
+
+const ACTION_TOOLS: Record<FolderAction['kind'], string> = {
+  changeFile: 'change_file',
+  runCommand: 'run_command',
 };
 
 const FIRST_READING: Record<TaskKind, AgentState> = {
@@ -41,6 +53,7 @@ const FIRST_READING: Record<TaskKind, AgentState> = {
   writeDocument: { activity: 'reading', detail: 'Reading the inputs' },
   fixDocument: { activity: 'reading', detail: 'Reading what to change' },
   checkDocument: { activity: 'checking', detail: 'Comparing with the plan' },
+  workInFolder: { activity: 'reading', detail: 'Reading what you said' },
 };
 
 const FINISHED_DETAILS: Record<TaskKind, string> = {
@@ -53,6 +66,7 @@ const FINISHED_DETAILS: Record<TaskKind, string> = {
   writeDocument: 'Wrote the document',
   fixDocument: 'Changed the document',
   checkDocument: 'Checked the document',
+  workInFolder: 'Answered you',
 };
 
 export function describeModelWait(run: RunTask, turn: number): AgentState {
@@ -65,6 +79,10 @@ export function describeModelWait(run: RunTask, turn: number): AgentState {
 export function describeToolUse(run: RunTask, toolName: string): AgentState | undefined {
   const state = TOOL_STATES[toolName];
   return state && addTaskId(state, run);
+}
+
+export function describeAction(run: RunTask, { kind }: FolderAction): AgentState | undefined {
+  return describeToolUse(run, ACTION_TOOLS[kind]);
 }
 
 export function describeFinishedRun(

@@ -13,6 +13,7 @@ export type ToolContext = {
   goal: GoalView;
   planTaskId: string | null;
   runEvents: HarnessEvent[];
+  signal: AbortSignal;
   record(event: RunEvent): void;
   searchWeb(question: string): Promise<WebSearchOutcome>;
 };

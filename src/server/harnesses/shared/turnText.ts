@@ -23,12 +23,18 @@ export function readToolCalls(answer: unknown): ToolCall[] | null {
   return toolCalls.length > 0 ? toolCalls : null;
 }
 
-export function writeInstructions(instructions: string, tools: ToolDescription[]): string {
-  if (tools.length === 0) return instructions;
+export function writeInstructions(
+  instructions: string,
+  tools: ToolDescription[],
+  wayToAnswer: string,
+): string {
+  const [firstTool] = tools;
+  if (!firstTool) return instructions;
   return [
     instructions.trimEnd(),
-    '## How to use your tools',
-    'You cannot call your tools directly. The app calls them for you and sends you the result. Your answer is structured output with one field: the name of the tool, and in it the input for that tool. Give that answer at once, without any text before it.',
+    '## How you answer',
+    `You work step by step, and each answer is one step. ${wayToAnswer} It has one field: the name of the step you choose, and in it the input for that step, such as {"${firstTool.name}": {…}}. The app does the step on the computer of the owner and sends you the result. Then you choose the next step.`,
+    'All steps in this list work. Their names are fields of your answer and not tools, so calling one directly fails. Give your answer at once, without any text before it.',
     tools.map(({ name, description }) => `- \`${name}\`: ${description}`).join('\n'),
   ].join('\n\n');
 }

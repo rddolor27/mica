@@ -15,6 +15,15 @@ export const TOOL_NAMES: Record<TaskKind, string[]> = {
   writeDocument: ['search_web', 'save_document'],
   fixDocument: ['search_web', 'save_document'],
   checkDocument: ['report_check'],
+  workInFolder: [
+    'list_files',
+    'read_file',
+    'search_files',
+    'change_file',
+    'write_file',
+    'run_command',
+    'tell_owner',
+  ],
 };
 
 type PageTaskKind = 'understand' | 'write' | 'fix' | 'revise' | 'check' | 'plan';
@@ -39,6 +48,11 @@ export type NextStep =
 export function chooseNextStep(goal: GoalView): NextStep {
   if (goal.work) return chooseWorkStep(goal, goal.work);
   if (goal.openRuns.length > 0) return { kind: 'wait' };
+  if (goal.folderWork) {
+    return goal.folderWork.unansweredWords.length > 0
+      ? { kind: 'run', taskKind: 'workInFolder', agentId: 'orchestrator' }
+      : { kind: 'wait' };
+  }
   const taskKind = goal.isPageApproved ? choosePlanTask(goal) : choosePageTask(goal);
   if (taskKind) return { kind: 'run', taskKind, agentId: PAGE_TASK_ROLES[taskKind] };
   return goal.isPageApproved

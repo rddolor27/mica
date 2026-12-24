@@ -31,6 +31,7 @@ import {
 const EFFORT = 'medium';
 const SEARCH_EFFORT = 'low';
 const SEARCH_TOOL = 'WebSearch';
+const WAY_TO_ANSWER = 'You answer by calling `StructuredOutput`, the only tool you have.';
 const INSTRUCTIONS_FILE = 'instructions.md';
 const OWN_SETTINGS_OFF = [
   '--setting-sources',
@@ -105,8 +106,8 @@ function describeTurn({ model, instructions, messages, tools }: ModelRequest): P
       '',
       ...(tools.length > 0 ? ['--json-schema', JSON.stringify(answerForm)] : []),
     ],
-    input: writeConversation(messages),
-    files: { [INSTRUCTIONS_FILE]: writeInstructions(instructions, tools) },
+    input: [writeConversation(messages), ...(tools.length > 0 ? [WAY_TO_ANSWER] : [])].join('\n\n'),
+    files: { [INSTRUCTIONS_FILE]: writeInstructions(instructions, tools, WAY_TO_ANSWER) },
   };
 }
 

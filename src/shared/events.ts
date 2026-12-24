@@ -17,7 +17,8 @@ export type TaskKind =
   | 'plan'
   | 'writeDocument'
   | 'fixDocument'
-  | 'checkDocument';
+  | 'checkDocument'
+  | 'workInFolder';
 
 export type ApprovalSubject = 'requirements' | 'plan' | 'document' | 'result';
 
@@ -77,6 +78,25 @@ export type TaskDocument = {
   openPoints: string[];
 };
 
+export type DiffLine = { mark: 'same' | 'added' | 'removed' | 'gap'; text: string };
+
+export type FileChange = { path: string; isNew: boolean; lines: DiffLine[] };
+
+export type CommandRequest = { command: string; reason: string };
+
+export type FolderAction =
+  | ({ kind: 'changeFile' } & FileChange)
+  | ({ kind: 'runCommand' } & CommandRequest);
+
+export type FolderLook = { did: 'listed' | 'read' | 'searched'; target: string };
+
+export type FinishedCommand = {
+  command: string;
+  exitCode: number | null;
+  output: string;
+  problem: string | null;
+};
+
 export type ToolCall = { id: string; name: string; input: unknown };
 
 export type AssistantMessage = {
@@ -111,7 +131,7 @@ export type RunEndReason =
   | 'appError';
 
 export type EventDataByType = {
-  'goal.created': { text: string; project?: string };
+  'goal.created': { text: string; project?: string; folder?: string };
   'goal.paused': { reason: RunEndReason; message: string };
   'task.assigned': {
     toRoleId: RoleId;
@@ -173,6 +193,18 @@ export type EventDataByType = {
   'ownerTask.requested': { planTaskId: string };
   'task.leftOut': { planTaskId: string };
   'correction.withdrawn': { comment: string };
+  'folder.looked': FolderLook;
+  'permission.requested': { callId: string; action: FolderAction };
+  'permission.answered': {
+    callId: string;
+    allowed: boolean;
+    comment: string;
+    coversFileChanges: boolean;
+  };
+  'file.changed': FileChange;
+  'command.finished': FinishedCommand;
+  'owner.told': { text: string; workGoesOn: boolean };
+  'owner.wrote': { text: string };
   'run.ended': { reason: RunEndReason; message: string };
 };
 

@@ -1,8 +1,10 @@
 import { type AgentId, describeAgentCounts, nameAgent } from '../shared/agents.ts';
 import type { Finding, WebFinding } from '../shared/events.ts';
+import { describeAction } from '../shared/folderActions.ts';
 import type { ConversationItem, GoalView } from '../shared/goalView.ts';
 import type { PageChanges } from '../shared/pageChanges.ts';
 import { countOf, createElement, createWebLink, findElement, isInView } from './dom.ts';
+import { createChangeStep, createCommandStep, describeLook } from './folderWork/actionView.ts';
 import { createPortrait } from './office/portrait.ts';
 import { createFindingList } from './pageParts.ts';
 
@@ -128,6 +130,24 @@ function createConversationItem(item: ConversationItem): HTMLElement {
 
     case 'correctionWithdrawn':
       return createNote('You', `Took back this change: ${item.comment}`);
+
+    case 'folderLooked':
+      return createNote('Orchestrator', describeLook(item));
+
+    case 'fileChanged':
+      return createChangeStep(item);
+
+    case 'commandAllowed':
+      return createNote('You', `Allowed this command: ${item.command}`);
+
+    case 'commandFinished':
+      return createCommandStep(item);
+
+    case 'actionRefused':
+      return createNote('You', `Said no to this: ${describeAction(item.action)}. ${item.comment}`);
+
+    case 'ownerTold':
+      return createAgentMessage('orchestrator', createElement('p', { textContent: item.text }));
 
     case 'paused':
       return createNote('Paused', item.message);

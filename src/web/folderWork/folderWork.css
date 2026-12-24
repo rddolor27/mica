@@ -1,0 +1,85 @@
+.way-choice {
+  margin-top: 26px;
+  text-align: center;
+}
+
+.way-choice .choices {
+  justify-content: center;
+  margin-block: 0 14px;
+}
+
+.way-choice .quiet {
+  font-size: 1.0714rem;
+}
+
+form:has(.way-choice input[value='team']:checked) .folder-way,
+form:has(.way-choice input[value='folder']:checked) :is(.team-way, .project-fields) {
+  display: none;
+}
+
+.composer > .folder-field {
+  grid-area: 3 / 2 / 4 / 4;
+  margin: 0 8px 8px 4px;
+}
+
+.folder-field input {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-color: transparent;
+  background: var(--hover);
+  font: 400 0.8571rem/1.5 var(--mono);
+}
+
+.code-box {
+  max-height: 46vh;
+  padding: 12px 0;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--text);
+  font: 400 0.8571rem/1.6 var(--mono);
+  tab-size: 4;
+}
+
+.code-box:not(:has(> .diff-line)) {
+  padding-inline: 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.diff-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  min-height: 1lh;
+  padding-inline: 14px;
+  color: var(--quiet);
+}
+
+.diff-line[data-mark='added'] {
+  background: var(--main-tint);
+  color: var(--main);
+}
+
+.diff-line[data-mark='removed'] {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+
+.diff-line[data-mark='gap'] {
+  color: var(--faint);
+  font-style: italic;
+}
+
+.folder-step > summary {
+  cursor: pointer;
+}
+
+.folder-step > summary:hover {
+  color: var(--text);
+}
+
+.folder-step > .code-box {
+  margin-top: 8px;
+}

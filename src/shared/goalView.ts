@@ -8,6 +8,7 @@ import {
 } from './agents.ts';
 import {
   type AgentState,
+  describeAction,
   describeFailedRun,
   describeFinishedRun,
   describeModelWait,
@@ -18,7 +19,11 @@ import type {
   Answer,
   ApprovalSubject,
   EventDataByType,
+  FileChange,
   Finding,
+  FinishedCommand,
+  FolderAction,
+  FolderLook,
   HarnessEvent,
   Plan,
   Question,
@@ -77,6 +82,12 @@ export type ConversationItem =
     }
   | { kind: 'taskLeftOut'; planTaskId: string; title: string }
   | { kind: 'correctionWithdrawn'; comment: string }
+  | ({ kind: 'folderLooked' } & FolderLook)
+  | { kind: 'actionRefused'; action: FolderAction; comment: string }
+  | { kind: 'commandAllowed'; command: string }
+  | ({ kind: 'fileChanged' } & FileChange)
+  | ({ kind: 'commandFinished' } & FinishedCommand)
+  | { kind: 'ownerTold'; text: string }
   | { kind: 'paused'; message: string };
 
 export type Stage =
@@ -90,6 +101,8 @@ export type Stage =
   | 'needsDocumentApproval'
   | 'needsResultApproval'
   | 'finished'
+  | 'needsPermission'
+  | 'answered'
   | 'paused';
 
 export type OpenRun = {
@@ -106,9 +119,17 @@ type Cost = { costUsd: number; unconfirmedCostUsd: number };
 
 export type Spending = Cost & { openCallsMaxCostUsd: number };
 
+export type FolderWork = {
+  folder: string;
+  unansweredWords: string[];
+  openRequest: { callId: string; action: FolderAction } | null;
+  mayChangeFiles: boolean;
+};
+
 export type GoalView = {
   id: string;
   project: string;
+  folderWork: FolderWork | null;
   title: string;
   stage: Stage;
   pauseReason: RunEndReason | null;
@@ -181,6 +202,7 @@ function applyGoalChange(
         stage: 'paused',
         pauseReason: event.data.reason,
         pendingQuestions: null,
+        folderWork: goal.folderWork && { ...goal.folderWork, openRequest: null },
         agents: { ...goal.agents, orchestrator: endOpenRequest(goal.agents.orchestrator) },
         conversation: [...goal.conversation, { kind: 'paused', message: event.data.message }],
       };
@@ -483,6 +505,47 @@ function applyGoalChange(
       };
     }
 
+    case 'folder.looked':
+      return addToConversation(goal, { kind: 'folderLooked', ...event.data });
+
+    case 'permission.requested':
+      return withRunState(
+        { ...changeFolderWork(goal, { openRequest: event.data }), stage: 'needsPermission' },
+        event.runId,
+        () => ({ activity: 'needsOwner', detail: 'Needs your yes or no' }),
+      );
+
+    case 'permission.answered':
+      return applyPermissionAnswer(goal, event.runId, event.data);
+
+    case 'file.changed':
+      return addToConversation(goal, { kind: 'fileChanged', ...event.data });
+
+    case 'command.finished':
+      return addToConversation(goal, { kind: 'commandFinished', ...event.data });
+
+    case 'owner.told': {
+      const { text, workGoesOn } = event.data;
+      const told = addToConversation(goal, { kind: 'ownerTold', text });
+      return workGoesOn
+        ? told
+        : { ...changeFolderWork(told, { unansweredWords: [] }), stage: 'answered' };
+    }
+
+    case 'owner.wrote': {
+      const { text } = event.data;
+      const unansweredWords = [...(goal.folderWork?.unansweredWords ?? []), text];
+      return {
+        ...addToConversation(changeFolderWork(goal, { unansweredWords }), {
+          kind: 'ownerText',
+          text,
+        }),
+        stage: 'working',
+        ownerWords: [...goal.ownerWords, text],
+        agents: endProblems(goal),
+      };
+    }
+
     case 'run.ended': {
       const run = findRun(goal, event.runId);
       return run ? endRun(goal, run, event.data.reason) : goal;
@@ -494,6 +557,7 @@ export function needsOwner(goal: GoalView): boolean {
   return (
     goal.stage === 'needsAnswers' ||
     goal.stage === 'needsOwnerTask' ||
+    goal.stage === 'needsPermission' ||
     findOpenApproval(goal) !== null
   );
 }
@@ -526,7 +590,8 @@ export function findOpenCorrection(goal: GoalView): string | null {
   return goal.openCorrection ?? goal.openPlanCorrection ?? correctedTask?.openCorrection ?? null;
 }
 
-export function listAgentsOnGoal({ work, agentCounts }: GoalView): AgentId[] {
+export function listAgentsOnGoal({ folderWork, work, agentCounts }: GoalView): AgentId[] {
+  if (folderWork) return ['orchestrator'];
   if (!work) return ['orchestrator', 'business-analyst', 'qa'];
   return ['orchestrator', ...listAuthors(agentCounts), ...listAgentIds('qa', agentCounts.qa)];
 }
@@ -575,12 +640,15 @@ export function formatUsd(amountUsd: number): string {
 
 function createGoalView(
   id: string,
-  { text, project }: EventDataByType['goal.created'],
+  { text, project, folder }: EventDataByType['goal.created'],
   time: string,
 ): GoalView {
   return {
     id,
     project: project ?? FIRST_PROJECT,
+    folderWork: folder
+      ? { folder, unansweredWords: [text], openRequest: null, mayChangeFiles: false }
+      : null,
     title: shortenToTitle(text),
     stage: 'working',
     pauseReason: null,
@@ -611,6 +679,39 @@ function createGoalView(
     unconfirmedCostUsd: 0,
     costByDay: {},
   };
+}
+
+function addToConversation(goal: GoalView, item: ConversationItem): GoalView {
+  return { ...goal, conversation: [...goal.conversation, item] };
+}
+
+function changeFolderWork(goal: GoalView, change: Partial<FolderWork>): GoalView {
+  return { ...goal, folderWork: goal.folderWork && { ...goal.folderWork, ...change } };
+}
+
+function applyPermissionAnswer(
+  goal: GoalView,
+  runId: string | null,
+  { allowed, comment, coversFileChanges }: EventDataByType['permission.answered'],
+): GoalView {
+  const { openRequest = null, mayChangeFiles = false } = goal.folderWork ?? {};
+  if (!openRequest) return goal;
+  const { action } = openRequest;
+  const answered: GoalView = {
+    ...changeFolderWork(goal, {
+      openRequest: null,
+      mayChangeFiles: mayChangeFiles || coversFileChanges,
+    }),
+    stage: 'working',
+  };
+  if (!allowed) return addToConversation(answered, { kind: 'actionRefused', action, comment });
+  return withRunState(
+    action.kind === 'runCommand'
+      ? addToConversation(answered, { kind: 'commandAllowed', command: action.command })
+      : answered,
+    runId,
+    (run) => describeAction(run, action),
+  );
 }
 
 function findRun(goal: GoalView, runId: string | null): OpenRun | undefined {

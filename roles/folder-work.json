@@ -1,0 +1,7 @@
+{
+  "maxOutputTokens": 16000,
+  "maxTurns": 60,
+  "maxMinutes": 30,
+  "maxWebSearches": 0,
+  "maxAtOnce": 1
+}

@@ -1,6 +1,7 @@
 import { nameAgent } from '../shared/agents.ts';
-import type { Answer, ApprovalSubject, Plan, Question } from '../shared/events.ts';
+import type { Answer, ApprovalSubject, FolderAction, Plan, Question } from '../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../shared/events.ts';
+import { describeAction } from '../shared/folderActions.ts';
 import {
   findOpenApproval,
   findOpenCorrection,
@@ -13,11 +14,14 @@ import type { TeamMember } from '../shared/teamInfo.ts';
 import { findWorkTask, isAuthor, type WorkTask } from '../shared/work.ts';
 import {
   answerApproval,
+  answerPermission,
   answerQuestions,
   createGoal,
   deliverOwnerTask,
   leaveTaskOut,
   resumeGoal,
+  sendMessage,
+  startFolderWork,
   startPlan,
   startWork,
   stopGoal,
@@ -25,6 +29,8 @@ import {
 } from './commands.ts';
 import { createElement, findElement, isInView } from './dom.ts';
 import { forgetSentDraft, keepDraft, restoreDraft } from './drafts.ts';
+import { createActionView } from './folderWork/actionView.ts';
+import { createFolderField, createWayChoice, readChosenFolder } from './folderWork/wayFields.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
 import { createProjectFields, readChosenProject } from './projectFields.ts';
 import { openDocuments } from './talkTabs.ts';
@@ -40,6 +46,7 @@ const APPROVAL_TEXTS: Record<ApprovalSubject, { question: string; readFirst: str
 export type ActionAreaParts = {
   members: TeamMember[];
   projectNames: string[];
+  knownFolders: string[];
   openGoal(goalId: string): void;
   showChosenProject(): void;
 };
@@ -51,8 +58,9 @@ let microphone: Microphone | null = null;
 
 export function showActionArea(
   goal: GoalView | undefined,
-  { members, projectNames, openGoal, showChosenProject }: ActionAreaParts,
+  parts: ActionAreaParts,
 ): void {
+  const { members } = parts;
   const draftKey = goal ? createDraftKey(goal) : 'new idea';
   const key = goal?.stage === 'planned' ? `${draftKey}/${describeTeam(members)}` : draftKey;
   const container = findElement('action-area');
@@ -64,9 +72,7 @@ export function showActionArea(
     const hadFocus = container.contains(document.activeElement);
     const isReadingTheEnd = isInView(container);
     container.replaceChildren(
-      ...(goal
-        ? createActions(goal, members)
-        : [createNewIdeaForm(projectNames, openGoal, showChosenProject)]),
+      ...(goal ? createActions(goal, members) : [createNewIdeaForm(parts)]),
     );
     restoreDraft(draftKey, container);
     if (hadFocus) container.focus({ preventScroll: true });
@@ -85,9 +91,10 @@ function createDraftKey(goal: GoalView): string {
     goal.id,
     goal.stage,
     goal.pendingQuestions?.callId,
+    goal.folderWork?.openRequest?.callId,
     findOpenApproval(goal)?.version,
     goal.waitingTaskId,
-    goal.stage === 'paused' && goal.conversation.length,
+    (goal.stage === 'paused' || goal.stage === 'answered') && goal.conversation.length,
   ].join('/');
 }
 
@@ -110,6 +117,12 @@ function createActions(goal: GoalView, members: TeamMember[]): HTMLElement[] {
       return [createApprovalForm(goal)];
     case 'needsOwnerTask':
       return [createOwnerTaskForm(goal, findWorkTask(goal.work ?? [], goal.waitingTaskId))];
+    case 'needsPermission':
+      return goal.folderWork?.openRequest
+        ? [createPermissionForm(goal, goal.folderWork.openRequest)]
+        : [];
+    case 'answered':
+      return [createMessageForm(goal)];
     case 'paused':
       return [createPausedBar(goal)];
     case 'approved':
@@ -126,36 +139,89 @@ function createActions(goal: GoalView, members: TeamMember[]): HTMLElement[] {
   }
 }
 
-function createNewIdeaForm(
-  projectNames: string[],
-  openGoal: (goalId: string) => void,
-  showChosenProject: () => void,
-): HTMLElement {
+function createNewIdeaForm({
+  projectNames,
+  knownFolders,
+  openGoal,
+  showChosenProject,
+}: ActionAreaParts): HTMLElement {
   const input = createElement('textarea', {
     id: 'idea',
     rows: 3,
     required: true,
     placeholder: 'For example: I want a page where customers can book a cleaner...',
   });
-  return createForm(
+  const form = createForm(
     async () => {
       if (input.value.trim() === '') return { ok: false, message: 'Say what you want first.' };
+      const folder = readChosenFolder(form);
       const project = readChosenProject();
-      if (project === '') return { ok: false, message: 'Give the new project a name first.' };
-      const reply = await createGoal(input.value, project);
+      if (folder === null && project === '') {
+        return { ok: false, message: 'Give the new project a name first.' };
+      }
+      const reply = await (folder === null
+        ? createGoal(input.value, project)
+        : startFolderWork(input.value, folder));
       if (reply.ok) openGoal(reply.value.goalId);
       return reply;
     },
     createElement('label', { htmlFor: 'idea', textContent: 'What do you want?' }),
-    createElement('p', {
-      className: 'quiet',
-      textContent: 'Say it your own way. The business analyst turns it into requirements.',
-    }),
+    createWayChoice(),
     createComposer(
       input,
       createProjectFields(projectNames, showChosenProject),
+      createFolderField(knownFolders),
       createSubmitButton('Send'),
     ),
+  );
+  return form;
+}
+
+function createPermissionForm(
+  goal: GoalView,
+  { callId, action }: { callId: string; action: FolderAction },
+): HTMLElement {
+  const comment = createElement('textarea', { id: 'refusal', rows: 2 });
+  const answer = (allowed: boolean, coversFileChanges = false) =>
+    answerPermission(goal.id, callId, allowed, comment.value, coversFileChanges);
+  const typedText = {
+    input: comment,
+    warning: 'Not allowed yet, because you typed something. Press "No", or empty the box first.',
+  };
+  const allow = createCommandButton('Allow', () => answer(true), typedText);
+  allow.classList.add('button-main');
+  return createForm(
+    () => answer(false),
+    createElement('h2', {
+      textContent:
+        action.kind === 'runCommand'
+          ? 'May the agent run this command?'
+          : `May the agent ${describeAction(action)}?`,
+    }),
+    ...createActionView(action),
+    createButtonRow(
+      allow,
+      ...(action.kind === 'changeFile'
+        ? [createCommandButton('Allow all file changes here', () => answer(true, true), typedText)]
+        : []),
+      createCommandButton('Stop', () => stopGoal(goal.id)),
+    ),
+    createElement('label', { htmlFor: 'refusal', textContent: 'Or say no, and what to do instead' }),
+    createComposer(comment, createSubmitButton('No', 'quiet')),
+  );
+}
+
+function createMessageForm(goal: GoalView): HTMLElement {
+  const message = createElement('textarea', {
+    id: 'message',
+    rows: 2,
+    required: true,
+    ariaLabel: 'Your next message',
+    placeholder: 'Write back, or say what to do next',
+  });
+  return createForm(
+    () => sendMessage(goal.id, message.value),
+    createComposer(message, createSubmitButton('Send')),
   );
 }
 
@@ -365,14 +431,21 @@ function createPlanStarter(goal: GoalView): HTMLElement {
 
 function createPausedBar(goal: GoalView): HTMLElement {
   const failedTasks = goal.work?.filter(({ hasFailed }) => hasFailed) ?? [];
+  const message = createElement('textarea', {
+    id: 'message',
+    rows: 2,
+    ariaLabel: 'A message for the agent',
+    placeholder: 'You can say what should change before it goes on',
+  });
   return createForm(
-    () => resumeGoal(goal.id),
+    () => (message.value.trim() === '' ? resumeGoal(goal.id) : sendMessage(goal.id, message.value)),
     createElement(
       'div',
       { className: 'work-bar' },
       createElement('p', { textContent: describePause(goal) }),
       createSubmitButton('Continue'),
     ),
+    goal.folderWork !== null && createComposer(message),
     findOpenCorrection(goal) !== null &&
       createButtonRow(
         createCommandButton('Go back without your last change', () => withdrawCorrection(goal.id)),

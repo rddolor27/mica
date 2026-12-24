@@ -4,6 +4,20 @@ import { request } from './requests.ts';
 export const createGoal = (text: string, project: string) =>
   request<{ goalId: string }>('/api/goals', { text, project });
 
+export const startFolderWork = (text: string, folder: string) =>
+  request<{ goalId: string }>('/api/folder-work', { text, folder });
+
+export const sendMessage = (goalId: string, text: string) =>
+  request(`/api/goals/${goalId}/message`, { text });
+
+export const answerPermission = (
+  goalId: string,
+  callId: string,
+  allowed: boolean,
+  comment: string,
+  coversFileChanges: boolean,
+) => request(`/api/goals/${goalId}/permission`, { callId, allowed, comment, coversFileChanges });
+
 export const answerQuestions = (
   goalId: string,
   callId: string,

@@ -31,6 +31,7 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 17 | The owner can create agents, each with its own role | In every project ("global") or only in one ("local"), with a short form in Settings. See `.claude/docs/requirements/own-agents.md` |
 | 18 | Mica can download the engines when the owner asks for it | Each download needs the owner's yes. See `.claude/docs/requirements/install-engines.md` |
 | 19 | Mica has its own engine, on top of llama.cpp | It picks the model, starts by itself and stops without work. The other engines stay. See `.claude/docs/requirements/mica-engine.md` |
+| 20 | Mica's own harness can do what normal harnesses do | One agent works in a folder that the owner chooses, next to the team. What it may do alone and what it asks first are assumed until the owner confirms them. See `.claude/docs/requirements/folder-work.md` |
 
 ## The first job: idea to requirements
 

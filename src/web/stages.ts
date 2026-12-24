@@ -20,6 +20,8 @@ const STAGE_LABELS: Record<Stage, string> = {
   needsDocumentApproval: 'Needs your decision',
   needsResultApproval: 'Needs your approval',
   finished: 'Finished',
+  needsPermission: 'Needs your yes or no',
+  answered: 'Answered you',
   paused: 'Paused',
 };
 
