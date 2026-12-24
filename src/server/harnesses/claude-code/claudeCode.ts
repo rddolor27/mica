@@ -1,3 +1,4 @@
+import type { Usage } from '../../../shared/events.ts';
 import type {
   ModelErrorKind,
   ModelFailure,
@@ -11,6 +12,7 @@ import {
   cleanErrorDetail,
   isRecord,
   isRecordList,
+  isTokenCount,
   type JsonRecord,
   parseJson,
 } from '../../providers/shared/answerParts.ts';
@@ -146,7 +148,7 @@ function readReply(result: ProgramResult, facts: HarnessFacts): ModelReply {
   const finished = readFinishedTurn(parseJson(result.output), result, facts);
   if (!finished.ok) return finished;
   const { turn } = finished;
-  const usage = readClaudeUsage(turn.usage);
+  const usage = readTurnUsage(turn);
   if (!usage) return failAsUnreadable(facts, result);
   const toolCalls = readToolCalls(turn.structured_output) ?? [];
   const text = toolCalls.length > 0 ? '' : String(turn.result ?? '');
@@ -163,7 +165,7 @@ function readSearchReply(result: ProgramResult, facts: HarnessFacts): WebSearchR
   const events = result.output.trim().split('\n').map(parseJson).filter(isRecord);
   const finished = readFinishedTurn(events.at(-1), result, facts);
   if (!finished.ok) return finished;
-  const usage = readClaudeUsage(finished.turn.usage);
+  const usage = readTurnUsage(finished.turn);
   if (!usage) return failAsUnreadable(facts, result);
   const searches = events.map(({ tool_use_result: found }) => found).filter(isRecord);
   return {
@@ -172,6 +174,35 @@ function readSearchReply(result: ProgramResult, facts: HarnessFacts): WebSearchR
     problem: finished.turn.stop_reason === 'refusal' ? `${facts.label} refused to answer.` : null,
     searchCount: searches.length,
     usage,
+  };
+}
+
+function readTurnUsage({ modelUsage, usage }: JsonRecord): Usage | null {
+  const usages = isRecord(modelUsage) ? Object.values(modelUsage).map(readModelUsage) : [];
+  const [first, ...others] = usages.filter((found) => found !== null);
+  const isComplete = first !== undefined && others.length + 1 === usages.length;
+  return isComplete ? others.reduce(addUsage, first) : readClaudeUsage(usage);
+}
+
+function readModelUsage(usage: unknown): Usage | null {
+  if (!isRecord(usage)) return null;
+  const { inputTokens, outputTokens } = usage;
+  const cachedInputTokens = usage.cacheReadInputTokens;
+  const cacheWriteTokens = usage.cacheCreationInputTokens;
+  return isTokenCount(inputTokens) &&
+    isTokenCount(cachedInputTokens) &&
+    isTokenCount(cacheWriteTokens) &&
+    isTokenCount(outputTokens)
+    ? { inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens }
+    : null;
+}
+
+function addUsage(total: Usage, usage: Usage): Usage {
+  return {
+    inputTokens: total.inputTokens + usage.inputTokens,
+    cachedInputTokens: total.cachedInputTokens + usage.cachedInputTokens,
+    cacheWriteTokens: total.cacheWriteTokens + usage.cacheWriteTokens,
+    outputTokens: total.outputTokens + usage.outputTokens,
   };
 }
 
