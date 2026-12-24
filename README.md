@@ -79,7 +79,6 @@ If you use Claude Code or Codex, your agents can work through it. You need no AP
 - **The program only answers.** Its own tools, such as changing files or running commands, are off. Your approvals, the plan and QA work the same.
 - **Mica never sees your login.** It only asks the program if you are signed in. An account that pays for each use is not accepted, because Mica can't count that money.
 - **What your agents send** follows the privacy settings of that account.
-- **Codex was not tried with a real account yet.** It was built from the official documents.
 
 ## Use a model on this computer
 
@@ -98,7 +97,7 @@ Press the plus next to **Team**, or open **Settings**, then **Your agents**. Pre
 - **Name and what it does.** The orchestrator reads this when it decides who gets a task, so say it in one clear sentence.
 - **How it should work:** what it must always do, and what it must leave out. You can leave this empty.
 - **Where it works:** in every project, or only in one.
-- **Web search:** on or off. It works with Claude and OpenAI models, and with Claude Code.
+- **Web search:** on or off. It works with Claude and OpenAI models, and with Claude Code and Codex.
 - **Model:** each agent can have a different one.
 
 Each task of an agent ends in a document, and QA checks it. When you change or remove an agent, finished work stays as it is. Open work that needs a removed agent pauses and tells you.
@@ -124,7 +123,7 @@ Keep a copy of the `data/` folder before you go back to an older version of the 
 
 ## Web search
 
-With a Claude or OpenAI model, or with Claude Code, the business analyst can look up facts on the web, at most three times for each task. An agent of your own can do it up to five times, when you turn it on. You see each question, the answer and links to the sources. The app sends the question only, never your whole text. A search costs $0.01, plus the text the model reads, and it counts for your spending limits. With Claude Code it counts for your plan instead. The other models work without web search.
+With a Claude or OpenAI model, or with Claude Code or Codex, the business analyst can look up facts on the web, at most three times for each task. An agent of your own can do it up to five times, when you turn it on. You see each question, the answer and links to the sources. The app sends the question only, never your whole text. A search costs $0.01, plus the text the model reads, and it counts for your spending limits. With Claude Code and Codex it counts for your plan instead. The other models work without web search.
 
 ## Speak instead of typing
 

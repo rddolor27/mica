@@ -8,6 +8,7 @@
     "usesPlan": true,
     "contextTokens": 200000,
     "maxOutputTokens": 32000,
+    "webSearch": { "usdPerSearch": 0, "reservedInputTokens": 0 },
     "note": "Codex chooses the model that OpenAI recommends for your plan."
   }
 ]

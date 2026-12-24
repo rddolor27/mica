@@ -1,4 +1,3 @@
-import type { WebSource } from '../../../shared/events.ts';
 import type {
   ModelErrorKind,
   ModelFailure,
@@ -16,10 +15,10 @@ import {
   parseJson,
 } from '../../providers/shared/answerParts.ts';
 import { failAsServerError } from '../../providers/shared/chatFormat.ts';
-import { joinCitedText } from '../../providers/shared/citedText.ts';
 import type { HarnessConnection, HarnessFacts, SignIn } from '../harness.ts';
 import { failAsNotSignedIn } from '../shared/harnessFailures.ts';
 import type { ProgramRequest, ProgramResult } from '../shared/runProgram.ts';
+import { citeFoundPages, writeSearchInstructions } from '../shared/searchText.ts';
 import {
   createAnswerForm,
   readToolCalls,
@@ -95,9 +94,7 @@ function describeSearch(request: WebSearchRequest): ProgramRequest {
       SEARCH_TOOL,
     ],
     input: question,
-    files: {
-      [INSTRUCTIONS_FILE]: `${instructions.trimEnd()}\n\nSearch at most ${maxSearches} times. Write the full address of the source after each fact.\n`,
-    },
+    files: { [INSTRUCTIONS_FILE]: writeSearchInstructions(instructions, maxSearches) },
   };
 }
 
@@ -138,24 +135,18 @@ function readSearchReply(result: ProgramResult, facts: HarnessFacts): WebSearchR
   const usage = readClaudeUsage(finished.turn.usage);
   if (!usage) return failAsUnreadable(facts, result);
   const searches = events.map(({ tool_use_result: found }) => found).filter(isRecord);
-  const answer = String(finished.turn.result ?? '');
-  const sources = searches.flatMap(listFoundPages).filter(({ url }) => answer.includes(url));
   return {
     ok: true,
-    ...joinCitedText([{ text: answer, sources }]),
+    ...citeFoundPages(String(finished.turn.result ?? ''), searches.flatMap(listFoundPages)),
     problem: finished.turn.stop_reason === 'refusal' ? `${facts.label} refused to answer.` : null,
     searchCount: searches.length,
     usage,
   };
 }
 
-function listFoundPages({ results }: JsonRecord): WebSource[] {
+function listFoundPages({ results }: JsonRecord): JsonRecord[] {
   const pageLists = Array.isArray(results) ? results.filter(isRecord) : [];
-  return pageLists
-    .flatMap(({ content }) => (isRecordList(content) ? content : []))
-    .flatMap(({ title, url }) =>
-      typeof title === 'string' && typeof url === 'string' ? [{ title, url }] : [],
-    );
+  return pageLists.flatMap(({ content }) => (isRecordList(content) ? content : []));
 }
 
 function readFinishedTurn(

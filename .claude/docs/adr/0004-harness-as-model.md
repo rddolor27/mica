@@ -7,7 +7,7 @@
 
 ## Context
 
-Claude Code and Codex are harnesses: they have their own agent loop, tools and memory. Mica has these too, with approvals, limits, QA and an event log that the office reads. Both can't lead at the same time. The facts below were read in the official documents and in the source of Codex 0.180.0 on 24 December 2026. Claude Code 2.1.220 was tried on this computer.
+Claude Code and Codex are harnesses: they have their own agent loop, tools and memory. Mica has these too, with approvals, limits, QA and an event log that the office reads. Both can't lead at the same time. The facts below were read in the official documents and in the source of Codex 0.180.0 on 24 December 2026. Claude Code 2.1.220 and Codex 0.180.0 were tried on this computer.
 
 ## Options
 
@@ -31,7 +31,8 @@ Option 1 is proposed. A harness is one more model provider, so the rest of Mica 
 - **Easier:** the owner can use real models today, without an API key.
 - **Harder:** a new version of a program can change its options or its answers. Then its module needs a repair. The Check button shows it.
 - **Money:** Mica can't see how much of a plan is used. A program that is signed in with a paid account is refused.
-- **Codex** keeps one tool that can't be removed, for changing files. It may only read, and Mica throws away an answer when Codex tried to use a tool. A personal `AGENTS.md` in the settings of Codex is still read. Both are from its source and were not tried.
+- **Codex** keeps a small code tool that can't be removed, and it often tries to reach Mica's tools with it before it answers. That costs about two seconds. We asked it to read, change and create a file with this tool: all of it failed, because its shell is off and its sandbox may only read. So Mica accepts an answer after such a try, and throws the answer away when Codex used any other tool of its own. A personal `AGENTS.md` in the settings of Codex is still read. That is from its source and was not tried.
+- **Web search:** both programs return the list of pages that their search found. Mica only shows a source from that list.
 - **Rules can change.** The makers allow these programs to be used from scripts. None of the two pages speaks about our exact case. OpenAI recommends API keys for automatic work.
 - **To undo it:** delete `src/server/harnesses/` and the "Harnesses" part of Settings.
 

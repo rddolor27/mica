@@ -25,7 +25,7 @@ What their makers say, read on 24 December 2026:
 | Harness | State | Why |
 |---|---|---|
 | Claude Code | Built, and tried for real | One call for each answer, a fixed answer form, and its own tools can be turned off |
-| Codex | Built from its documents and source, version 0.180.0. Not tried for real | It is not on this computer |
+| Codex | Built, and tried for real with version 0.180.0 | The same as Claude Code. The owner asked to install it on 24 December 2026, and was already signed in |
 | OpenCode | Later | It can do it, but has no fixed answer form, and it may use accounts that pay for each use |
 | Grok Build, which replaced the Cursor program | Later | It is new, and important parts are not documented |
 | GitHub Copilot CLI | Later | Its answers are not documented. One real run would show them |
@@ -43,7 +43,7 @@ What their makers say, read on 24 December 2026:
 - [x] Stop ends the program and everything it started, within a second.
 - [x] When the plan is used up, or nobody is signed in, the work pauses and says why.
 - [x] No API key, login or email address reaches the program's input, the event log or the screen.
-- [ ] Codex does the same with a real account.
+- [x] Codex does the same with a real account, web search included.
 
 ## Out of scope
 
@@ -51,6 +51,6 @@ Letting a harness work with its own tools, such as changing files or running com
 
 ## Follow-ups for the owner
 
-- Codex, OpenCode, Grok Build and Copilot need a real run on this computer. Each one must be installed and signed in first.
+- OpenCode, Grok Build and Copilot need a real run on this computer. Each one must be installed and signed in first.
 - Mica is a public project. Using your own plan on your own computer is your choice. If Mica is ever offered to other people as a product, Anthropic asks for API keys instead: see its [legal page](https://code.claude.com/docs/en/legal-and-compliance).
 - The first lines of `.claude/CLAUDE.md` still say that Mica uses API keys for cloud models.
