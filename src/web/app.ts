@@ -65,7 +65,7 @@ function listProjectNames(): string[] {
 }
 
 function listKnownFolders(): string[] {
-  const folders = [...goals.values()].flatMap(({ folderWork }) => folderWork?.folder ?? []);
+  const folders = [...goals.values()].flatMap(({ soloWork }) => soloWork?.folder ?? []);
   return [...new Set(folders.toReversed())];
 }
 

@@ -1,5 +1,5 @@
 import { succeed, fail, type Tool, type ToolContext } from '../toolParts.ts';
-import { createAskingTool, type PreparedAction } from './askingTool.ts';
+import { createAskingTool, type PreparedAction } from '../soloWork/askingTool.ts';
 import { compareTexts, showNewText } from './fileDiff.ts';
 import { pathDescription } from './lookTools.ts';
 import { canHoldPlainText } from './readableFile.ts';
@@ -117,7 +117,7 @@ function createWriteFile(folder: string): Tool {
 }
 
 function prepareChange(
-  { record }: ToolContext,
+  { goal, record }: ToolContext,
   place: Place,
   file: TextFile,
   textBefore: string | null,
@@ -130,6 +130,7 @@ function prepareChange(
   };
   return {
     ok: true,
+    isFree: goal.soloWork?.mayChangeFiles,
     action: { kind: 'changeFile', ...change },
     async carryOut() {
       const written = await writeTextFile(place, file);

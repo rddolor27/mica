@@ -18,13 +18,14 @@ import {
 import type {
   Answer,
   ApprovalSubject,
+  AskedAction,
   EventDataByType,
   Finding,
   FinishedCommand,
-  FolderAction,
   FolderLook,
   HarnessEvent,
   NotesReading,
+  PageLook,
   Plan,
   Question,
   RequirementsPage,
@@ -34,12 +35,14 @@ import type {
   TaskKind,
   Understanding,
   Usage,
+  WebAction,
   WebFinding,
 } from './events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from './events.ts';
 import { findPageChanges, type PageChanges } from './pageChanges.ts';
 import { FIRST_PROJECT } from './projects.ts';
 import { addTokenEntry, countAnswer, type TokenEntry } from './tokenUsage.ts';
+import { readWebsite } from './webAddress.ts';
 import {
   changeWorkTask,
   createWork,
@@ -87,7 +90,9 @@ export type ConversationItem =
   | { kind: 'correctionWithdrawn'; comment: string }
   | ({ kind: 'notesRead' } & NotesReading)
   | ({ kind: 'folderLooked' } & FolderLook)
-  | { kind: 'actionRefused'; action: FolderAction; comment: string }
+  | ({ kind: 'webPageRead' } & PageLook)
+  | { kind: 'webActionAllowed'; action: WebAction }
+  | { kind: 'actionRefused'; action: AskedAction; comment: string }
   | { kind: 'commandAllowed'; command: string }
   | ({ kind: 'fileChanged'; changeId: string; isUndone: boolean } & SavedFileChange)
   | { kind: 'changeUndone'; path: string; isNew: boolean }
@@ -124,17 +129,18 @@ type Cost = { costUsd: number; unconfirmedCostUsd: number };
 
 export type Spending = Cost & { openCallsMaxCostUsd: number };
 
-export type FolderWork = {
-  folder: string;
+export type SoloWork = {
+  folder: string | null;
   unansweredWords: string[];
-  openRequest: { callId: string; action: FolderAction } | null;
+  openRequest: { callId: string; action: AskedAction } | null;
   mayChangeFiles: boolean;
+  allowedWebsites: string[];
 };
 
 export type GoalView = {
   id: string;
   project: string;
-  folderWork: FolderWork | null;
+  soloWork: SoloWork | null;
   title: string;
   stage: Stage;
   pauseReason: RunEndReason | null;
@@ -208,7 +214,7 @@ function applyGoalChange(
         stage: 'paused',
         pauseReason: event.data.reason,
         pendingQuestions: null,
-        folderWork: goal.folderWork && { ...goal.folderWork, openRequest: null },
+        soloWork: goal.soloWork && { ...goal.soloWork, openRequest: null },
         agents: { ...goal.agents, orchestrator: endOpenRequest(goal.agents.orchestrator) },
         conversation: [...goal.conversation, { kind: 'paused', message: event.data.message }],
       };
@@ -531,9 +537,12 @@ function applyGoalChange(
     case 'folder.looked':
       return addToConversation(goal, { kind: 'folderLooked', ...event.data });
 
+    case 'webPage.read':
+      return addToConversation(goal, { kind: 'webPageRead', ...event.data });
+
     case 'permission.requested':
       return withRunState(
-        { ...changeFolderWork(goal, { openRequest: event.data }), stage: 'needsPermission' },
+        { ...changeSoloWork(goal, { openRequest: event.data }), stage: 'needsPermission' },
         event.runId,
         () => ({ activity: 'needsOwner', detail: 'Needs your yes or no' }),
       );
@@ -567,14 +576,14 @@ function applyGoalChange(
       const told = addToConversation(goal, { kind: 'ownerTold', text });
       return workGoesOn
         ? told
-        : { ...changeFolderWork(told, { unansweredWords: [] }), stage: 'answered' };
+        : { ...changeSoloWork(told, { unansweredWords: [] }), stage: 'answered' };
     }
 
     case 'owner.wrote': {
       const { text } = event.data;
-      const unansweredWords = [...(goal.folderWork?.unansweredWords ?? []), text];
+      const unansweredWords = [...(goal.soloWork?.unansweredWords ?? []), text];
       return {
-        ...addToConversation(changeFolderWork(goal, { unansweredWords }), {
+        ...addToConversation(changeSoloWork(goal, { unansweredWords }), {
           kind: 'ownerText',
           text,
         }),
@@ -628,8 +637,8 @@ export function findOpenCorrection(goal: GoalView): string | null {
   return goal.openCorrection ?? goal.openPlanCorrection ?? correctedTask?.openCorrection ?? null;
 }
 
-export function listAgentsOnGoal({ folderWork, work, agentCounts }: GoalView): AgentId[] {
-  if (folderWork) return ['orchestrator'];
+export function listAgentsOnGoal({ soloWork, work, agentCounts }: GoalView): AgentId[] {
+  if (soloWork) return ['orchestrator'];
   if (!work) return ['orchestrator', 'business-analyst', 'qa'];
   return ['orchestrator', ...listAuthors(agentCounts), ...listAgentIds('qa', agentCounts.qa)];
 }
@@ -678,15 +687,22 @@ export function formatUsd(amountUsd: number): string {
 
 function createGoalView(
   id: string,
-  { text, project, folder }: EventDataByType['goal.created'],
+  { text, project, folder, isOnWeb }: EventDataByType['goal.created'],
   time: string,
 ): GoalView {
   return {
     id,
     project: project ?? FIRST_PROJECT,
-    folderWork: folder
-      ? { folder, unansweredWords: [text], openRequest: null, mayChangeFiles: false }
-      : null,
+    soloWork:
+      folder || isOnWeb
+        ? {
+            folder: folder ?? null,
+            unansweredWords: [text],
+            openRequest: null,
+            mayChangeFiles: false,
+            allowedWebsites: [],
+          }
+        : null,
     title: shortenToTitle(text),
     stage: 'working',
     pauseReason: null,
@@ -724,8 +740,8 @@ function addToConversation(goal: GoalView, item: ConversationItem): GoalView {
   return { ...goal, conversation: [...goal.conversation, item] };
 }
 
-function changeFolderWork(goal: GoalView, change: Partial<FolderWork>): GoalView {
-  return { ...goal, folderWork: goal.folderWork && { ...goal.folderWork, ...change } };
+function changeSoloWork(goal: GoalView, change: Partial<SoloWork>): GoalView {
+  return { ...goal, soloWork: goal.soloWork && { ...goal.soloWork, ...change } };
 }
 
 function applyPermissionAnswer(
@@ -733,24 +749,35 @@ function applyPermissionAnswer(
   runId: string | null,
   { allowed, comment, coversFileChanges }: EventDataByType['permission.answered'],
 ): GoalView {
-  const { openRequest = null, mayChangeFiles = false } = goal.folderWork ?? {};
-  if (!openRequest) return goal;
+  if (!goal.soloWork?.openRequest) return goal;
+  const { openRequest, mayChangeFiles, allowedWebsites } = goal.soloWork;
   const { action } = openRequest;
   const answered: GoalView = {
-    ...changeFolderWork(goal, {
+    ...changeSoloWork(goal, {
       openRequest: null,
       mayChangeFiles: mayChangeFiles || coversFileChanges,
+      allowedWebsites:
+        allowed && action.kind === 'openSite'
+          ? [...allowedWebsites, readWebsite(action.address)]
+          : allowedWebsites,
     }),
     stage: 'working',
   };
   if (!allowed) return addToConversation(answered, { kind: 'actionRefused', action, comment });
-  return withRunState(
-    action.kind === 'runCommand'
-      ? addToConversation(answered, { kind: 'commandAllowed', command: action.command })
-      : answered,
-    runId,
-    (run) => describeAction(run, action),
+  return withRunState(noteAllowedAction(answered, action), runId, (run) =>
+    describeAction(run, action),
   );
+}
+
+function noteAllowedAction(goal: GoalView, action: AskedAction): GoalView {
+  switch (action.kind) {
+    case 'changeFile':
+      return goal;
+    case 'runCommand':
+      return addToConversation(goal, { kind: 'commandAllowed', command: action.command });
+    default:
+      return addToConversation(goal, { kind: 'webActionAllowed', action });
+  }
 }
 
 function findRun(goal: GoalView, runId: string | null): OpenRun | undefined {

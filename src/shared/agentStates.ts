@@ -1,5 +1,5 @@
 import type { AgentId } from './agents.ts';
-import type { FolderAction, RunEndReason, TaskKind } from './events.ts';
+import type { AskedAction, RunEndReason, TaskKind } from './events.ts';
 
 export type Activity =
   | 'resting'
@@ -35,12 +35,21 @@ const TOOL_STATES: Record<string, AgentState> = {
   change_file: { activity: 'writing', detail: 'Changing a file' },
   write_file: { activity: 'writing', detail: 'Writing a file' },
   run_command: { activity: 'writing', detail: 'Running a command' },
+  open_page: { activity: 'reading', detail: 'Opening a web page' },
+  read_page: { activity: 'reading', detail: 'Reading a web page' },
+  scroll_page: { activity: 'reading', detail: 'Reading a web page' },
+  go_back: { activity: 'reading', detail: 'Going back a page' },
+  press: { activity: 'writing', detail: 'Pressing something on a web page' },
+  fill_in: { activity: 'writing', detail: 'Filling in a form' },
   tell_owner: { activity: 'writing', detail: 'Writing to you' },
 };
 
-const ACTION_TOOLS: Record<FolderAction['kind'], string> = {
+const ACTION_TOOLS: Record<AskedAction['kind'], string> = {
   changeFile: 'change_file',
   runCommand: 'run_command',
+  openSite: 'open_page',
+  press: 'press',
+  fillIn: 'fill_in',
 };
 
 const FIRST_READING: Record<TaskKind, AgentState> = {
@@ -54,6 +63,7 @@ const FIRST_READING: Record<TaskKind, AgentState> = {
   fixDocument: { activity: 'reading', detail: 'Reading what to change' },
   checkDocument: { activity: 'checking', detail: 'Comparing with the plan' },
   workInFolder: { activity: 'reading', detail: 'Reading what you said' },
+  workOnWeb: { activity: 'reading', detail: 'Reading what you said' },
 };
 
 const FINISHED_DETAILS: Record<TaskKind, string> = {
@@ -67,6 +77,7 @@ const FINISHED_DETAILS: Record<TaskKind, string> = {
   fixDocument: 'Changed the document',
   checkDocument: 'Checked the document',
   workInFolder: 'Answered you',
+  workOnWeb: 'Answered you',
 };
 
 export function describeModelWait(run: RunTask, turn: number): AgentState {
@@ -81,7 +92,7 @@ export function describeToolUse(run: RunTask, toolName: string): AgentState | un
   return state && addTaskId(state, run);
 }
 
-export function describeAction(run: RunTask, { kind }: FolderAction): AgentState | undefined {
+export function describeAction(run: RunTask, { kind }: AskedAction): AgentState | undefined {
   return describeToolUse(run, ACTION_TOOLS[kind]);
 }
 

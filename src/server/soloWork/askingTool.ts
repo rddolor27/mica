@@ -1,12 +1,12 @@
-import type { FolderAction } from '../../shared/events.ts';
+import type { AskedAction } from '../../shared/events.ts';
 import type { ToolDescription } from '../model.ts';
 import { redactSecrets } from '../secrets.ts';
 import { fail, type Tool, type ToolContext, type ToolOutcome } from '../toolParts.ts';
-import { describeUndo } from './undoChange.ts';
-import type { Refusal } from './workFolder.ts';
+import { describeUndo } from '../folderWork/undoChange.ts';
+import type { Refusal } from '../folderWork/workFolder.ts';
 
 export type PreparedAction =
-  | { ok: true; action: FolderAction; carryOut(): Promise<ToolOutcome> }
+  | { ok: true; action: AskedAction; isFree?: boolean; carryOut(): Promise<ToolOutcome> }
   | Refusal;
 
 export function createAskingTool(
@@ -25,10 +25,8 @@ export function createAskingTool(
       }
       const prepared = await prepare(input, context);
       if (!prepared.ok) return fail(prepared.message);
-      const { action, carryOut } = prepared;
-      if (action.kind === 'changeFile' && context.goal.folderWork?.mayChangeFiles) {
-        return carryOut();
-      }
+      const { action, isFree, carryOut } = prepared;
+      if (isFree) return carryOut();
       context.record({
         type: 'permission.requested',
         data: { callId: context.callId, action },
@@ -38,7 +36,7 @@ export function createAskingTool(
   };
 
   async function carryOutAskedAction(
-    askedAction: FolderAction | null,
+    askedAction: AskedAction | null,
     input: unknown,
     context: ToolContext,
   ): Promise<ToolOutcome> {
@@ -47,13 +45,13 @@ export function createAskingTool(
     return isSameAction(askedAction, prepared.action)
       ? prepared.carryOut()
       : fail(
-          'Not done. The file changed after the owner said yes, so that yes does not count anymore. Read the file again.',
+          'Not done. Something changed after the owner said yes, so that yes does not count anymore. Look again.',
         );
   }
 }
 
 function findRequest({ callId, runEvents }: ToolContext) {
-  let askedAction: FolderAction | null = null;
+  let askedAction: AskedAction | null = null;
   let answer: { allowed: boolean; comment: string } | null = null;
   const undoNews: string[] = [];
   for (const event of runEvents) {
@@ -72,7 +70,7 @@ function addNews(outcome: ToolOutcome, news: string[]): ToolOutcome {
     : outcome;
 }
 
-function isSameAction(askedAction: FolderAction | null, action: FolderAction): boolean {
+function isSameAction(askedAction: AskedAction | null, action: AskedAction): boolean {
   return JSON.stringify(askedAction) === redactSecrets(JSON.stringify(action));
 }
 

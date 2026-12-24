@@ -1,0 +1,31 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "files": [
+    {
+      "id": "program",
+      "what": "NOCA 0.0.2 from NVIDIA",
+      "url": "https://github.com/NVIDIA/NOCA/releases/download/v0.0.2/noca-controllers-windows-v0.0.2.zip",
+      "sizeBytes": 82556425,
+      "sha256": "73fd1a38102a38001b18d332de8462431d3c8d9b6a5e16d65efc35ea933c7843",
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://github.com/NVIDIA/NOCA/blob/v0.0.2/LICENSE",
+      "unpack": { "topFolders": 0 }
+    }
+  ],
+  "start": {
+    "program": "program/browser_controller.exe",
+    "arguments": [],
+    "variables": [
+      { "name": "NOCA_SERVICE_AUTH_PUBLIC_DOCS", "value": "false" },
+      { "name": "BROWSER_DISABLE_SECURITY", "value": "false" },
+      { "name": "BROWSER_BYPASS_CSP", "value": "false" },
+      { "name": "BROWSER_USE_LOG_LEVEL", "value": "ERROR" },
+      { "name": "BROWSER_USE_HIDE_CONSOLE", "value": "true" },
+      { "name": "BROWSER_USE_CLOUD_SYNC", "value": "false" },
+      { "name": "ANONYMIZED_TELEMETRY", "value": "false" }
+    ]
+  },
+  "sourceUrl": "https://github.com/NVIDIA/NOCA/releases/tag/v0.0.2",
+  "checkedOn": "2026-12-25"
+}

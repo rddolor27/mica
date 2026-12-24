@@ -12,8 +12,9 @@
   font-size: 1.0714rem;
 }
 
-form:has(.way-choice input[value='team']:checked) .folder-way,
-form:has(.way-choice input[value='folder']:checked) :is(.team-way, .project-fields) {
+form:has(.way-choice input[value='team']:checked) :is(.folder-way, .web-way),
+form:has(.way-choice input[value='folder']:checked) :is(.team-way, .project-fields, .web-way),
+form:has(.way-choice input[value='web']:checked) :is(.team-way, .project-fields, .folder-way) {
   display: none;
 }
 

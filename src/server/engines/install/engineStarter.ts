@@ -70,7 +70,7 @@ export class EngineStarter {
   }
 }
 
-function isPortTaken(address: string): Promise<boolean> {
+export function isPortTaken(address: string): Promise<boolean> {
   const { hostname, port } = new URL(address);
   return new Promise((resolve) => {
     const socket = connect({ host: hostname, port: Number(port), timeout: PORT_CHECK_LIMIT_MS });

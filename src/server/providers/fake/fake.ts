@@ -30,6 +30,7 @@ const NO_USAGE = { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, ou
 const PRETEND_SOURCE = { title: 'Example page', url: 'https://example.com/' };
 const UNCHECKABLE = 'It works well.';
 const EXAMPLE_FILE = 'mica-example.txt';
+const EXAMPLE_PAGE = 'https://example.com/';
 const PRETEND_QUESTION = { question: 'What does a real model look up here?' };
 
 const AUDIENCE_QUESTION: Question = {
@@ -186,6 +187,7 @@ function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {
 }
 
 function answerFromTemplate(request: ModelRequest): ModelReply {
+  if (offers(request, 'open_page')) return workOnWeb(request);
   if (offers(request, 'tell_owner')) return workInFolder(request);
   if (offers(request, 'save_plan')) return callTool('save_plan', makePlan(request));
   if (offers(request, 'save_document')) {
@@ -234,6 +236,24 @@ function workInFolder(request: ModelRequest): ModelReply {
           ],
           tellOwner(
             `This is the fake model. It looked at your folder, and asked to write ${EXAMPLE_FILE} and to run one command. A real model does what you asked.`,
+          ),
+        ],
+  );
+}
+
+function workOnWeb(request: ModelRequest): ModelReply {
+  const isFollowUp = readBlocks(request.messages, 'earlier_work').join().includes('You said: ');
+  return followSteps(
+    request,
+    isFollowUp
+      ? [['read_page', {}], tellOwner('This is the fake model. It read the page again.')]
+      : [
+          [
+            'open_page',
+            { address: EXAMPLE_PAGE, reason: 'It shows how the agent opens a website.' },
+          ],
+          tellOwner(
+            `This is the fake model. It asked to open ${EXAMPLE_PAGE} and read it. A real model does what you asked.`,
           ),
         ],
   );

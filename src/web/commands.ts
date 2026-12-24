@@ -7,6 +7,8 @@ export const createGoal = (text: string, project: string) =>
 export const startFolderWork = (text: string, folder: string) =>
   request<{ goalId: string }>('/api/folder-work', { text, folder });
 
+export const startWebWork = (text: string) => request<{ goalId: string }>('/api/web-work', { text });
+
 export const chooseFolder = (startFolder: string) =>
   request<{ folder: string | null }>('/api/choose-folder', { startFolder });
 

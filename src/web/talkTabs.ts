@@ -18,7 +18,7 @@ export function showTalkHeader(goal: GoalView | undefined): void {
   findElement('show-conversation').textContent = goal ? 'Conversation' : 'New idea';
   findElement('show-documents').hidden = !goal?.page;
   findElement('talk-path').hidden = !goal;
-  findElement('open-project').textContent = goal?.folderWork?.folder ?? goal?.project ?? '';
+  findElement('open-project').textContent = goal?.soloWork?.folder ?? goal?.project ?? '';
   findElement('open-title').textContent = goal?.title ?? '';
   if (goal?.id === shownGoalId) return;
   shownGoalId = goal?.id;

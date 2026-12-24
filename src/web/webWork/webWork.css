@@ -1,0 +1,23 @@
+.filled-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  max-height: 46vh;
+  overflow: auto;
+  margin-block: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.filled-fields > * {
+  margin: 0;
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.filled-fields dt {
+  color: var(--quiet);
+}
+
+.filled-fields dd {
+  white-space: pre-wrap;
+}

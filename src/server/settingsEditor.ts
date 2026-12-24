@@ -7,6 +7,7 @@ import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult } from './requirementsFlow.ts';
 import type { SettingsStore } from './settings.ts';
 import type { Team } from './team.ts';
+import type { NocaKit } from './webWork/noca/nocaKit.ts';
 
 export class SettingsEditor {
   readonly #settings: SettingsStore;
@@ -15,6 +16,7 @@ export class SettingsEditor {
   readonly #harnessDetector: HarnessDetector;
   readonly #team: Team;
   readonly #logoShelf: LogoShelf;
+  readonly #webKit: NocaKit;
 
   constructor(
     settings: SettingsStore,
@@ -23,6 +25,7 @@ export class SettingsEditor {
     harnessDetector: HarnessDetector,
     team: Team,
     logoShelf: LogoShelf,
+    webKit: NocaKit,
   ) {
     this.#settings = settings;
     this.#modelChooser = modelChooser;
@@ -30,6 +33,7 @@ export class SettingsEditor {
     this.#harnessDetector = harnessDetector;
     this.#team = team;
     this.#logoShelf = logoShelf;
+    this.#webKit = webKit;
   }
 
   async readInfo(): Promise<SettingsInfo> {
@@ -67,6 +71,7 @@ export class SettingsEditor {
       computer,
       engines,
       harnesses,
+      webKit: this.#webKit.readState(),
     };
   }
 

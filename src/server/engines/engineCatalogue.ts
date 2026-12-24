@@ -260,7 +260,7 @@ function readFacts(filePath: string): EngineFacts {
   return facts;
 }
 
-function readRecipeForThisComputer(filePath: string): InstallRecipe | null {
+export function readRecipeForThisComputer(filePath: string): InstallRecipe | null {
   if (!existsSync(filePath)) return null;
   const recipe = readChecked(filePath, recipeSchema) as InstallRecipe;
   requireSafeAddresses(filePath, recipe.files);

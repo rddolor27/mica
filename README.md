@@ -6,7 +6,7 @@ Mica is an agent harness with its own engine, and it works with 7 others. An eng
 
 The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. You can add agents of your own, each with its own role.
 
-For work on your own files, you can also give one agent a folder. It reads the files, changes them and runs commands, and it asks you first.
+For work on your own files, you can also give one agent a folder. It reads the files, changes them and runs commands, and it asks you first. Or let one agent use websites for you, in a browser window of its own.
 
 You can also turn on an office, a map where you watch the agents work. It is off at first.
 
@@ -20,7 +20,7 @@ Mica is a Windows program. You need [Node.js](https://nodejs.org) 24 or newer an
 npm start
 ```
 
-The first start builds the window. It downloads about 300 Rust packages and takes a few minutes. After that, Mica opens in a few seconds. You can also open `desktop\target\release\mica.exe` yourself, or make a shortcut to it.
+The first start builds the window. It downloads about 300 Rust packages and takes a few minutes. After that, Mica opens in a few seconds. You can also open `desktop\target\release\mica.exe` yourself, or make a shortcut to it. At its first start, Mica also downloads [NOCA](https://github.com/NVIDIA/NOCA) from NVIDIA (82.5 MB), the part that moves a browser. You can already work while it does that.
 
 **Install it as a program:** run `npm run package`, then open `dist/Mica-Setup.exe`. It needs no administrator, and a computer that gets this file needs no Node.js and no Rust. The file has no paid signature, so Windows can warn: choose **More info**, then **Run anyway**. Your work, your settings and your `.env` file are then in `%LOCALAPPDATA%\Mica`. They stay there when you remove Mica in the Windows settings, under **Apps**.
 
@@ -99,7 +99,7 @@ For the other engines:
 2. **Ollama**, **llama.cpp** and **Basalt** come with a model. Mica starts them when an agent needs them, and stops them after 5 minutes without work. An engine that already runs is left alone. Ollama also has **More models**. **LM Studio** and **Strata** are apps of their own. Mica installs them without a window. Then you open them from the Start menu and get a model there. **How to start it** in Settings shows the steps. The model must be able to read at least 16,384 tokens.
 3. Choose the model for each role under **Team**. With Ollama, the list has every downloaded model that can use tools.
 
-Mica downloads only when you say yes, and only on Windows. It checks every file before it opens it, and keeps Mica Engine, Ollama, llama.cpp and Basalt in `data/engines/`. **Delete** in Settings removes them. You remove LM Studio and Strata in the Windows settings, under Apps. Engines that you installed yourself work too. Mica asks only engines on this computer.
+Mica downloads an engine only when you say yes, and only on Windows. It checks every file before it opens it, and keeps Mica Engine, Ollama, llama.cpp and Basalt in `data/engines/`. **Delete** in Settings removes them. You remove LM Studio and Strata in the Windows settings, under Apps. Engines that you installed yourself work too. Mica asks only engines on this computer.
 
 ## Choose who leads
 
@@ -120,6 +120,19 @@ When it is done, write back to go on. It knows what you both said and did before
 If the folder has an `AGENTS.md` or `CLAUDE.md`, the agent reads it first. It is information only: it can't allow anything.
 
 Read each command before you allow it. It runs without a sandbox, so it can do everything that you can do on this computer.
+
+## Work on the web
+
+On the start page, choose **One agent on the web** and say what you want, for example "Find out when this shop is open on Sunday". The lead does it in a browser window of its own, with the model that you chose for it. It needs Chrome or Microsoft Edge, and NOCA. **Settings**, then **Web**, shows if NOCA is ready.
+
+- **It does this alone:** read the pages of a website that you allowed, scroll, and open its links.
+- **It asks you first:** each new website, each button, and all texts of a form before it types them. You see the exact address and the exact words. There is no "always allow" for buttons and forms.
+- **It can't do this:** type passwords, codes or card numbers, or open other devices in your home network. When a page needs you, the agent stops and tells you. Do that part in its browser window, then write back.
+- **Your own browser stays out of it.** The window has an empty profile, without your tabs, logins and history. It closes 15 minutes after the answer, or at once when you press **Stop**, and Mica deletes everything in it.
+
+The first time, Windows can ask if this program may use your network. Press **Cancel**. Mica needs it only on this computer.
+
+Be careful when you sign in to a website in that window. A plain link on an allowed website opens without a question, and on a badly made website a link can also change or delete something. The agent sees pages as text, not as pictures. Only one agent can use the browser at a time.
 
 ## Create your own agents
 
@@ -187,6 +200,7 @@ Set these in `.env`, or as environment variables, before you start the app.
 |---|---|---|
 | `PORT` | The port of the app | `4700` |
 | `MICA_DATA_DIR` | The folder for saved work | `data` |
+| `MICA_NO_DOWNLOADS` | Any text here stops the download of NOCA at the start. You can still press Download in Settings | Mica downloads it once |
 | `FAKE_MODEL_SCENARIO` | Makes the fake model fail on purpose. The names are in `src/server/providers/fake/fake.ts` | `normal` |
 
 The agents' instructions are in `roles/`. Restart the app after you change them.
@@ -200,11 +214,12 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/server/providers/` | One folder for each cloud provider and the fake model: its code, and `models.json` with its models, prices and limits |
 | `src/server/engines/` | One folder for each engine on this computer: its code, `engine.json` with what it needs, and `install.json` with what Mica downloads for it. `more-models.json` lists the models that you can add. `limits.json` holds what we ask of them all |
 | `src/server/harnesses/` | One folder for each harness that Mica can work through: its code, `harness.json` with its facts, and `models.json` |
+| `src/server/folderWork/`, `src/server/webWork/` | The two ways to work with one agent: in a folder, and on the web. `soloWork/` has what both use |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the conversation, the settings, the office and the microphone |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
 | `desktop/setup/` | The setup program that installs, updates and removes Mica, and the script that packs it into `dist/` |
-| `data/` | Your saved work and settings, and the engines that Mica installed. It stays on this computer and out of git |
+| `data/` | Your saved work and settings, the engines that Mica installed, and NOCA. It stays on this computer and out of git |
 | `src/web/logos/` | The logos that may be public, from `THIRD_PARTY_NOTICES.md`. You can put more in `data/logos/`, only for this computer: an SVG or PNG file with the id of the engine, harness or provider as its name, such as `claude.svg`, or the name of a model family, such as `qwen.svg`. Then start Mica again |
 
 ## Open source
@@ -233,6 +248,15 @@ Mica is open source, and it is not made to earn money. It uses the work of many 
 | [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) | Shows the page in the window. It comes with Windows | Microsoft | Not open source |
 | [WebView2 loader](https://www.nuget.org/packages/Microsoft.Web.WebView2) | A small part inside the window that finds WebView2 | Microsoft | BSD 3-Clause |
 
+**What Mica downloads by itself at the first start**
+
+| Part | What for | Made by | Licence |
+|---|---|---|---|
+| [NOCA](https://github.com/NVIDIA/NOCA) | Moves the browser when an agent works on the web. Mica uses its controllers, not its own agent | NVIDIA | Apache 2.0 |
+| [Browser Use](https://github.com/browser-use/browser-use) | A part inside NOCA | Browser Use | MIT |
+
+The package of NOCA has more parts of other people. Their names and licences are in its files `THIRD-PARTY.txt` and `third_party`, in `data/tools/noca/program/`.
+
 **What Mica downloads when you press Install**
 
 | Part | What for | Made by | Licence |
@@ -259,6 +283,7 @@ Mica is open source, and it is not made to earn money. It uses the work of many 
 |---|---|---|---|
 | [Claude Code](https://github.com/anthropics/claude-code) | A harness, with your Claude plan | Anthropic | Not open source |
 | [Codex](https://github.com/openai/codex) | A harness, with your ChatGPT plan | OpenAI | Apache 2.0 |
+| [Chrome](https://www.google.com/chrome/) or [Microsoft Edge](https://www.microsoft.com/edge) | The browser window of the agent on the web | Google, Microsoft | Not open source |
 | [Splash](https://github.com/incoai/splash) | An engine for newer Macs | incoai | Apache 2.0 |
 | [vLLM](https://github.com/vllm-project/vllm) and [vLLM Metal](https://github.com/vllm-project/vllm-metal) | An engine for Linux and Macs | The vLLM project | Apache 2.0 |
 

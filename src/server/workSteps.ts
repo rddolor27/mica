@@ -24,6 +24,15 @@ export const TOOL_NAMES: Record<TaskKind, string[]> = {
     'run_command',
     'tell_owner',
   ],
+  workOnWeb: [
+    'open_page',
+    'read_page',
+    'scroll_page',
+    'go_back',
+    'press',
+    'fill_in',
+    'tell_owner',
+  ],
 };
 
 type PageTaskKind = 'understand' | 'write' | 'fix' | 'revise' | 'check' | 'plan';
@@ -48,9 +57,11 @@ export type NextStep =
 export function chooseNextStep(goal: GoalView): NextStep {
   if (goal.work) return chooseWorkStep(goal, goal.work);
   if (goal.openRuns.length > 0) return { kind: 'wait' };
-  if (goal.folderWork) {
-    return goal.folderWork.unansweredWords.length > 0
-      ? { kind: 'run', taskKind: 'workInFolder', agentId: 'orchestrator' }
+  if (goal.soloWork) {
+    const { folder, unansweredWords } = goal.soloWork;
+    const taskKind = folder === null ? 'workOnWeb' : 'workInFolder';
+    return unansweredWords.length > 0
+      ? { kind: 'run', taskKind, agentId: 'orchestrator' }
       : { kind: 'wait' };
   }
   const taskKind = goal.isPageApproved ? choosePlanTask(goal) : choosePageTask(goal);

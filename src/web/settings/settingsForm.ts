@@ -9,6 +9,7 @@ import { createOwnAgentList } from './ownAgentList.ts';
 import { createProviderList } from './providerList.ts';
 import { saveSettings } from './settingsRequests.ts';
 import { createSwitchRow } from './switchRow.ts';
+import { createWebKitList } from './webKitList.ts';
 
 const MODELS_TEXT =
   'The team uses a new model from its next task. A task that has already started keeps its model.';
@@ -21,6 +22,8 @@ const HARNESSES_TEXT =
   'Mica can also work through another harness on this computer, with the account that you are signed in to there. You need no API key. The work counts for the limits of your plan there, and not for the spending limits here.';
 const CONNECTIONS_TEXT =
   'A check sends one very short message to the cheapest model. With a cloud model it may cost a tiny amount. That amount is not in your spending totals.';
+const WEB_TEXT =
+  'One agent can use websites for you, in a browser window of its own. Choose "One agent on the web" when you start something new. The first time, Windows can ask if this program may use your network. Press Cancel there: Mica needs it only on this computer.';
 
 const AGENTS_TEXT =
   'Give an agent a role, and the orchestrator gives it the tasks that fit. Each task ends in a document, and QA checks it.';
@@ -28,7 +31,7 @@ const AGENTS_TEXT =
 const OFFICE_TEXT =
   'The office is a map where you can watch your team. Every project is a building, and every idea is a floor.';
 
-export type SectionId = 'engines' | 'harnesses' | 'cloud' | 'team' | 'agents' | 'limits' | 'office';
+export type SectionId = 'engines' | 'harnesses' | 'cloud' | 'web' | 'team' | 'agents' | 'limits' | 'office';
 
 export type SettingsForm = { element: HTMLElement; canClose(): boolean };
 
@@ -72,6 +75,7 @@ export function createSettingsForm(
     ),
     createSection('harnesses', 'Harnesses', HARNESSES_TEXT, createHarnessList(info.harnesses)),
     createSection('cloud', 'Cloud models', CONNECTIONS_TEXT, createProviderList(otherProviders)),
+    createSection('web', 'Web', WEB_TEXT, createWebKitList(info.webKit)),
     createSection(
       'team',
       'Team',

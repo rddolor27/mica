@@ -1,6 +1,6 @@
 import { type AgentId, describeAgentCounts, nameAgent } from '../shared/agents.ts';
 import type { Finding, WebFinding } from '../shared/events.ts';
-import { describeAction } from '../shared/folderActions.ts';
+import { describeAction } from '../shared/askedActions.ts';
 import type { ConversationItem, GoalView } from '../shared/goalView.ts';
 import type { PageChanges } from '../shared/pageChanges.ts';
 import { countOf, createElement, createWebLink, findElement, isInView } from './dom.ts';
@@ -12,6 +12,7 @@ import {
 import { createUndoableChange, showUndoButtons } from './folderWork/undoButtons.ts';
 import { createPortrait } from './office/portrait.ts';
 import { createFindingList } from './pageParts.ts';
+import { describeAllowedWebAction } from './webWork/webActionView.ts';
 
 let shownGoalId: string | null = null;
 let shownCount = 0;
@@ -160,6 +161,12 @@ function createConversationItem(goalId: string, item: ConversationItem): HTMLEle
 
     case 'commandFinished':
       return createCommandStep(item);
+
+    case 'webPageRead':
+      return createNote('Orchestrator', `Read ${item.title || 'a page'} (${item.address}).`);
+
+    case 'webActionAllowed':
+      return createNote('You', describeAllowedWebAction(item.action));
 
     case 'actionRefused':
       return createNote('You', `Said no to this: ${describeAction(item.action)}. ${item.comment}`);

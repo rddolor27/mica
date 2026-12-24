@@ -25,6 +25,9 @@ import {
   Team,
 } from './team.ts';
 import { createWebServer } from './web.ts';
+import { NocaKit } from './webWork/noca/nocaKit.ts';
+import { WebBrowser } from './webWork/webBrowser.ts';
+import { createWebTools } from './webWork/webTools.ts';
 
 const projectFolder = resolve(import.meta.dirname, '../..');
 
@@ -77,13 +80,17 @@ export async function startServer(): Promise<RunningServer> {
   );
   const team = new Team(teamFiles, () => settings.read().ownAgents);
   const log = startOrExplain(() => new EventLog(databasePath), explainSavedWork);
+  const webKit = new NocaKit(join(dataFolder, 'tools'));
+  const webBrowser = new WebBrowser(webKit, join(dataFolder, 'web-sessions'));
   const flow = new RequirementsFlow(
     log,
     team,
     modelChooser,
     () => settings.read().limits,
     searchInstructions,
+    { browser: webBrowser, tools: createWebTools(webBrowser, port) },
   );
+  log.subscribe((event) => webBrowser.followWork(event));
   startOrExplain(() => flow.loadSavedGoals(), explainSavedWork);
 
   const server = createWebServer({
@@ -102,8 +109,10 @@ export async function startServer(): Promise<RunningServer> {
       harnessDetector,
       team,
       logoShelf,
+      webKit,
     ),
     folderPicker: new FolderPicker(),
+    webKit,
     readTeamInfo,
   });
   server.listen(port, '127.0.0.1');
@@ -111,6 +120,7 @@ export async function startServer(): Promise<RunningServer> {
     if (error.code !== 'EADDRINUSE') throw error;
     stopWithProblem(`Port ${port} is already in use. The app may already be open.`);
   });
+  if (process.env.MICA_NO_DOWNLOADS === undefined) webKit.installIfMissing();
   return { url: `http://localhost:${port}`, followTeam };
 
   function followTeam(showChange: (isWorking: boolean) => void): void {

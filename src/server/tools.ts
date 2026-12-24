@@ -11,7 +11,6 @@ import { collectQuotableWords, type GoalView } from '../shared/goalView.ts';
 import { splitAtSources } from '../shared/webSources.ts';
 import { findWorkTask } from '../shared/work.ts';
 import { saveDocument } from './documentTool.ts';
-import { createFolderTools } from './folderWork/folderTools.ts';
 import { createSavePlan } from './planTool.ts';
 import type { JsonSchema } from './schema.ts';
 import { describeOwnerAnswer, describeWebFindings } from './taskMessage.ts';
@@ -313,7 +312,7 @@ const reportCheck: Tool = {
   },
 };
 
-export function createTools(authorIds: AuthorId[], folder: string | null): Tool[] {
+export function createTools(authorIds: AuthorId[], soloTools: Tool[]): Tool[] {
   return [
     searchTheWeb,
     shareUnderstanding,
@@ -323,7 +322,7 @@ export function createTools(authorIds: AuthorId[], folder: string | null): Tool[
     reportCheck,
     createSavePlan(authorIds),
     saveDocument,
-    ...(folder ? createFolderTools(folder) : []),
+    ...soloTools,
   ];
 }
 

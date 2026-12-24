@@ -25,9 +25,10 @@ import {
   findOpenCorrection,
   type GoalView,
   type OpenRun,
+  type SoloWork,
 } from '../shared/goalView.ts';
 import { findFileChange, findUndoProblem } from '../shared/fileUndo.ts';
-import { MAX_PROJECT_NAME_LENGTH } from '../shared/projects.ts';
+import { MAX_PROJECT_NAME_LENGTH, WEB_PROJECT } from '../shared/projects.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
 import {
   countAgentsNeeded,
@@ -49,14 +50,16 @@ import { findLimitProblem } from './cost.ts';
 import { MAX_DOCUMENT_CHARACTERS } from './documentTool.ts';
 import type { EventLog } from './eventLog.ts';
 import { readFolderNotes } from './folderWork/folderNotes.ts';
+import { createFolderTools } from './folderWork/folderTools.ts';
 import { undoChange } from './folderWork/undoChange.ts';
-import { findWorkFolder, type Refusal } from './folderWork/workFolder.ts';
+import { findWorkFolder, refuse, type Refusal } from './folderWork/workFolder.ts';
 import { doesOneJobAtATime, type ChosenModel, type ModelChooser } from './modelChooser.ts';
 import { buildTaskMessage } from './taskMessage.ts';
 import type { LoadedRole, Team } from './team.ts';
-import type { RunEvent } from './toolParts.ts';
+import type { RunEvent, Tool } from './toolParts.ts';
 import { createTools } from './tools.ts';
 import { canSearchWeb } from './webSearch.ts';
+import type { WebBrowser } from './webWork/webBrowser.ts';
 import { chooseNextStep, TOOL_NAMES, type RunStep } from './workSteps.ts';
 
 const CALL_ENDINGS: HarnessEvent['type'][] = [
@@ -71,6 +74,8 @@ export type CommandResult = { ok: true } | { ok: false; message: string };
 
 export type TaskChoice = { planTaskId: string; doer: TaskDoer };
 
+export type WebWork = { browser: WebBrowser; tools: Tool[] };
+
 type FinishedRun = { runId: string; outcome: RunOutcome };
 
 export class RequirementsFlow {
@@ -79,6 +84,7 @@ export class RequirementsFlow {
   readonly #modelChooser: ModelChooser;
   readonly #readLimits: () => SpendingLimits;
   readonly #searchInstructions: string;
+  readonly #webWork: WebWork;
   readonly #goals = new Map<string, GoalView>();
   readonly #stopControls = new Map<string, AbortController>();
 
@@ -88,12 +94,14 @@ export class RequirementsFlow {
     modelChooser: ModelChooser,
     readLimits: () => SpendingLimits,
     searchInstructions: string,
+    webWork: WebWork,
   ) {
     this.#log = log;
     this.#team = team;
     this.#modelChooser = modelChooser;
     this.#readLimits = readLimits;
     this.#searchInstructions = searchInstructions;
+    this.#webWork = webWork;
     log.subscribe((event) => {
       this.#goals.set(event.goalId, applyEvent(this.#goals.get(event.goalId), event));
     });
@@ -133,9 +141,21 @@ export class RequirementsFlow {
     return { ok: true, goalId };
   }
 
+  startWebWork(text: string): { ok: true; goalId: string } | Refusal {
+    const problem = this.#webWork.browser.findStartProblem();
+    if (problem !== null) return refuse(problem);
+    const goalId = randomUUID();
+    this.#recordOwnerStep(goalId, {
+      type: 'goal.created',
+      data: { text, project: WEB_PROJECT, isOnWeb: true },
+    });
+    this.#letTeamWork(goalId);
+    return { ok: true, goalId };
+  }
+
   sendMessage(goalId: string, text: string): CommandResult {
     const goal = this.#goals.get(goalId);
-    if (!goal?.folderWork) return reject('Only an agent in a folder takes messages.');
+    if (!goal?.soloWork) return reject('Only an agent that works alone takes messages.');
     if (goal.stage !== 'answered' && goal.stage !== 'paused') {
       return reject('The agent is still working. Press Stop first.');
     }
@@ -152,7 +172,7 @@ export class RequirementsFlow {
     coversFileChanges: boolean,
   ): CommandResult {
     const goal = this.#goals.get(goalId);
-    const openRequest = goal?.folderWork?.openRequest;
+    const openRequest = goal?.soloWork?.openRequest;
     if (!goal || openRequest?.callId !== callId) {
       return reject('The agent does not wait for this answer anymore.');
     }
@@ -175,10 +195,11 @@ export class RequirementsFlow {
   undoFileChange(goalId: string, changeId: string): CommandResult {
     const goal = this.#goals.get(goalId);
     const change = goal && findFileChange(goal, changeId);
-    if (!goal?.folderWork || !change) return reject('This work has no such change.');
+    const folder = goal?.soloWork?.folder;
+    if (!goal || !folder || !change) return reject('This work has no such change.');
     const problem = findUndoProblem(goal, change);
     if (problem !== null) return reject(problem);
-    const undone = undoChange(goal.folderWork.folder, change);
+    const undone = undoChange(folder, change);
     if (!undone.ok) return undone;
     const { path, isNew } = change;
     this.#log.append({
@@ -485,7 +506,8 @@ export class RequirementsFlow {
       openCall: null,
     };
     const run = this.#createRun(goal, openRun, role, chosen);
-    const folderNotes = goal.folderWork && readFolderNotes(goal.folderWork.folder);
+    const folder = goal.soloWork?.folder;
+    const folderNotes = folder ? readFolderNotes(folder) : null;
     this.#log.append({
       type: 'run.started',
       goalId: goal.id,
@@ -521,8 +543,9 @@ export class RequirementsFlow {
     return run;
   }
 
-  #findRole({ folderWork, project }: GoalView, roleId: RoleId): LoadedRole | null {
-    return folderWork ? this.#team.readFolderRole() : this.#team.findRole(roleId, project);
+  #findRole({ soloWork, project }: GoalView, roleId: RoleId): LoadedRole | null {
+    if (!soloWork) return this.#team.findRole(roleId, project);
+    return soloWork.folder === null ? this.#team.readWebRole() : this.#team.readFolderRole();
   }
 
   #reopenRun(goalId: string, openRun: OpenRun): AgentRun {
@@ -533,7 +556,7 @@ export class RequirementsFlow {
   }
 
   #createRun(
-    { id: goalId, project, folderWork }: GoalView,
+    { id: goalId, project, soloWork }: GoalView,
     openRun: OpenRun,
     role: LoadedRole,
     chosen: ChosenModel,
@@ -546,13 +569,13 @@ export class RequirementsFlow {
       role,
       tools: createTools(
         this.#team.listAuthorIds(project),
-        folderWork?.folder ?? null,
+        soloWork ? this.#createSoloTools(soloWork) : [],
       ).filter(
         ({ name }) => toolNames.includes(name) && (name !== 'search_web' || canSearch),
       ),
       searchInstructions: this.#searchInstructions,
       planTaskId: openRun.planTaskId,
-      acceptsPlainAnswer: folderWork !== null,
+      acceptsPlainAnswer: soloWork !== null,
       readGoal: () => this.#readGoal(goalId),
       findLimitProblem: (maxCostUsd) =>
         findLimitProblem(
@@ -564,6 +587,10 @@ export class RequirementsFlow {
       isComputerBusy: () => doesOneJobAtATime(chosen) && this.#isComputerBusy(),
       waitForFinishedCall: (signal) => this.#waitForFinishedCall(signal),
     };
+  }
+
+  #createSoloTools({ folder }: SoloWork): Tool[] {
+    return folder === null ? this.#webWork.tools : createFolderTools(folder);
   }
 
   #waitForFinishedCall(signal: AbortSignal): Promise<void> {

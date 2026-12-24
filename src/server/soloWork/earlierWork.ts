@@ -1,7 +1,7 @@
 import type { FolderLook } from '../../shared/events.ts';
-import { describeAction } from '../../shared/folderActions.ts';
+import { describeAction } from '../../shared/askedActions.ts';
 import type { ConversationItem } from '../../shared/goalView.ts';
-import { describeUndo } from './undoChange.ts';
+import { describeUndo } from '../folderWork/undoChange.ts';
 
 const MAX_EARLIER_CHARACTERS = 40_000;
 const MAX_OUTPUT_CHARACTERS = 1500;
@@ -37,6 +37,10 @@ function describeStep(item: ConversationItem): string | null {
       const output = item.output.slice(-MAX_OUTPUT_CHARACTERS);
       return output === '' ? end : `${end} The end of its output:\n${output}`;
     }
+    case 'webPageRead':
+      return `You read the page "${item.title}" at ${item.address}.`;
+    case 'webActionAllowed':
+      return `The owner allowed this: ${describeAction(item.action)}.`;
     case 'actionRefused':
       return `The owner said no to this: ${describeAction(item.action)}. ${item.comment}`.trim();
     case 'paused':

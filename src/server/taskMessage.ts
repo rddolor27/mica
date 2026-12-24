@@ -1,7 +1,7 @@
 import type { Answer, Finding, TaskKind, WebFinding } from '../shared/events.ts';
-import type { FolderWork, GoalView } from '../shared/goalView.ts';
+import type { GoalView, SoloWork } from '../shared/goalView.ts';
 import { findWorkTask, type WorkTask } from '../shared/work.ts';
-import { describeEarlierWork } from './folderWork/earlierWork.ts';
+import { describeEarlierWork } from './soloWork/earlierWork.ts';
 import type { FolderNotes } from './folderWork/folderNotes.ts';
 import type { LoadedRole } from './team.ts';
 
@@ -40,6 +40,7 @@ const TASKS: Record<TaskKind, string> = {
   checkDocument:
     'Follow "Checking a document". Compare the document with its task, and report every problem in it. The page is approved, so use it only to compare facts.',
   workInFolder: 'Do what the owner wants now, in the folder that they chose. Then give your answer.',
+  workOnWeb: 'Do what the owner wants now, on the web. Then give your answer.',
 };
 
 export function buildTaskMessage(
@@ -50,8 +51,8 @@ export function buildTaskMessage(
   planTaskId: string | null,
   folderNotes: FolderNotes | null,
 ): string {
-  const inputs = goal.folderWork
-    ? listFolderInputs(goal, goal.folderWork, folderNotes)
+  const inputs = goal.soloWork
+    ? listSoloInputs(goal, goal.soloWork, folderNotes)
     : listInputs(goal, taskKind, team, planTaskId);
   return [
     `Task: ${TASKS[taskKind]}`,
@@ -70,15 +71,17 @@ function listInputs(
   return taskKind === 'plan' ? listPlanInputs(goal, team) : listPageInputs(goal, taskKind);
 }
 
-function listFolderInputs(
+function listSoloInputs(
   { conversation }: GoalView,
-  { unansweredWords }: FolderWork,
+  { unansweredWords, allowedWebsites }: SoloWork,
   folderNotes: FolderNotes | null,
 ): (string | false | null)[] {
   const earlierWork = describeEarlierWork(conversation, unansweredWords.length);
   return [
     folderNotes && describeFolderNotes(folderNotes),
     earlierWork !== '' && wrap('earlier_work', earlierWork),
+    allowedWebsites.length > 0 &&
+      `Websites that the owner allowed in this work: ${[...new Set(allowedWebsites)].join(', ')}.`,
     wrap('owner_words', unansweredWords.join('\n\n')),
   ];
 }

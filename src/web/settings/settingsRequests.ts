@@ -1,5 +1,6 @@
 import type { EngineAction, EngineInfo, ModelAction } from '../../shared/engines.ts';
 import type { ConnectionCheck, Settings, SettingsInfo } from '../../shared/settings.ts';
+import type { WebKitState } from '../../shared/webKit.ts';
 import { request } from '../requests.ts';
 
 export const fetchSettings = () => request<SettingsInfo>('/api/settings');
@@ -15,6 +16,10 @@ export const requestEngineAction = (engineId: string, action: EngineAction) =>
 
 export const requestModelAction = (engineId: string, modelName: string, action: ModelAction) =>
   request('/api/model-action', { engineId, modelName, action });
+
+export const fetchWebKit = () => request<WebKitState>('/api/web-kit');
+
+export const installWebKit = () => request('/api/web-kit-install', {});
 
 export const requestConnectionCheck = (providerId: string) =>
   request<ConnectionCheck>('/api/connection-check', { providerId });

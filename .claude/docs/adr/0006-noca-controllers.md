@@ -21,15 +21,19 @@ Option 1 is proposed, with the browser controller first.
 
 - **Mica downloads the package from NVIDIA** (`noca-controllers-windows-v0.0.2.zip`, 82.5 MB) and checks its SHA-256. It doesn't ship a copy: NVIDIA's own list of open licence points for this package isn't finished.
 - **Mica starts it only when an agent needs it,** with a new certificate and a new secret token each time. It stops with the work.
-- **It leads Edge or Chrome with an own, empty profile.**
-- **Every action goes through the same question to the owner** as in ADR 0005.
+- **Mica starts the browser itself:** Chrome, or Edge when there is no Chrome, with its protections on and an own, empty profile. NOCA only gets the address of that browser (`BROWSER_CDP_URL`), so its own unsafe settings are not used.
+- **All traffic of that browser goes through a gate in Mica.** The gate looks up each name itself and closes this computer, the home network and all ports except 80 and 443. The owner can open one test page on this computer. Mica itself always stays closed, so an agent can't answer its own questions.
+- **Every action goes through the same question to the owner** as in ADR 0005. Mica reads from the browser what an element really is. It doesn't trust the words of the agent or the page.
+- **The agent on the web has no folder.** An agent that reads private files, reads outside text and can send things could be tricked into leaking them. So these are two different ways of working.
 
-## Risks to solve while building
+## Risks
 
-- **The browser controller listens on the whole network, not only on this computer.** Its start program has that fixed to `0.0.0.0:8001`. The secret token protects it, and Windows may ask about the firewall. If we can't close it, the owner must know before it is on by default.
-- **Its settings file turns off protections of the browser** (`disable_security`, `bypass_csp`, `--no-sandbox`). The first two can be turned on again with variables. For the third, Mica can start the browser itself, with all protections, and give NOCA its address (`BROWSER_CDP_URL`). If that doesn't work, we should not use it for websites from the internet.
-- **It is new and experimental.** The first version came out on 16 December 2026. Its commands can change with each version, so Mica stays on one checked version.
-- **Text on a website can try to trick the agent.** Pages are marked as information, not orders, and the sending step always asks.
+- **The browser controller listens on the whole network, not only on this computer.** Its start program has that fixed to `0.0.0.0:8001`, so we can't change it. The firewall of Windows asks about it the first time. **Cancel** is the right answer: Mica only needs this computer. Behind that, the secret token and the certificate protect it, and it runs only while an agent works on the web.
+- **The programs in the package are not signed.** Mica checks the file against the checksum on NVIDIA's release page. This shows that it is NVIDIA's file, not that it has no mistakes.
+- **It sends usage data by default,** through its part `browser-use`, and writes whole pages into a log. Mica turns off both, and deletes the folder of the session at the end.
+- **It is new and experimental.** The first version came out on 16 December 2026. Its commands can change with each version, so Mica stays on one checked version. In 0.0.2, "scroll up" scrolls down. So Mica scrolls by itself.
+- **Text on a website can try to trick the agent.** Pages are marked as information, not orders. A new website, each button and each text ask the owner.
+- **A link can do something too.** Opening a link on an allowed website doesn't ask. On a badly made website, a plain link can log out or delete something. This matters most on websites where the owner has signed in.
 
 ## Consequences
 

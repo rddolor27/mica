@@ -25,6 +25,7 @@ import { findSchemaProblem, type ObjectSchema } from './schema.ts';
 import { redactSecrets } from './secrets.ts';
 import { settingsSchema } from './settings.ts';
 import type { SettingsEditor } from './settingsEditor.ts';
+import type { NocaKit } from './webWork/noca/nocaKit.ts';
 
 const MAX_BODY_BYTES = 500_000;
 const KEEP_ALIVE_MS = 25_000;
@@ -81,6 +82,7 @@ export type WebParts = {
   logoShelf: LogoShelf;
   settingsEditor: SettingsEditor;
   folderPicker: FolderPicker;
+  webKit: NocaKit;
   readTeamInfo(): TeamInfo;
 };
 
@@ -131,6 +133,7 @@ export function createWebServer(parts: WebParts): Server {
     if (pathname === '/api/plan-limits') {
       return sendJson(response, 200, await parts.planLimitBook.readLimits());
     }
+    if (pathname === '/api/web-kit') return sendJson(response, 200, parts.webKit.readState());
     if (WORD_FILE_PATH.test(pathname)) return sendWordFile(response, pathname);
     const filePath = files.get(pathname) ?? parts.logoShelf.findFile(pathname);
     if (!filePath) return sendJson(response, 404, { message: 'Not found.' });
@@ -362,6 +365,7 @@ function createAppCommands({
   engineDetector,
   settingsEditor,
   folderPicker,
+  webKit,
 }: WebParts): Map<string, AppCommand> {
   return new Map<string, AppCommand>([
     [
@@ -387,6 +391,29 @@ function createAppCommands({
           return started.ok
             ? { status: 201, body: { goalId: started.goalId } }
             : { status: 400, body: { message: started.message } };
+        },
+      },
+    ],
+    [
+      '/api/web-work',
+      {
+        schema: messageSchema,
+        run(body) {
+          const { text } = body as { text: string };
+          const started = flow.startWebWork(text.trim());
+          return started.ok
+            ? { status: 201, body: { goalId: started.goalId } }
+            : { status: 409, body: { message: started.message } };
+        },
+      },
+    ],
+    [
+      '/api/web-kit-install',
+      {
+        schema: emptySchema,
+        run() {
+          webKit.installIfMissing();
+          return { status: 200, body: webKit.readState() };
         },
       },
     ],

@@ -1,0 +1,34 @@
+{
+  "programs": [
+    {
+      "platform": "win32",
+      "startFolders": ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"],
+      "file": "Google/Chrome/Application/chrome.exe"
+    },
+    {
+      "platform": "win32",
+      "startFolders": ["ProgramFiles(x86)", "ProgramFiles"],
+      "file": "Microsoft/Edge/Application/msedge.exe"
+    }
+  ],
+  "arguments": [
+    "--user-data-dir={profileFolder}",
+    "--remote-debugging-port=0",
+    "--proxy-server={gateAddress}",
+    "--proxy-bypass-list=<-loopback>",
+    "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+    "--disable-quic",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--disable-extensions",
+    "--disable-sync",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--window-size=1280,900",
+    "about:blank"
+  ],
+  "sourceUrl": "https://github.com/GoogleChrome/chrome-launcher/blob/main/docs/chrome-flags-for-tools.md",
+  "checkedOn": "2026-12-25"
+}

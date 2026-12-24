@@ -18,7 +18,8 @@ export type TaskKind =
   | 'writeDocument'
   | 'fixDocument'
   | 'checkDocument'
-  | 'workInFolder';
+  | 'workInFolder'
+  | 'workOnWeb';
 
 export type ApprovalSubject = 'requirements' | 'plan' | 'document' | 'result';
 
@@ -92,6 +93,17 @@ export type FolderAction =
   | ({ kind: 'changeFile' } & FileChange)
   | ({ kind: 'runCommand' } & CommandRequest);
 
+export type FilledField = { label: string; text: string };
+
+export type WebAction =
+  | { kind: 'openSite'; address: string; isOnThisComputer: boolean; reason: string }
+  | { kind: 'press'; page: string; label: string; sendsTo: string; reason: string }
+  | { kind: 'fillIn'; page: string; fields: FilledField[]; reason: string };
+
+export type AskedAction = FolderAction | WebAction;
+
+export type PageLook = { address: string; title: string };
+
 export type FolderLook = { did: 'listed' | 'read' | 'searched'; target: string };
 
 export type NotesReading = { path: string; isCut: boolean; problem: string | null };
@@ -137,7 +149,7 @@ export type RunEndReason =
   | 'appError';
 
 export type EventDataByType = {
-  'goal.created': { text: string; project?: string; folder?: string };
+  'goal.created': { text: string; project?: string; folder?: string; isOnWeb?: boolean };
   'goal.paused': { reason: RunEndReason; message: string };
   'task.assigned': {
     toRoleId: RoleId;
@@ -203,7 +215,8 @@ export type EventDataByType = {
   'correction.withdrawn': { comment: string };
   'folder.notesRead': NotesReading;
   'folder.looked': FolderLook;
-  'permission.requested': { callId: string; action: FolderAction };
+  'webPage.read': PageLook;
+  'permission.requested': { callId: string; action: AskedAction };
   'permission.answered': {
     callId: string;
     allowed: boolean;

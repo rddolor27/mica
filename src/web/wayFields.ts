@@ -1,9 +1,12 @@
-import { chooseFolder } from '../commands.ts';
-import { createElement } from '../dom.ts';
+import { chooseFolder } from './commands.ts';
+import { createElement } from './dom.ts';
 
 const TEAM_WAY = 'team';
 const FOLDER_WAY = 'folder';
+const WEB_WAY = 'web';
 const KNOWN_FOLDERS_ID = 'known-folders';
+
+export type ChosenWay = { kind: 'team' } | { kind: 'folder'; folder: string } | { kind: 'web' };
 
 export function createWayChoice(): HTMLElement {
   return createElement(
@@ -14,6 +17,7 @@ export function createWayChoice(): HTMLElement {
       { className: 'choices' },
       createWay(TEAM_WAY, 'The team', true),
       createWay(FOLDER_WAY, 'One agent in a folder', false),
+      createWay(WEB_WAY, 'One agent on the web', false),
     ),
     createElement('p', {
       className: 'quiet team-way',
@@ -24,6 +28,11 @@ export function createWayChoice(): HTMLElement {
       className: 'quiet folder-way',
       textContent:
         'The lead looks at the files in a folder on this computer. It asks you before it changes a file or runs a command.',
+    }),
+    createElement('p', {
+      className: 'quiet web-way',
+      textContent:
+        'The lead uses websites in a browser window of its own. It asks you before it opens a new website, presses a button or fills in a form.',
     }),
   );
 }
@@ -68,10 +77,17 @@ export function createFolderField(
   );
 }
 
-export function readChosenFolder(form: HTMLElement): string | null {
-  const isFolderWay = form.querySelector<HTMLInputElement>(`input[value='${FOLDER_WAY}']`)?.checked;
-  if (!isFolderWay) return null;
-  return form.querySelector<HTMLInputElement>('#work-folder')?.value ?? '';
+export function readChosenWay(form: HTMLElement): ChosenWay {
+  switch (form.querySelector<HTMLInputElement>("input[name='way']:checked")?.value) {
+    case FOLDER_WAY: {
+      const folder = form.querySelector<HTMLInputElement>('#work-folder')?.value ?? '';
+      return { kind: 'folder', folder };
+    }
+    case WEB_WAY:
+      return { kind: 'web' };
+    default:
+      return { kind: 'team' };
+  }
 }
 
 function createWay(value: string, label: string, checked: boolean): HTMLElement {
