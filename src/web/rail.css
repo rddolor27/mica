@@ -1,0 +1,64 @@
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 6px;
+  border-right: 1px solid var(--line);
+}
+
+.rail-button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 8px 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--quiet);
+  font: 500 0.7857rem/1.2 Geist, sans-serif;
+  cursor: pointer;
+}
+
+.rail-button::before {
+  width: 19px;
+  height: 19px;
+}
+
+.rail-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.rail-button[aria-expanded='true'] {
+  background: var(--main-tint);
+  color: var(--main);
+}
+
+#new-idea {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.25 8.5v3.25a1.5 1.5 0 0 1-1.5 1.5h-7.5a1.5 1.5 0 0 1-1.5-1.5v-7.5a1.5 1.5 0 0 1 1.5-1.5H7.5M6.25 9.75l.5-2.25 5.5-5.5 1.75 1.75-5.5 5.5z'/%3E%3C/svg%3E");
+}
+
+#toggle-office {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.75 4.25l4-1.75 4.5 1.75 4-1.75v9.25l-4 1.75-4.5-1.75-4 1.75zM5.75 2.5v9.25M10.25 4.25v9.25'/%3E%3C/svg%3E");
+}
+
+#open-settings {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M1.75 4.5h6.5M12.25 4.5h2M1.75 11.5h2M7.75 11.5h6.5'/%3E%3Ccircle cx='10.25' cy='4.5' r='2'/%3E%3Ccircle cx='5.75' cy='11.5' r='2'/%3E%3C/svg%3E");
+  margin-top: auto;
+}
+
+#open-settings[data-needs-fix='true']::after {
+  position: absolute;
+  top: 3px;
+  right: 9px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 18px;
+  background: var(--problem);
+  clip-path: var(--hexagon);
+  color: var(--on-problem);
+  font: 700 0.7143rem/1 var(--mono);
+  content: '!' / '';
+}

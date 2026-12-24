@@ -2,36 +2,34 @@ import type { GoalView } from '../../shared/goalView.ts';
 import type { Project } from '../../shared/projects.ts';
 import type { TeamInfo } from '../../shared/teamInfo.ts';
 import { createElement } from '../dom.ts';
-import { chooseBuildingLook } from './buildingLooks.ts';
-import { chooseRoomColours } from './colours.ts';
+import { chooseRoofItems } from './buildingLooks.ts';
 import { LOBBY_HEIGHT, ROOF_HEIGHT, drawLobby, drawRoof } from './exteriorArt.ts';
-import { createFloor, type Floor, type Surroundings } from './floor.ts';
+import { createFloor, type Floor } from './floor.ts';
 import { createBrush, sizeForScreen } from './pixels.ts';
 
 const FREE_FLOOR = 'free';
+const EXTERIOR_PIXEL_SIZE_PX = 3;
+const WALL_PX = 15;
+const ROOF_ITEM_COUNT = 3;
 
 export type BuildingSize = {
   widthPx: number;
-  wallPx: number;
-  exteriorPixelSizePx: number;
-  findFloorPixelSize(seatCount: number): number;
+  findFloorPixelSize(roomWidthPx: number, seatCount: number): number;
 };
 
 export type Building = {
   element: HTMLElement;
-  show(teamInfo: TeamInfo, project: Project, openFloor: OpenFloor): void;
+  projectName: string;
+  show(teamInfo: TeamInfo, project: Project, openGoal: GoalView | undefined): void;
   listSeatCounts(): number[];
-  fit(size: BuildingSize, surroundings: Surroundings): void;
+  fit(size: BuildingSize, canMove: boolean): void;
   settle(): void;
   findOpenFloor(): HTMLElement | null;
 };
 
-export type OpenFloor = { goal: GoalView | undefined; isInThisBuilding: boolean };
-
 export function createBuilding(
   projectName: string,
-  projectNumber: number,
-  startIdea: (() => void) | undefined,
+  startIdea: ((projectName: string) => void) | undefined,
 ): Building {
   const roof = createElement('canvas', { className: 'building-roof', ariaHidden: 'true' });
   const lobby = createElement('canvas', { className: 'building-lobby', ariaHidden: 'true' });
@@ -40,7 +38,6 @@ export function createBuilding(
     'article',
     { className: 'building', ariaLabel: `Project ${projectName}` },
     roof,
-    createElement('h3', { className: 'building-name', textContent: projectName }),
     floorList,
     lobby,
   );
@@ -51,36 +48,32 @@ export function createBuilding(
 
   return {
     element,
+    projectName,
     listSeatCounts: () => [...floors.values()].map((floor) => floor.countSeats()),
     settle: () => floors.forEach((floor) => floor.settle()),
     findOpenFloor: () => floorList.querySelector<HTMLElement>('[data-open="true"]'),
 
-    show(teamInfo, { goalsOldestFirst }, { goal: openGoal, isInThisBuilding }) {
+    show(teamInfo, { goalsOldestFirst }, openGoal) {
       for (const [index, goal] of goalsOldestFirst.entries()) {
         const floor = floors.get(goal.id) ?? addFloor(goal.id, index + 1, createGoalPlate(goal.id));
         floor.show(teamInfo, goal, goal.id === openGoal?.id);
       }
-      showFreeFloor(teamInfo, goalsOldestFirst.length + 1, isInThisBuilding && !openGoal);
+      showFreeFloor(teamInfo, goalsOldestFirst.length + 1, !openGoal);
     },
 
-    fit({ widthPx, wallPx, exteriorPixelSizePx, findFloorPixelSize }, surroundings) {
-      const look = chooseBuildingLook(projectName, projectNumber, surroundings.isDark);
-      const colours = chooseRoomColours(surroundings.isDark);
-      const artWidth = Math.ceil(widthPx / exteriorPixelSizePx);
-      sizeForScreen(roofBrush, artWidth, ROOF_HEIGHT, exteriorPixelSizePx);
-      sizeForScreen(lobbyBrush, artWidth, LOBBY_HEIGHT, exteriorPixelSizePx);
-      drawRoof(roofBrush, artWidth, look, colours);
-      drawLobby(lobbyBrush, artWidth, look, colours);
+    fit({ widthPx, findFloorPixelSize }, canMove) {
+      const artWidth = Math.ceil(widthPx / EXTERIOR_PIXEL_SIZE_PX);
+      sizeForScreen(roofBrush, artWidth, ROOF_HEIGHT, EXTERIOR_PIXEL_SIZE_PX);
+      sizeForScreen(lobbyBrush, artWidth, LOBBY_HEIGHT, EXTERIOR_PIXEL_SIZE_PX);
+      drawRoof(roofBrush, artWidth, chooseRoofItems(projectName, ROOF_ITEM_COUNT));
+      drawLobby(lobbyBrush, artWidth);
 
+      const roomWidthPx = widthPx - WALL_PX * 2;
       element.style.width = `${widthPx}px`;
-      element.style.setProperty('--wall', `${wallPx}px`);
-      element.style.setProperty('--exterior-pixel', `${exteriorPixelSizePx}px`);
-      element.style.setProperty('--outline', colours.outline);
-      element.style.setProperty('--brick', look.brick);
-      element.style.setProperty('--brick-shade', look.brickShade);
+      element.style.setProperty('--wall', `${WALL_PX}px`);
       for (const floor of floors.values()) {
-        const pixelSizePx = findFloorPixelSize(floor.countSeats());
-        floor.fit({ widthPx: widthPx - wallPx * 2, pixelSizePx }, surroundings);
+        const pixelSizePx = findFloorPixelSize(roomWidthPx, floor.countSeats());
+        floor.fit({ widthPx: roomWidthPx, pixelSizePx }, canMove);
       }
     },
   };
@@ -108,7 +101,7 @@ export function createBuilding(
   function createFreePlate(): HTMLElement {
     if (!startIdea) return createElement('div', {});
     const plate = createElement('button', { type: 'button' });
-    plate.addEventListener('click', startIdea);
+    plate.addEventListener('click', () => startIdea(projectName));
     return plate;
   }
 }

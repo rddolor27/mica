@@ -9,8 +9,6 @@ export type Look = {
   head: Sprite;
   colours: Record<BodyPart, string>;
   hasGlasses: boolean;
-  rugColour: string;
-  rugShade: string;
 };
 
 export type Eyes = 'ahead' | 'down' | 'up' | 'left' | 'right' | 'closed' | 'happy' | 'wide';
@@ -19,7 +17,7 @@ export type WalkLeg = 'carrying' | 'giving' | 'returning';
 
 const EYE_COLOUR = '#1c1420';
 const MOUTH_COLOUR = '#5b2426';
-const GLASSES_COLOUR = '#12172b';
+const GLASSES_COLOUR = '#0f1513';
 
 const SHORT_HAIR: Sprite = [
   '....oooooooo....',
@@ -191,58 +189,52 @@ const SWINGING_ARM: Sprite = ['occo', 'occo', 'occo', 'oaao', 'osso', '.oo.'];
 const ORCHESTRATOR_LOOK: Look = {
   head: SHORT_HAIR,
   colours: {
-    o: '#241c2e',
+    o: '#0f1513',
     h: '#c3cad6',
     H: '#eef1f6',
     s: '#9a6440',
     S: '#7f4f31',
-    c: '#5a4bb8',
-    C: '#43368f',
-    a: '#f6f3ff',
-    t: '#f2b632',
-    p: '#332c55',
+    c: '#4a5a54',
+    C: '#37453f',
+    a: '#eef3f0',
+    t: '#3ddc91',
+    p: '#262f2c',
   },
   hasGlasses: false,
-  rugColour: '#8377d6',
-  rugShade: '#6457bd',
 };
 
 const ANALYST_LOOK: Look = {
   head: LONG_BOB,
   colours: {
-    o: '#33191a',
-    h: '#c9522a',
-    H: '#ea8248',
+    o: '#1c1412',
+    h: '#a8502f',
+    H: '#cc7647',
     s: '#f7cda8',
     S: '#e2ab84',
     c: '#2f9a70',
     C: '#207352',
     a: '#f8f1dd',
     t: '#45b688',
-    p: '#3a4657',
+    p: '#33403c',
   },
   hasGlasses: false,
-  rugColour: '#5fb58f',
-  rugShade: '#43946f',
 };
 
 const WRITER_LOOK: Look = {
   head: LONG_BOB,
   colours: {
-    o: '#1d1a2b',
-    h: '#2c2433',
-    H: '#51415c',
+    o: '#10110f',
+    h: '#2b2724',
+    H: '#4d443e',
     s: '#c98d5e',
     S: '#ab7248',
-    c: '#d9a028',
-    C: '#b17f16',
-    a: '#fdf6e3',
-    t: '#7a4fa0',
-    p: '#3b3a52',
+    c: '#a9bdb4',
+    C: '#85998f',
+    a: '#f3f7f5',
+    t: '#207352',
+    p: '#38433f',
   },
   hasGlasses: true,
-  rugColour: '#e0bd6a',
-  rugShade: '#c39f49',
 };
 
 const SECOND_WRITER_LOOK: Look = {
@@ -262,26 +254,24 @@ const THIRD_WRITER_LOOK: Look = {
 const QA_LOOK: Look = {
   head: SPIKY_HAIR,
   colours: {
-    o: '#1b2136',
-    h: '#2f4a8c',
-    H: '#4d70c4',
+    o: '#0f1513',
+    h: '#33403c',
+    H: '#5a6a64',
     s: '#eab98c',
     S: '#cf9868',
-    c: '#f4f7fb',
-    C: '#c3cddb',
-    a: '#e4574b',
-    t: '#e4574b',
-    p: '#46536b',
+    c: '#f0f4f2',
+    C: '#c2cdc8',
+    a: '#2f9a70',
+    t: '#2f9a70',
+    p: '#4a5753',
   },
   hasGlasses: true,
-  rugColour: '#e58d72',
-  rugShade: '#c96f55',
 };
 
 const SECOND_QA_LOOK: Look = {
   ...QA_LOOK,
   head: LONG_BOB,
-  colours: { ...QA_LOOK.colours, h: '#6b2f4f', H: '#97486f', s: '#b57a4e', S: '#96613b' },
+  colours: { ...QA_LOOK.colours, h: '#4a3226', H: '#70503d', s: '#b57a4e', S: '#96613b' },
 };
 
 const LOOKS: Record<RoleId, [Look, ...Look[]]> = {

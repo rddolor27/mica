@@ -47,7 +47,7 @@
 
 .composer .microphone[data-state='listening'] .microphone-button {
   background: var(--problem);
-  color: light-dark(#ffffff, #2b0b08);
+  color: var(--on-problem);
 }
 
 .microphone[data-state='listening'] .microphone-button::before {

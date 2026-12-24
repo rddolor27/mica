@@ -5,7 +5,7 @@ import { createElement } from '../dom.ts';
 import { describeStage, findUrgency } from '../stages.ts';
 import { drawAgents } from './agentArt.ts';
 import { COURIER_ID, Cast } from './cast.ts';
-import { chooseRoomColours } from './colours.ts';
+import { ROOM_COLOURS } from './colours.ts';
 import { createDeskLabel, type DeskLabel } from './desks.ts';
 import { createBrush, sizeForScreen } from './pixels.ts';
 import { drawRoom } from './roomArt.ts';
@@ -14,15 +14,13 @@ import { ROOM_HEIGHT, orderSeats, planRoom, type RoomPlan } from './roomPlan.ts'
 const WIDTH_FOR_SHORT_LABELS = 248;
 const WIDTH_FOR_ACTIVITY = 96;
 
-export type Surroundings = { isDark: boolean; canMove: boolean };
-
 export type FloorSize = { widthPx: number; pixelSizePx: number };
 
 export type Floor = {
   element: HTMLElement;
   show(teamInfo: TeamInfo, goal: GoalView | undefined, isOpen: boolean): void;
   countSeats(): number;
-  fit(size: FloorSize, surroundings: Surroundings): void;
+  fit(size: FloorSize, canMove: boolean): void;
   settle(): void;
 };
 
@@ -47,7 +45,7 @@ export function createFloor(floorNumber: number, plate: HTMLElement): Floor {
   let labels = new Map<AgentId, DeskLabel>();
   let plan: RoomPlan = planRoom(0, seatIds);
   let size: FloorSize = { widthPx: 0, pixelSizePx: 1 };
-  let surroundings: Surroundings = { isDark: false, canMove: false };
+  let canMove = false;
   let shownParts: unknown[] = [];
   let isOnScreen = false;
   let cancelNextFrame = () => {};
@@ -90,9 +88,9 @@ export function createFloor(floorNumber: number, plate: HTMLElement): Floor {
       drawFrame();
     },
 
-    fit(newSize, newSurroundings) {
+    fit(newSize, newCanMove) {
       size = newSize;
-      surroundings = newSurroundings;
+      canMove = newCanMove;
       const deskWidthPx = buildRoom();
       element.classList.toggle('floor-narrow-desks', deskWidthPx < WIDTH_FOR_SHORT_LABELS);
       element.classList.toggle('floor-tiny-desks', deskWidthPx < WIDTH_FOR_ACTIVITY);
@@ -121,7 +119,7 @@ export function createFloor(floorNumber: number, plate: HTMLElement): Floor {
       sizeForScreen(brush, plan.width, ROOM_HEIGHT, size.pixelSizePx);
       emptyRoom.canvas.width = plan.width;
       emptyRoom.canvas.height = ROOM_HEIGHT;
-      drawRoom(emptyRoom, plan, chooseRoomColours(surroundings.isDark));
+      drawRoom(emptyRoom, plan, ROOM_COLOURS);
     }
     return plan.bayWidth * size.pixelSizePx;
   }
@@ -131,10 +129,9 @@ export function createFloor(floorNumber: number, plate: HTMLElement): Floor {
     cancelNextFrame = () => {};
     if (!isOnScreen || document.hidden || plan.width === 0) return;
     const nowMs = performance.now();
-    const { canMove, isDark } = surroundings;
     cast.advance(nowMs, plan.bayWidth, canMove);
     brush.drawImage(emptyRoom.canvas, 0, 0);
-    drawAgents(brush, cast.createPictures(nowMs, plan, canMove), chooseRoomColours(isDark));
+    drawAgents(brush, cast.createPictures(nowMs, plan, canMove), ROOM_COLOURS);
     for (const [id, label] of labels) label.showLabel(cast.readShownState(id));
     const delayMs = cast.findNextFrameDelayMs(nowMs, canMove);
     if (cast.isWalking()) {

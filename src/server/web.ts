@@ -37,11 +37,12 @@ const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.ts': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
 };
 
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' http://ipc.localhost; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' http://ipc.localhost; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Cache-Control': 'no-store',
@@ -116,8 +117,10 @@ export function createWebServer(parts: WebParts): Server {
       ...SECURITY_HEADERS,
       'Content-Type': CONTENT_TYPES[extname(filePath)],
     });
-    const source = readFileSync(filePath, 'utf8');
-    response.end(extname(filePath) === '.ts' ? stripTypeScriptTypes(source) : source);
+    const content = readFileSync(filePath);
+    response.end(
+      extname(filePath) === '.ts' ? stripTypeScriptTypes(content.toString('utf8')) : content,
+    );
   }
 
   async function answerCommand(

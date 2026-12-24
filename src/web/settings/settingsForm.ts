@@ -16,7 +16,10 @@ const ENGINES_TEXT =
 const CONNECTIONS_TEXT =
   'A check sends one very short message to the cheapest model. With a cloud model it may cost a tiny amount. That amount is not in your spending totals.';
 
-export type SectionId = 'engines' | 'cloud' | 'team' | 'limits';
+const OFFICE_TEXT =
+  'The office is a map where you can watch your team. Every project is a building, and every idea is a floor.';
+
+export type SectionId = 'engines' | 'cloud' | 'team' | 'limits' | 'office';
 
 export type SettingsForm = { element: HTMLElement; canClose(): boolean };
 
@@ -31,6 +34,12 @@ export function createSettingsForm(
   const pickers = info.roles.map((role) => createModelPicker(role, info.providers));
   const goalLimit = createLimitField('goal-limit', 'For one idea', info.limits.perGoalUsd);
   const dayLimit = createLimitField('day-limit', 'For one day, all ideas', info.limits.perDayUsd);
+  const officeSwitch = createElement('input', {
+    type: 'checkbox',
+    role: 'switch',
+    className: 'switch',
+    checked: info.showsOffice,
+  });
   const fileProblem = info.fileProblem === null ? null : createFileProblem(info.fileProblem);
   const result = createElement('p', { className: 'save-result', role: 'status' });
   const saveButton = createElement('button', {
@@ -62,6 +71,7 @@ export function createSettingsForm(
       LIMITS_TEXT,
       createElement('div', { className: 'limits' }, goalLimit.element, dayLimit.element),
     ),
+    createSection('office', 'Office', OFFICE_TEXT, createOfficeChoice(officeSwitch)),
   ];
   const content = createElement(
     'div',
@@ -130,6 +140,7 @@ export function createSettingsForm(
     return {
       roleModels: Object.fromEntries(pickers.map((picker) => [picker.roleId, picker.readModelId()])),
       limits: { perGoalUsd: goalLimit.readAmountUsd(), perDayUsd: dayLimit.readAmountUsd() },
+      showsOffice: officeSwitch.checked,
     };
   }
 
@@ -163,6 +174,23 @@ function createSection(
       ...content,
     ),
   };
+}
+
+function createOfficeChoice(officeSwitch: HTMLInputElement): HTMLElement {
+  return createElement(
+    'label',
+    { className: 'switch-row' },
+    createElement(
+      'span',
+      {},
+      'Show the office',
+      createElement('span', {
+        className: 'quiet',
+        textContent: 'Your team works the same without it.',
+      }),
+    ),
+    officeSwitch,
+  );
 }
 
 function createHint(text: string): HTMLElement {

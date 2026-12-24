@@ -1,10 +1,13 @@
+import type { Activity } from '../shared/agentStates.ts';
 import {
   hasStoppedByItself,
   isAtSpendingLimit,
   needsOwner,
+  readAgentState,
   type GoalView,
   type Stage,
 } from '../shared/goalView.ts';
+import { countOf } from './dom.ts';
 
 const STAGE_LABELS: Record<Stage, string> = {
   working: 'Working',
@@ -20,6 +23,8 @@ const STAGE_LABELS: Record<Stage, string> = {
   paused: 'Paused',
 };
 
+const WORKING_ACTIVITIES: Activity[] = ['reading', 'searching', 'thinking', 'writing', 'checking'];
+
 export type Urgency = 'needsOwner' | 'problem' | 'working' | 'quiet';
 
 export function describeStage(goal: GoalView): string {
@@ -33,6 +38,26 @@ export function findUrgency(goal: GoalView): Urgency {
   return goal.stage === 'working' ? 'working' : 'quiet';
 }
 
-export function countWaitingGoals(goals: Iterable<GoalView>): number {
-  return [...goals].filter((goal) => ['needsOwner', 'problem'].includes(findUrgency(goal))).length;
+export function findActivityUrgency(activity: Activity): Urgency {
+  if (activity === 'needsOwner' || activity === 'problem') return activity;
+  return WORKING_ACTIVITIES.includes(activity) ? 'working' : 'quiet';
+}
+
+export function countAgentsAtWork(goals: GoalView[]): number {
+  const activities = goals.flatMap((goal) =>
+    goal.openRuns.map(({ agentId }) => readAgentState(goal, agentId).activity),
+  );
+  return activities.filter((activity) => findActivityUrgency(activity) === 'working').length;
+}
+
+export function listByUrgency(goals: GoalView[], loudestFirst: Urgency[]): GoalView[] {
+  return loudestFirst.flatMap((urgency) => goals.filter((goal) => findUrgency(goal) === urgency));
+}
+
+export function listWaitingGoals(goals: GoalView[]): GoalView[] {
+  return listByUrgency(goals, ['needsOwner', 'problem']);
+}
+
+export function describeWaiting(waitingCount: number): string {
+  return `${countOf(waitingCount, 'idea')} ${waitingCount === 1 ? 'needs' : 'need'} you`;
 }

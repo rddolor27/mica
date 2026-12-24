@@ -15,9 +15,10 @@
 }
 
 .action-area:not([data-stage='newIdea'], [data-stage='working']) > form {
-  padding: 20px;
+  padding: 22px;
   border: 1px solid var(--line-strong);
-  border-radius: 14px;
+  border-radius: 10px;
+  background: var(--side);
 }
 
 .action-area:is(
@@ -29,7 +30,7 @@
     [data-stage='needsResultApproval']
   )
   > form {
-  border-top: 3px solid var(--attention);
+  border-color: var(--main-edge);
 }
 
 .action-area[data-stage='working'] {
@@ -43,8 +44,8 @@
 .action-area[data-stage='working'] > form {
   padding: 8px 8px 8px 16px;
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--sheet);
+  border-radius: 10px;
+  background: var(--side);
 }
 
 .action-area[data-stage='working'] #work-status {
@@ -55,22 +56,16 @@
 
 .action-area[data-stage='working'] #work-status::before {
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--live);
+  width: 9px;
+  height: 10px;
+  background: var(--main);
+  clip-path: var(--hexagon);
   content: '';
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .action-area[data-stage='working'] #work-status::before {
-    animation: working-pulse 1.4s ease-in-out infinite;
-  }
-}
-
-@keyframes working-pulse {
-  50% {
-    opacity: 0.35;
+    animation: working-pulse 1.6s ease-in-out infinite;
   }
 }
 
@@ -79,14 +74,15 @@
 }
 
 .action-area[data-stage='newIdea'] > form > label {
-  font-size: 1.75rem;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+  font-size: clamp(2rem, 6cqw, 3.1429rem);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
   text-align: center;
 }
 
 .action-area[data-stage='newIdea'] > form > label + .quiet {
-  margin: 8px 0 24px;
+  margin: 14px 0 34px;
+  font-size: 1.1429rem;
   text-align: center;
 }
 
@@ -122,13 +118,13 @@ form > label + .quiet {
   align-self: stretch;
   margin: 0;
   border: 1px solid var(--line-strong);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--field);
   content: '';
 }
 
-.composer:focus-within::before {
-  border-color: var(--quiet);
+.composer:has(textarea:focus-visible)::before {
+  border-color: var(--main-edge);
 }
 
 .composer > *,
@@ -226,7 +222,7 @@ form > label + .quiet {
   min-height: 34px;
   padding: 0 10px;
   border-color: transparent;
-  border-radius: 8px;
+  border-radius: 7px;
   background: none;
   font-weight: 500;
   text-overflow: ellipsis;
@@ -303,7 +299,7 @@ legend {
   align-items: center;
   padding: 6px 14px;
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: 7px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -313,9 +309,9 @@ legend {
 }
 
 .choice:has(:checked) {
-  border-color: var(--main);
-  background: var(--main);
-  color: var(--on-main);
+  border-color: var(--main-edge);
+  background: var(--main-tint);
+  color: var(--main);
 }
 
 .choice:has(:checked)::before {

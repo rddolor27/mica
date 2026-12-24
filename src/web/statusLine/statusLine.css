@@ -1,0 +1,97 @@
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 4px 18px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 3px 14px;
+  color: var(--quiet);
+  font: 400 0.8571rem/1.5 var(--mono);
+}
+
+.team-news {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.owner-call {
+  padding: 1px 9px;
+  border-radius: 4px;
+  background: var(--main);
+  color: var(--on-main);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.owner-call:hover {
+  background: var(--main-hover);
+}
+
+.spending {
+  display: flex;
+  align-items: center;
+  gap: 4px 22px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.spending-note {
+  overflow: hidden;
+  color: var(--faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spending-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.spending-label {
+  color: var(--faint);
+}
+
+.spending-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.spending-bar {
+  display: flex;
+  width: 56px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--line-strong);
+}
+
+.spending-bar-spent,
+.spending-bar-unconfirmed {
+  flex-shrink: 0;
+  background: var(--main);
+}
+
+.spending-bar-unconfirmed {
+  opacity: 0.5;
+}
+
+.spending-row[data-near-limit='true'] .spending-bar > span {
+  background: var(--problem);
+}
+
+.spending-row .warning:empty {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .status-line,
+  .spending {
+    flex-wrap: wrap;
+  }
+
+  .spending-note {
+    white-space: normal;
+  }
+}

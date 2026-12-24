@@ -97,7 +97,7 @@ export function drawAgents(brush: Brush, agents: AgentPicture[], colours: RoomCo
 function drawBehindDesk(brush: Brush, agent: AgentPicture, colours: RoomColours): void {
   const { activity, beat, centre } = agent;
   const look = findLook(agent.agentId);
-  drawRug(brush, look, centre, colours);
+  drawRug(brush, centre, colours);
   drawChair(brush, centre, colours);
   drawWallScreen(brush, centre, colours, activity, beat, agent.handoverDirection);
   if (agent.walk) return;

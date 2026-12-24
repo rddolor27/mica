@@ -1,0 +1,155 @@
+.map {
+  position: relative;
+  height: 100%;
+}
+
+.map-scroll {
+  height: 100%;
+  overflow: hidden auto;
+  scrollbar-gutter: auto;
+}
+
+.map-land {
+  position: relative;
+  min-height: 100%;
+}
+
+.map-ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.map-places {
+  padding: 0;
+  list-style: none;
+}
+
+.map-places li {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.map-place {
+  position: absolute;
+  bottom: -62px;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 200px;
+  padding: 6px;
+  border-radius: 10px;
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
+  translate: -50%;
+}
+
+.map-place canvas {
+  margin-bottom: 7px;
+}
+
+.map-name,
+.map-facts {
+  max-width: 100%;
+  padding-inline: 8px;
+  overflow: hidden;
+  background: var(--sheet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-name {
+  border-radius: 5px 5px 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.map-facts {
+  border-radius: 5px;
+  color: var(--quiet);
+  font: 400 0.7857rem/1.7 var(--mono);
+}
+
+.map-place[aria-current='true'] .map-name,
+.map-place:hover .map-name {
+  color: var(--main);
+}
+
+.map-place:hover canvas {
+  filter: brightness(1.25);
+}
+
+.map-pin {
+  position: relative;
+  margin-bottom: 9px;
+  padding: 3px 10px;
+  border-radius: 5px;
+  background: var(--main);
+  color: var(--on-main);
+  font-size: 0.9286rem;
+  font-weight: 600;
+}
+
+.map-pin::after {
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 7px;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  content: '';
+}
+
+.map-pin[data-urgency='problem'] {
+  background: var(--problem);
+  color: var(--on-problem);
+}
+
+.map-legend {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--faint);
+  font-size: 0.7143rem;
+  letter-spacing: 0.06em;
+  list-style: none;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.map-legend [data-urgency='working']::before {
+  animation: none;
+  background: #2fae74;
+}
+
+.map-legend [data-urgency='needsOwner']::before {
+  background: #a9f5cd;
+}
+
+.map-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(300px, 90%);
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--sheet);
+  color: var(--quiet);
+  text-align: center;
+  translate: -50% -50%;
+}

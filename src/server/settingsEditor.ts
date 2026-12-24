@@ -35,6 +35,7 @@ export class SettingsEditor {
         modelId: this.#modelChooser.readRoleModelId(role),
       })),
       limits: this.#settings.read().limits,
+      showsOffice: this.#settings.read().showsOffice,
       providers: this.#modelChooser
         .listProviders()
         .map(({ provider, models }) => {

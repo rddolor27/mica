@@ -7,4 +7,5 @@ export type TeamInfo = {
   mostAtOnce: AgentCounts;
   usesFakeModel: boolean;
   limits: SpendingLimits;
+  showsOffice: boolean;
 };

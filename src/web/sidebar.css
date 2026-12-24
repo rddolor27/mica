@@ -2,44 +2,22 @@
   grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
-  gap: 14px;
   min-width: 0;
-  padding: 0 8px 12px;
-  overflow-y: auto;
-}
-
-.sidebar > .button {
-  justify-content: flex-start;
-  width: 100%;
-  padding-inline: 9px;
-  border-color: transparent;
-  background: none;
-  font-weight: 500;
-}
-
-.sidebar > .button:hover {
-  background: var(--hover);
-}
-
-#new-idea {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.25 8.5v3.25a1.5 1.5 0 0 1-1.5 1.5h-7.5a1.5 1.5 0 0 1-1.5-1.5v-7.5a1.5 1.5 0 0 1 1.5-1.5H7.5M6.25 9.75l.5-2.25 5.5-5.5 1.75 1.75-5.5 5.5z'/%3E%3C/svg%3E");
-}
-
-#open-settings {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M1.75 4.5h6.5M12.25 4.5h2M1.75 11.5h2M7.75 11.5h6.5'/%3E%3Ccircle cx='10.25' cy='4.5' r='2'/%3E%3Ccircle cx='5.75' cy='11.5' r='2'/%3E%3C/svg%3E");
+  border-right: 1px solid var(--line);
+  background: var(--side);
+  overflow: hidden;
 }
 
 .sidebar nav {
-  flex: 1 0 35%;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: 120px;
+  padding: 14px 8px;
   overflow-y: auto;
 }
 
 .sidebar h2 {
-  padding: 0 10px 4px;
-  color: var(--quiet);
-  font-size: 0.875rem;
-  font-weight: 500;
+  padding: 0 10px 8px;
+  color: var(--faint);
 }
 
 .goal-list,
@@ -49,29 +27,71 @@
   list-style: none;
 }
 
+.goal-list:not(:empty) + .quiet {
+  display: none;
+}
+
+.goal-list + .quiet {
+  padding-inline: 10px;
+  font-size: 0.9286rem;
+}
+
 .goal-list > li + li {
-  margin-top: 16px;
+  margin-top: 6px;
 }
 
 .project-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 6px;
+  font-weight: 500;
   overflow-wrap: anywhere;
+  cursor: pointer;
+  list-style: none;
+}
+
+.project-name:hover {
+  background: var(--hover);
+}
+
+.project-name::before {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: var(--faint);
+  mask: var(--chevron) center / contain no-repeat;
+  content: '';
+}
+
+[open] > .project-name::before {
+  rotate: 90deg;
+}
+
+.goal-list ul {
+  margin-left: 11px;
+  padding-left: 7px;
+  border-left: 1px solid var(--line);
 }
 
 .goal-list a {
   display: grid;
-  gap: 2px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  color: inherit;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--quiet);
   text-decoration: none;
 }
 
 .goal-list a:hover {
   background: var(--hover);
+  color: var(--text);
 }
 
 .goal-list a[aria-current] {
   background: var(--chosen);
+  color: var(--text);
 }
 
 .goal-title {
@@ -80,78 +100,64 @@
   white-space: nowrap;
 }
 
-.goal-list a[aria-current] .goal-title {
-  font-weight: 600;
-}
-
 .goal-stage {
   display: flex;
   align-items: center;
   gap: 7px;
+  color: var(--faint);
+  font: 400 0.7857rem/1.5 var(--mono);
+}
+
+.goal-stage[data-urgency='working'] {
   color: var(--quiet);
-  font-size: 0.875rem;
 }
 
-.goal-stage::before,
-.member-title::before {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--line-strong);
-  content: '';
+.goal-stage[data-urgency='needsOwner'] {
+  width: fit-content;
+  margin-block: 2px 1px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: var(--main-tint);
+  color: var(--main);
 }
 
-.goal-list a[data-urgency='working'] .goal-stage::before {
-  background: var(--live);
+.goal-stage[data-urgency='needsOwner']::before {
+  display: none;
 }
 
-.goal-list a[data-urgency='needsOwner'] .goal-stage {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.goal-list a[data-urgency='needsOwner'] .goal-stage::before,
-.team-list li[data-activity='needsOwner'] .member-title::before {
-  background: var(--attention);
-  box-shadow: 0 0 0 1px var(--attention-edge);
-}
-
-.goal-list a[data-urgency='problem'] .goal-stage {
+.goal-stage[data-urgency='problem'] {
   color: var(--problem);
-  font-weight: 600;
-}
-
-.goal-list a[data-urgency='problem'] .goal-stage::before {
-  background: var(--problem);
 }
 
 .team {
   flex: 0 1 auto;
   min-height: 96px;
+  max-height: 55%;
+  padding: 14px 8px;
+  border-top: 1px solid var(--line);
   overflow-y: auto;
 }
 
 .team-list li {
   display: grid;
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: baseline;
   column-gap: 10px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-size: 0.9375rem;
+  padding: 5px 10px;
 }
 
 .member-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
+  font-size: 0.9286rem;
   white-space: nowrap;
 }
 
 .member-model {
   overflow: hidden;
-  color: var(--quiet);
-  font-size: 0.875rem;
+  color: var(--faint);
+  font: 400 0.7857rem/1.5 var(--mono);
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -159,34 +165,27 @@
 
 .member-detail {
   grid-column: 1 / -1;
-  padding-left: 15px;
-  color: var(--quiet);
-  font-size: 0.875rem;
+  padding-left: 17px;
+  color: var(--faint);
+  font-size: 0.8571rem;
   overflow-wrap: anywhere;
 }
 
-.team-list .cost {
-  display: block;
-  padding-left: 25px;
-  color: var(--quiet);
-  font-size: 0.875rem;
+.member-title[data-urgency='working'] ~ .member-detail {
+  color: var(--main);
 }
 
-.team-list li:is([data-activity='reading'], [data-activity='searching'], [data-activity='thinking'], [data-activity='writing'], [data-activity='checking'])
-  .member-title::before {
-  background: var(--live);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 25%, transparent);
+.member-title[data-urgency='needsOwner']::before {
+  background: var(--main);
+  scale: 1.3;
 }
 
-.team-list li[data-activity='needsOwner'] .member-detail {
+.member-title[data-urgency='needsOwner'] ~ .member-detail {
   color: var(--text);
   font-weight: 600;
 }
 
-.team-list li[data-activity='problem'] :is(.member-title, .member-detail) {
+.member-title[data-urgency='problem'],
+.member-title[data-urgency='problem'] ~ .member-detail {
   color: var(--problem);
-}
-
-.team-list li[data-activity='problem'] .member-title::before {
-  background: currentColor;
 }

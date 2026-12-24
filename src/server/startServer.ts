@@ -97,6 +97,7 @@ export async function startServer(): Promise<RunningServer> {
       mostAtOnce: flow.readMostAgentsAtOnce(),
       usesFakeModel: roles.some(({ chosen }) => chosen?.provider.isFake),
       limits: settings.read().limits,
+      showsOffice: settings.read().showsOffice,
     };
   }
 }

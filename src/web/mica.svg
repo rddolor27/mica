@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="96" height="96" shape-rendering="crispEdges" role="img" aria-label="Mica">
-  <path fill="#f0bd42" d="M7 1h2v1h2v1h2v1h2v1h-2v1h-2v1h-2v1h-2v-1h-2v-1h-2v-1h-2v-1h2v-1h2v-1h2z" />
-  <path fill="#ffe9a8" d="M6 3h3v1h-3zM4 4h3v1h-3z" />
-  <path fill="#63c7a4" d="M1 6h2v1h2v1h2v1h1v3h-1v-1h-2v-1h-2v-1h-2z" />
-  <path fill="#2f8f70" d="M15 6h-2v1h-2v1h-2v1h-1v3h1v-1h2v-1h2v-1h2z" />
-  <path fill="#b08fd6" d="M1 10h2v1h2v1h2v1h1v3h-1v-1h-2v-1h-2v-1h-2z" />
-  <path fill="#7a58a4" d="M15 10h-2v1h-2v1h-2v1h-1v3h1v-1h2v-1h2v-1h2z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="96" height="96" role="img" aria-label="Mica">
+  <rect width="32" height="32" rx="7.5" fill="#101413" />
+  <path fill="#3ddc91" d="M5.25 11.4L16 17.6L26.75 11.4V23.8L21.7 26.7V20L16 23.3L10.3 20V26.7L5.25 23.8z" />
+  <path fill="#3ddc91" d="M16 5.2L24.3 9.9L16 14.7L7.7 9.9z" />
 </svg>

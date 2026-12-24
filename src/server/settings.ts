@@ -7,6 +7,7 @@ import { findSchemaProblem, type ObjectSchema } from './schema.ts';
 const DEFAULT_SETTINGS: Settings = {
   roleModels: {},
   limits: { perGoalUsd: 2, perDayUsd: 5 },
+  showsOffice: false,
 };
 
 export const settingsSchema: ObjectSchema = {
@@ -29,8 +30,9 @@ export const settingsSchema: ObjectSchema = {
       required: ['perGoalUsd', 'perDayUsd'],
       additionalProperties: false,
     },
+    showsOffice: { type: 'boolean' },
   },
-  required: ['roleModels', 'limits'],
+  required: ['roleModels', 'limits', 'showsOffice'],
   additionalProperties: false,
 };
 
@@ -79,13 +81,14 @@ export class SettingsStore {
 function readSettingsFile(filePath: string): SettingsFile {
   if (!existsSync(filePath)) return { settings: DEFAULT_SETTINGS, problem: null };
   try {
-    const settings: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
+    const settings: Settings = {
+      showsOffice: DEFAULT_SETTINGS.showsOffice,
+      ...JSON.parse(readFileSync(filePath, 'utf8')),
+    };
     const problem =
       findSchemaProblem(settings, settingsSchema, 'settings') ??
-      findLimitsProblem((settings as Settings).limits);
-    return problem
-      ? useDefaultSettings(filePath, problem)
-      : { settings: settings as Settings, problem: null };
+      findLimitsProblem(settings.limits);
+    return problem ? useDefaultSettings(filePath, problem) : { settings, problem: null };
   } catch (error) {
     return useDefaultSettings(filePath, describeError(error));
   }

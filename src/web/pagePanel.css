@@ -1,6 +1,6 @@
 .page-panel {
   width: min(var(--reading-width), 100% - 48px);
-  margin: 28px auto 40px;
+  margin: 36px auto 44px;
   font-size: var(--reading-size);
   overflow-wrap: anywhere;
 }
@@ -11,8 +11,8 @@
 
 .page-panel h2 {
   margin-top: 4px;
-  font-size: 1.625rem;
-  letter-spacing: -0.012em;
+  font-size: 2rem;
+  letter-spacing: -0.03em;
   line-height: 1.25;
   text-wrap: balance;
 }
@@ -53,12 +53,11 @@
 
 .requirement-id {
   margin-right: 8px;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: var(--raised);
-  color: var(--quiet);
-  font-size: 0.875rem;
-  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--main-tint);
+  color: var(--main);
+  font: 500 0.8571rem/1.5 var(--mono);
 }
 
 .support {
@@ -66,16 +65,16 @@
 }
 
 .requirements li[data-basis='assumed'] .support strong {
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: var(--attention);
-  color: var(--on-attention);
+  padding: 1px 7px;
+  border: 1px solid var(--main-edge);
+  border-radius: 4px;
+  color: var(--main);
 }
 
 .work-tasks {
   margin-top: 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .work-task + .work-task {
@@ -84,7 +83,7 @@
 
 .work-task summary {
   padding: 12px 16px;
-  border-radius: 12px;
+  border-radius: 10px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -108,27 +107,26 @@
   width: fit-content;
   margin-top: 4px;
   color: var(--quiet);
-  font-size: 0.875rem;
-  font-weight: 400;
+  font: 400 0.8571rem/1.5 var(--mono);
 }
 
 .work-task-state::before {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 8px;
+  height: 9px;
   background: var(--line-strong);
+  clip-path: var(--hexagon);
   content: '';
 }
 
 .work-task:is([data-look='working'], [data-look='finished']) .work-task-state::before {
-  background: var(--live);
+  background: var(--main);
 }
 
 .work-task[data-look='needsOwner'] .work-task-state {
   padding: 0 7px;
-  border-radius: 5px;
-  background: var(--attention);
-  color: var(--on-attention);
+  border-radius: 4px;
+  background: var(--main);
+  color: var(--on-main);
   font-weight: 600;
 }
 

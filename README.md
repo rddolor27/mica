@@ -6,7 +6,7 @@ Mica is an agent harness that works with 7 engines, and you choose which one to 
 
 The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one.
 
-At the side is an office where you can watch the agents work. You can hide it, or open it in your browser.
+You can also turn on an office, a map where you watch the agents work. It is off at first.
 
 The app starts with a fake model. It is free and needs no API key, but it only repeats your sentences. Choose a real model in Settings when you are ready.
 
@@ -26,15 +26,16 @@ Close the window to stop Mica. If agents are still working, Mica asks first. The
 
 ## The office
 
-- **Each project is a building.** You choose the project when you send an idea, or type a new name. A project always keeps the same look.
-- **Each idea is a floor** with its own team. The oldest idea is on floor 1, and the top floor is free for your next idea.
-- **The open idea is in the middle.** Click the name of another floor to open that idea, or click an agent to see its model and what it does now.
-- **Hide or show the office** with the **Office** button at the top right. Mica remembers it. When the office is hidden, the button says how many ideas need you.
-- **Watch in browser** opens the office alone in your browser. There you can only watch. You answer and approve in Mica.
-- **See all buildings** shows every project and every floor at once. Click a floor to open it.
-- **Yellow needs you, red had a problem.** The bar above the building names these floors when they are not open. A dark floor has no work now.
+The office is off at first, and your team works the same without it. To turn it on, open **Settings**, then **Office**, switch on **Show the office** and save. The map opens at the right side.
 
-The list on the left shows the same projects, floors and states in words. Ideas from an older version are in the project "General".
+- **Each project is a building on the map.** You choose the project when you send an idea, or type a new name.
+- **Each idea is a floor** with its own team. The oldest idea is on floor 1.
+- **The map shows who needs you.** A sign says "Needs you" or "Had a problem". The lines around a building are green while agents work there.
+- **Click a building to go in.** Click the name of a floor to open that idea, or click an agent to see its model and what it does now. **Back to the map** brings you out again.
+- **Close the map** with the × and open it again with **Office** in the bar at the left. Mica remembers it. You can also make the map larger.
+- **Watch in browser** opens the office alone in your browser. There you can only watch. You answer and approve in Mica.
+
+The list on the left shows the same projects, ideas and states in words. Ideas from an older version are in the project "General".
 
 ## Use a real model in the cloud
 
@@ -78,7 +79,7 @@ After you approve the requirements, press **Make a plan**. The orchestrator spli
 
 ## Let the team do the work
 
-Press **Start the work** after you approve the plan. Each task ends in a document. Open **Documents** above the conversation to read and copy it.
+Press **Start the work** after you approve the plan. Each task ends in a document. Open the **Documents** tab at the top to read and copy it.
 
 - **How many agents work depends on the plan.** Tasks that don't need each other are done at the same time, by up to three writers and two QA agents. A task that needs an earlier result waits for it. You can change the most for each role with `maxAtOnce` in `roles/team.json`.
 - **A model on this computer does one job at a time,** also when several ideas are open. The other agents wait for it, and that time does not count for their time limit.
@@ -124,6 +125,10 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/server/providers/` | One folder for each cloud provider and the fake model: its code, and `models.json` with its models, prices and limits |
 | `src/server/engines/` | One folder for each engine on this computer: its code, and `engine.json` with what it needs. `limits.json` holds what we ask of them all |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
-| `src/web/` | The screen: the office, the conversation, the settings and the microphone |
+| `src/web/` | The screen: the conversation, the settings, the office and the microphone |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
 | `data/` | Your saved work and settings. It stays on this computer and out of git |
+
+## Borrowed parts
+
+The height lines on the start screen and the map come from [Basalt](https://github.com/jesdga95/basalt), and the font is [Geist](https://github.com/vercel/geist-font). Their licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

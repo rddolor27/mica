@@ -4,20 +4,21 @@ import { showConversation } from './conversation.ts';
 import { findElement } from './dom.ts';
 import { followGoals } from './goalFeed.ts';
 import { showOffice } from './office/office.ts';
+import { followOfficeSetting, isOfficeOpen, prepareOfficePanel } from './office/officePanel.ts';
 import { showPagePanel } from './pagePanel.ts';
 import { chooseProject, readChosenProject } from './projectFields.ts';
 import { fetchTeamInfo } from './requests.ts';
 import { prepareSettings } from './settings/settings.ts';
 import { showGoalList, showTeam } from './sidebar.ts';
-import { showSpending } from './spending/spending.ts';
-import { countWaitingGoals } from './stages.ts';
-import { prepareTalkTabs, showTalkTabs } from './talkTabs.ts';
-import { prepareOfficePanel, showIdeasThatNeedOwner } from './topBar/officePanel.ts';
-import { showTopBar } from './topBar/topBar.ts';
+import { listWaitingGoals } from './stages.ts';
+import { prepareStartTerrain } from './startTerrain.ts';
+import { showStatusLine } from './statusLine/statusLine.ts';
+import { prepareTalkTabs, showTalkHeader } from './talkTabs.ts';
 import { prepareWindowControls } from './topBar/windowControls.ts';
 
 prepareWindowControls();
-prepareOfficePanel();
+prepareStartTerrain();
+prepareOfficePanel(showEverything);
 let teamInfo = await fetchTeamInfo();
 let lastOpenProject: string | undefined;
 const goals = followGoals({
@@ -30,10 +31,12 @@ const goals = followGoals({
 prepareSettings(async () => {
   teamInfo = await fetchTeamInfo();
   showEverything();
+  followOfficeSetting(teamInfo.showsOffice);
 });
 prepareTalkTabs();
 findElement('new-idea').addEventListener('click', () => startIdea(lastOpenProject));
 window.addEventListener('hashchange', showEverything);
+followOfficeSetting(teamInfo.showsOffice);
 
 function openGoal(goalId: string): void {
   location.hash = goalId;
@@ -53,16 +56,14 @@ function showEverything(): void {
   const goal = goals.get(location.hash.slice(1));
   const oldestFirst = [...goals.values()];
   const projects = groupByProject(oldestFirst);
-  const waitingCount = countWaitingGoals(oldestFirst);
+  const waitingCount = listWaitingGoals(oldestFirst).length;
   document.title = waitingCount > 0 ? `(${waitingCount}) Mica` : 'Mica';
-  showIdeasThatNeedOwner(waitingCount);
-  showTopBar(goal);
   if (goal) lastOpenProject = goal.project;
   showGoalList(projects, goal?.id ?? null);
   findElement('fake-notice').hidden = !teamInfo.usesFakeModel;
   showTeam(teamInfo, goal);
-  showSpending(teamInfo.limits, goal, oldestFirst);
-  showTalkTabs(goal);
+  showStatusLine(teamInfo.limits, goal, oldestFirst);
+  showTalkHeader(goal);
   showPagePanel(goal);
   showActionArea(goal, {
     mostAtOnce: teamInfo.mostAtOnce,
@@ -71,6 +72,7 @@ function showEverything(): void {
     showChosenProject: showEverything,
   });
   showConversation(goal);
+  if (!isOfficeOpen()) return;
   showOffice({
     teamInfo,
     projects,

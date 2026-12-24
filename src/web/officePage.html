@@ -3,11 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark" />
     <title>Mica office</title>
     <link rel="icon" type="image/svg+xml" href="/web/mica.svg" />
     <link rel="stylesheet" href="/web/style.css" />
     <link rel="stylesheet" href="/web/office/office.css" />
+    <link rel="stylesheet" href="/web/office/map.css" />
     <link rel="stylesheet" href="/web/officePage.css" />
     <script type="module" src="/web/officePage.ts"></script>
   </head>
@@ -16,7 +17,10 @@
       <h1><img src="/web/mica.svg" alt="" width="24" height="24" />Mica office</h1>
       <p id="office-news-text" role="status"></p>
     </header>
-    <main class="office" id="office" aria-label="Office"></main>
+    <main class="office" id="office" aria-label="Office" hidden>
+      <div class="office-bar"><div class="office-place" id="office-place"></div></div>
+      <div class="office-view" id="office-view"></div>
+    </main>
     <noscript>This page needs JavaScript.</noscript>
   </body>
 </html>

@@ -14,7 +14,7 @@ const REFRESH_INTERVAL_MS = 60_000;
 
 const ideaRow = createSpendingRow('This idea');
 const todayRow = createSpendingRow('Today');
-const note = createElement('p', { className: 'quiet' });
+const note = createElement('span', { className: 'spending-note' });
 
 let showAgain = (): void => {};
 setInterval(() => showAgain(), REFRESH_INTERVAL_MS);
@@ -27,31 +27,28 @@ export function showSpending(
   showAgain = () => showSpending(limits, goal, goals);
   const container = findElement('spending');
   if (!container.hasChildNodes()) {
-    const heading = createElement('h2', { textContent: 'Spending' });
-    container.append(heading, ideaRow.element, todayRow.element, note);
+    container.append(note, ideaRow.element, todayRow.element);
   }
   const daySpending = addUpDaySpending(goals, findLocalDay(new Date()));
   const goalSpending = goal && findGoalSpending(goal);
   ideaRow.element.hidden = !goalSpending;
   if (goalSpending) ideaRow.show(goalSpending, limits.perGoalUsd);
   todayRow.show(daySpending, limits.perDayUsd);
-  note.textContent = describeSpending(goalSpending ? [goalSpending, daySpending] : [daySpending]);
+  const noteText = describeUnconfirmed(goalSpending ? [goalSpending, daySpending] : [daySpending]);
+  note.textContent = noteText;
+  note.title = noteText;
 }
 
 function createSpendingRow(label: string) {
   const amount = createElement('span', { className: 'spending-amount' });
   const spentBar = createElement('span', { className: 'spending-bar-spent' });
   const unconfirmedBar = createElement('span', { className: 'spending-bar-unconfirmed' });
-  const warning = createElement('p', { className: 'warning', role: 'status' });
+  const warning = createElement('span', { className: 'warning', role: 'status' });
   const element = createElement(
     'div',
     { className: 'spending-row' },
-    createElement(
-      'p',
-      { className: 'spending-line' },
-      createElement('span', { className: 'spending-label', textContent: label }),
-      amount,
-    ),
+    createElement('span', { className: 'spending-label', textContent: label }),
+    amount,
     createElement('div', { className: 'spending-bar', ariaHidden: 'true' }, spentBar, unconfirmedBar),
     warning,
   );
@@ -75,9 +72,8 @@ function describeUsedShare(usedShare: number): string {
   return usedShare >= WARN_AT_SHARE ? '80% or more of this limit is used.' : '';
 }
 
-function describeSpending(spendings: Spending[]): string {
-  if (spendings.some(({ unconfirmedCostUsd }) => unconfirmedCostUsd > 0)) {
-    return 'A stopped or failed step may still cost money. The higher number counts for your limit.';
-  }
-  return spendings.every(({ costUsd }) => costUsd === 0) ? 'Free so far. Nothing was spent.' : '';
+function describeUnconfirmed(spendings: Spending[]): string {
+  return spendings.some(({ unconfirmedCostUsd }) => unconfirmedCostUsd > 0)
+    ? 'A stopped or failed step may still cost money. The higher number counts for your limit.'
+    : '';
 }

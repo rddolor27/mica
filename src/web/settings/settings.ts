@@ -40,18 +40,20 @@ export function prepareSettings(refreshTeam: () => Promise<void>): void {
     workspace.inert = true;
     dialog.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
   });
-  void showProblemOnButton();
+  void markSettingsProblem();
 
   async function updatePage(): Promise<void> {
-    await Promise.all([refreshTeam(), showProblemOnButton()]);
+    await Promise.all([refreshTeam(), markSettingsProblem()]);
   }
 }
 
-async function showProblemOnButton(): Promise<void> {
+async function markSettingsProblem(): Promise<void> {
   const reply = await fetchSettings();
   if (!reply.ok) return;
   const needsFix = reply.value.fileProblem !== null || hasModelProblem(reply.value);
-  findElement('open-settings').textContent = needsFix ? 'Settings: fix a problem' : 'Settings';
+  const button = findElement('open-settings');
+  button.dataset.needsFix = String(needsFix);
+  button.title = needsFix ? 'Fix a problem in Settings' : 'Settings';
 }
 
 function hasModelProblem({ roles, providers }: SettingsInfo): boolean {

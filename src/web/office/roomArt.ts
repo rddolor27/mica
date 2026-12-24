@@ -1,4 +1,4 @@
-import { SIGNAL, type RoomColours } from './colours.ts';
+import type { RoomColours } from './colours.ts';
 import { drawFramedBox, fill, type Brush } from './pixels.ts';
 import { FLOOR_TOP, ROOM_HEIGHT, type DecorKind, type RoomPlan } from './roomPlan.ts';
 
@@ -112,8 +112,8 @@ function drawPlant(brush: Brush, left: number, colours: RoomColours): void {
 }
 
 function drawBookshelf(brush: Brush, left: number, colours: RoomColours): void {
-  const { pot, sofa, mustard, leafLight, plum, paper } = colours;
-  const bookColours = [pot, sofa, mustard, leafLight, plum, paper];
+  const { pot, sofa, stoneLight, leafLight, stoneDark, paper } = colours;
+  const bookColours = [pot, sofa, stoneLight, leafLight, stoneDark, paper];
   drawShadow(brush, left + 1, 47, 33, colours);
   drawFramedBox(brush, colours.outline, colours.wood, left, 9, 34, 39);
   fill(brush, colours.woodLight, left + 1, 10, 32, 2);
@@ -137,7 +137,7 @@ function drawBookshelf(brush: Brush, left: number, colours: RoomColours): void {
 function drawSofa(brush: Brush, left: number, colours: RoomColours): void {
   drawFramedBox(brush, colours.woodDark, colours.paper, left + 10, 8, 26, 17);
   fill(brush, colours.skyLow, left + 12, 10, 22, 8);
-  fill(brush, colours.mustard, left + 26, 11, 4, 4);
+  fill(brush, colours.stoneLight, left + 26, 11, 4, 4);
   fill(brush, colours.leaf, left + 12, 16, 22, 5);
   fill(brush, colours.leafDark, left + 16, 14, 7, 7);
   fill(brush, colours.leafLight, left + 12, 21, 22, 2);
@@ -152,7 +152,7 @@ function drawSofa(brush: Brush, left: number, colours: RoomColours): void {
   drawFramedBox(brush, colours.outline, colours.sofa, left + 39, 37, 7, 18);
   fill(brush, colours.sofaLight, left + 1, 38, 5, 2);
   fill(brush, colours.sofaLight, left + 40, 38, 5, 2);
-  drawFramedBox(brush, colours.outline, colours.mustard, left + 8, 36, 9, 8);
+  drawFramedBox(brush, colours.outline, colours.stoneLight, left + 8, 36, 9, 8);
 }
 
 function drawCoffeeCorner(brush: Brush, left: number, colours: RoomColours): void {
@@ -161,7 +161,7 @@ function drawCoffeeCorner(brush: Brush, left: number, colours: RoomColours): voi
     colours.pot,
     colours.paper,
     colours.sofa,
-    colours.mustard,
+    colours.stoneLight,
   ].entries()) {
     fill(brush, colours.outline, left + 4 + index * 6, 12, 5, 5);
     fill(brush, colour, left + 5 + index * 6, 13, 3, 4);
@@ -179,9 +179,9 @@ function drawCoffeeCorner(brush: Brush, left: number, colours: RoomColours): voi
   fill(brush, colours.metalLight, left + 27, 21, 11, 3);
   fill(brush, colours.outline, left + 29, 27, 7, 7);
   fill(brush, colours.paper, left + 31, 31, 3, 3);
-  fill(brush, SIGNAL.problem, left + 36, 25);
+  fill(brush, colours.leafLight, left + 36, 25);
   drawFramedBox(brush, colours.outline, colours.paper, left + 4, 30, 6, 5);
-  drawFramedBox(brush, colours.outline, colours.mustard, left + 13, 30, 6, 5);
+  drawFramedBox(brush, colours.outline, colours.stoneLight, left + 13, 30, 6, 5);
 }
 
 function drawWaterCooler(brush: Brush, left: number, colours: RoomColours): void {
@@ -192,7 +192,7 @@ function drawWaterCooler(brush: Brush, left: number, colours: RoomColours): void
   drawFramedBox(brush, colours.outline, colours.skirting, left, 29, 12, 21);
   fill(brush, colours.metalLight, left + 9, 30, 2, 19);
   fill(brush, colours.metalDark, left + 3, 34, 6, 5);
-  fill(brush, SIGNAL.problem, left + 4, 34, 1, 2);
+  fill(brush, colours.leafLight, left + 4, 34, 1, 2);
   fill(brush, colours.sofa, left + 7, 34, 1, 2);
 }
 

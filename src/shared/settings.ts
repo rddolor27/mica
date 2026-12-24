@@ -7,6 +7,7 @@ export type SpendingLimits = { perGoalUsd: number; perDayUsd: number };
 export type Settings = {
   roleModels: Partial<Record<RoleId, string>>;
   limits: SpendingLimits;
+  showsOffice: boolean;
 };
 
 export type RoleModel = { id: RoleId; title: string; modelId: string };
@@ -23,6 +24,7 @@ export type SettingsInfo = {
   fileProblem: string | null;
   roles: RoleModel[];
   limits: SpendingLimits;
+  showsOffice: boolean;
   providers: ProviderInfo[];
   computer: ComputerInfo;
   engines: EngineInfo[];

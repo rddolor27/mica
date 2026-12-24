@@ -1,6 +1,5 @@
 import type { RoleId } from '../../shared/events.ts';
 import { SIGNAL, type RoomColours } from './colours.ts';
-import type { Look } from './characters.ts';
 import { drawFramedBox, drawSprite, fill, type Brush, type Sprite } from './pixels.ts';
 
 export const DESK_TOP = 59;
@@ -8,15 +7,15 @@ export const DESK_TOP = 59;
 const DESK_HALF_WIDTH = 23;
 
 const DESK_ITEM_COLOURS = {
-  o: '#2a2230',
-  y: '#ffd64a',
-  q: '#f08a2c',
-  g: '#f2b632',
-  G: '#ffe39a',
-  m: '#6c7fae',
-  M: '#52648f',
-  r: '#e0564a',
-  u: '#4f7fd0',
+  o: '#0b100e',
+  y: '#8fe3bb',
+  q: '#e4ebe8',
+  g: '#97a5a0',
+  G: '#e4ebe8',
+  m: '#6d7a76',
+  M: '#55625d',
+  r: '#e4ebe8',
+  u: '#45b881',
 };
 
 const DESK_BELL: Sprite = [
@@ -62,12 +61,12 @@ const DESK_ITEMS: Record<RoleId, Sprite> = {
   qa: RUBBER_DUCK,
 };
 
-export function drawRug(brush: Brush, look: Look, centre: number, colours: RoomColours): void {
+export function drawRug(brush: Brush, centre: number, colours: RoomColours): void {
   const left = centre - 31;
   fill(brush, colours.floorShade, left, 57, 62, 29);
-  fill(brush, look.rugShade, left, 56, 62, 29);
-  fill(brush, look.rugColour, left + 2, 58, 58, 25);
-  for (let x = left + 4; x < left + 58; x += 4) fill(brush, look.rugShade, x, 81, 2, 1);
+  fill(brush, colours.rugShade, left, 56, 62, 29);
+  fill(brush, colours.rug, left + 2, 58, 58, 25);
+  for (let x = left + 4; x < left + 58; x += 4) fill(brush, colours.rugShade, x, 81, 2, 1);
 }
 
 export function drawChair(brush: Brush, centre: number, colours: RoomColours): void {

@@ -11,10 +11,15 @@ export function prepareTalkTabs(): void {
     findElement('action-area').scrollIntoView({ block: 'end' });
   });
   findElement('show-documents').addEventListener('click', openDocuments);
+  showPart('conversation');
 }
 
-export function showTalkTabs(goal: GoalView | undefined): void {
-  findElement('talk-tabs').hidden = !goal?.page;
+export function showTalkHeader(goal: GoalView | undefined): void {
+  findElement('show-conversation').textContent = goal ? 'Conversation' : 'New idea';
+  findElement('show-documents').hidden = !goal?.page;
+  findElement('talk-path').hidden = !goal;
+  findElement('open-project').textContent = goal?.project ?? '';
+  findElement('open-title').textContent = goal?.title ?? '';
   if (goal?.id === shownGoalId) return;
   shownGoalId = goal?.id;
   showPart('conversation');

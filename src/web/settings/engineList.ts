@@ -94,11 +94,15 @@ function createStartSteps({ label, stateText, websiteUrl }: EngineInfo): HTMLEle
 }
 
 function createCardFact({ name, memoryMb, freeMemoryMb }: GraphicsCard): HTMLElement {
-  return createFact(
+  const meter = createElement('dd', { className: 'memory-meter', ariaHidden: 'true' });
+  meter.style.setProperty('--used-share', `${100 - (freeMemoryMb / memoryMb) * 100}%`);
+  const fact = createFact(
     'Graphics card',
     name,
     `${formatGigabytes(freeMemoryMb)} of ${formatGigabytes(memoryMb)} free`,
   );
+  fact.append(meter);
+  return fact;
 }
 
 function createFact(term: string, description: string, note = ''): HTMLElement {

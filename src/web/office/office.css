@@ -2,105 +2,85 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  background: var(--sheet);
 }
 
 .office-bar {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 46px;
-  padding: 6px 8px 6px 16px;
+  gap: 2px;
+  min-height: 40px;
+  padding: 4px 8px 4px 16px;
   border-bottom: 1px solid var(--line);
 }
 
-.office-calls {
+.office-place {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 14px;
   min-width: 0;
-  font-size: 0.875rem;
+}
+
+.office-place h2 {
+  overflow: hidden;
+  color: var(--quiet);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.office-calls a {
-  min-width: 0;
-  padding: 1px 9px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  border-radius: 6px;
-  background: var(--raised);
-  color: inherit;
-  text-decoration: none;
-}
-
-.office-calls a:hover {
-  text-decoration: underline;
-}
-
-.office-calls a[data-urgency='needsOwner'] {
-  background: var(--attention);
-  color: var(--on-attention);
-  font-weight: 600;
-}
-
-.office-calls a[data-urgency='problem'] {
-  background: var(--problem);
-  color: var(--sheet);
-  font-weight: 600;
-}
-
-.office-bar .button {
+.office-back {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 3.5L5 8l4.5 4.5'/%3E%3C/svg%3E");
   flex: none;
-  border-color: transparent;
-  background: none;
-  font-weight: 500;
+  gap: 4px;
+  min-height: 28px;
+  margin-left: -8px;
+  padding: 2px 11px 2px 6px;
+  font-size: 0.9286rem;
 }
 
-.office-bar .button:hover {
-  background: var(--hover);
+#resize-office {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5h4v4M6.5 13.5h-4v-4M13.25 2.75l-4 4M2.75 13.25l4-4'/%3E%3C/svg%3E");
+}
+
+#resize-office[aria-pressed='true'] {
+  color: var(--main);
+}
+
+#watch-in-browser {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 3h-3.75v10.25h10.25v-3.75M9.25 2.25h4.5v4.5M13.5 2.5l-6.25 6.25'/%3E%3C/svg%3E");
+}
+
+#close-office {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M3.75 3.75l8.5 8.5M12.25 3.75l-8.5 8.5'/%3E%3C/svg%3E");
+}
+
+.office-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
 
 .office-street {
   position: relative;
-  flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  height: 100%;
   overflow: hidden auto;
-  background: linear-gradient(
-    light-dark(#a9d8ef, #0c1330),
-    light-dark(#e3f2f5, #263159)
-  );
-}
-
-.office-buildings {
-  display: flex;
-  align-items: flex-end;
-  width: max-content;
-  min-width: 100%;
-  margin-top: auto;
-}
-
-.office[data-view='city'] .office-street {
-  overflow: auto;
-}
-
-.office[data-view='city'] .office-buildings {
-  justify-content: center;
-  gap: 36px;
-  padding: 16px 36px 0;
+  background: var(--base);
 }
 
 .office-pavement {
   flex: none;
   height: 14px;
-  border-top: 2px solid light-dark(#7c8791, #11161f);
-  background: light-dark(#b9c1c7, #38414d);
+  border-top: 2px solid var(--line-strong);
+  background: var(--raised);
 }
 
 .building {
   flex: none;
+  margin-top: auto;
   overflow: clip;
 }
 
@@ -111,30 +91,15 @@
   max-width: none;
 }
 
-.building-name {
-  padding: 5px 12px;
-  overflow: hidden;
-  background: var(--sheet);
-  font-size: 1rem;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .building-floors {
   padding: 0 var(--wall);
   list-style: none;
-  background:
-    linear-gradient(90deg, var(--outline) 1px, transparent 1px calc(100% - 1px), var(--outline) calc(100% - 1px)),
-    repeating-linear-gradient(
-      var(--brick-shade) 0 var(--exterior-pixel),
-      var(--brick) var(--exterior-pixel) calc(5 * var(--exterior-pixel))
-    );
+  background: repeating-linear-gradient(#29322f 0 3px, #38433f 3px 15px);
 }
 
 .floor {
   position: relative;
-  background: light-dark(#8d6446, #2e2320);
+  background: #191f1d;
 }
 
 .floor-plate {
@@ -145,8 +110,8 @@
   min-height: 36px;
   padding: 4px 12px;
   border: 0;
-  border-block: 1px solid var(--outline);
-  background: var(--sheet);
+  border-block: 1px solid var(--base);
+  background: var(--raised);
   color: var(--text);
   font: inherit;
   font-size: 0.9375rem;
@@ -164,7 +129,8 @@
 
 .floor-number {
   flex: none;
-  font-weight: 700;
+  color: var(--faint);
+  font: 500 0.8571rem/1.5 var(--mono);
 }
 
 .floor-title {
@@ -180,38 +146,39 @@
 
 .floor-stage {
   flex: none;
+  color: var(--quiet);
+  font: 400 0.8571rem/1.5 var(--mono);
 }
 
 .floor-stage:empty {
   display: none;
 }
 
-.floor[data-open='true'] .floor-plate {
-  background: var(--main);
-  color: var(--on-main);
+.floor[data-open='true'] .floor-title {
+  color: var(--main);
+  font-weight: 600;
 }
 
 .floor[data-open='true']::before {
   position: absolute;
   inset: 0;
   z-index: 1;
-  border: 4px solid var(--main);
+  border: 1px solid var(--main);
   pointer-events: none;
   content: '';
 }
 
-.floor[data-urgency='needsOwner'] .floor-plate {
-  background: var(--attention);
-  color: var(--on-attention);
+.floor:is([data-urgency='needsOwner'], [data-urgency='problem']) .floor-stage {
+  padding: 1px 9px;
+  border-radius: 4px;
+  background: var(--main);
+  color: var(--on-main);
+  font-weight: 600;
 }
 
-.floor[data-urgency='needsOwner'] .floor-stage {
-  font-weight: 700;
-}
-
-.floor[data-urgency='problem'] .floor-plate {
+.floor[data-urgency='problem'] .floor-stage {
   background: var(--problem);
-  color: var(--sheet);
+  color: var(--on-problem);
 }
 
 .floor-room {
@@ -242,40 +209,6 @@
   display: grid;
 }
 
-.office[data-view='city'] .floor-desks {
-  display: none;
-}
-
-.office[data-view='city'] .building-name {
-  padding-block: 0;
-}
-
-.office[data-view='city'] .floor-plate {
-  height: 28px;
-  min-height: 0;
-  padding: 0 8px;
-  gap: 8px;
-  font-size: 0.8125rem;
-}
-
-.office[data-view='city'] .floor-stage {
-  flex: 0 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.office[data-view='city'] .floor-plate::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-}
-
-.office[data-view='city'] .floor:has(> :is(a, button)):hover {
-  outline: 3px solid var(--main);
-  outline-offset: -3px;
-}
-
 .office-desk {
   display: grid;
   grid-template-rows: var(--room-height) minmax(calc(2lh + 18px), auto);
@@ -301,6 +234,7 @@
   border-radius: 6px;
   background: var(--sheet);
   overflow-wrap: anywhere;
+  z-index: 1;
 }
 
 .office-desk:hover .office-plate {
@@ -317,11 +251,11 @@
 }
 
 .office-desk[data-activity='needsOwner'] .office-plate {
-  background: var(--attention);
+  background: var(--main);
 }
 
 .office-desk[data-activity='needsOwner'] :is(.office-name, .office-detail) {
-  color: var(--on-attention);
+  color: var(--on-main);
   font-weight: 700;
 }
 
@@ -330,7 +264,7 @@
 }
 
 .office-desk[data-activity='problem'] :is(.office-name, .office-detail) {
-  color: var(--sheet);
+  color: var(--on-problem);
   font-weight: 700;
 }
 
@@ -354,8 +288,8 @@
   margin: 8px;
   padding: 14px 18px;
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--field);
+  border-radius: 9px;
+  background: var(--side);
   box-shadow: var(--shadow);
   color: var(--text);
 }
