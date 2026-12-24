@@ -61,7 +61,7 @@ How undo works: the log has the changed lines of each change, and since 25 Decem
 
 - A separate, closed place for commands (a sandbox). A command that the owner allows can do what the owner can do on this computer. See `.claude/docs/adr/0005-commands-after-a-yes.md`.
 - Web search in a folder. An agent that reads private files and text from the web, and can also send something out, needs more protection first.
-- Word, Excel and PDF files. Only text files can be read.
+- PDF files, and changing Word and Excel files. An agent can read text, Word and Excel files: `office-files.md`.
 - Several agents in one folder, git worktrees and a view of all changes.
 - Undo for what a command did. Mica doesn't know which files a command changed.
 - Undo for changes from before 25 December 2026, and for a change that removed a line with an API key. The log never holds the key, so the old text is not complete.

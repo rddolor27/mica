@@ -2,6 +2,7 @@ import { succeed, fail, type Tool, type ToolContext } from '../toolParts.ts';
 import { createAskingTool, type PreparedAction } from './askingTool.ts';
 import { compareTexts, showNewText } from './fileDiff.ts';
 import { pathDescription } from './lookTools.ts';
+import { canHoldPlainText } from './readableFile.ts';
 import {
   encodeText,
   findFingerprint,
@@ -77,7 +78,7 @@ function createWriteFile(folder: string): Tool {
     {
       name: 'write_file',
       description:
-        'Make a new file, or replace everything in a file that you have read. The owner sees the text first and can say no. To change a part of a file, use change_file. Missing folders are made too.',
+        'Make a new text file, or replace everything in a text file that you have read. It can\'t make Word, Excel or PDF files. The owner sees the text first and can say no. To change a part of a file, use change_file. Missing folders are made too.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -96,6 +97,11 @@ function createWriteFile(folder: string): Tool {
       const { path, text: givenText } = input as { path: string; text: string };
       const place = findPlace(folder, path);
       if (!place.ok) return place;
+      if (!canHoldPlainText(place.path)) {
+        return refuse(
+          `${place.path} was not made. This tool writes plain text, and a program would not open that under this name. Use .txt, .md or .csv.`,
+        );
+      }
       const text = useOneLineBreak(givenText);
       if (!place.exists) {
         return prepareChange(context, place, { text, lineBreak: '\n', startsWithMark: false }, null);

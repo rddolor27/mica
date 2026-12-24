@@ -107,7 +107,7 @@ The lead is the orchestrator: it plans the work and hands it out. Choose its mod
 
 On the start page, choose **One agent in a folder**. Press **Choose folder**, or paste the path of a folder, and say what you want, for example "Make every price 10 percent higher". There are no requirements and no plan. The lead does the work, with the model that you chose for it.
 
-- **It does this alone:** see, read and search the text files in that folder.
+- **It does this alone:** see, read and search the files in that folder: text, Word (`.docx`) and Excel (`.xlsx`). It can't change Word and Excel files, and it can't read PDF.
 - **It asks you first:** each change of a file and each command. You see the exact lines or the exact command. You can say no and write what to do instead. **Allow all file changes here** stops the questions about files for this piece of work. Commands always ask.
 - **It can't do this with its file tools:** leave the folder, or open files that usually hold keys and passwords, such as `.env`.
 
@@ -137,7 +137,7 @@ After you approve the requirements, press **Make a plan**. The orchestrator spli
 
 ## Let the team do the work
 
-Press **Start the work** after you approve the plan. Each task ends in a document. Open the **Documents** tab at the top to read and copy it.
+Press **Start the work** after you approve the plan. Each task ends in a document. Open the **Documents** tab at the top to read it. **Copy** copies it, and **Save as Word** saves it as a Word file.
 
 - **How many agents work depends on the plan.** Tasks that don't need each other are done at the same time, by up to three writers, three of each agent of your own, and two QA agents. A task that needs an earlier result waits for it. You can change the most for each role with `maxAtOnce` in `roles/team.json`, and for your own agents in `roles/own-agent.json`.
 - **A model on this computer does one job at a time,** also when several ideas are open. The other agents wait for it, and that time does not count for their time limit.

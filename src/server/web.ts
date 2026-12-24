@@ -19,6 +19,7 @@ import type { FolderPicker } from './folderWork/folderPicker.ts';
 import type { PlanLimitBook } from './harnesses/planLimitBook.ts';
 import type { LogoShelf } from './logoShelf.ts';
 import type { ModelChooser } from './modelChooser.ts';
+import { nameWordFile, writeWordFile } from './officeFiles/wordFile.ts';
 import type { CommandResult, RequirementsFlow, TaskChoice } from './requirementsFlow.ts';
 import { findSchemaProblem, type ObjectSchema } from './schema.ts';
 import { redactSecrets } from './secrets.ts';
@@ -30,6 +31,8 @@ const KEEP_ALIVE_MS = 25_000;
 const MAX_TEXT_LENGTH = 100_000;
 const MAX_PATH_LENGTH = 1000;
 const OTHER_SITES = ['cross-site', 'same-site'];
+const WORD_FILE_PATH = /^\/api\/goals\/([\w-]+)\/word\/(\w+)$/;
+const WORD_FILE_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 const UNREAD_BY_PAGE: { [T in HarnessEvent['type']]?: (keyof EventDataByType[T])[] } = {
   'run.started': ['taskMessage', 'toolNames', 'instructionsHash'],
@@ -128,6 +131,7 @@ export function createWebServer(parts: WebParts): Server {
     if (pathname === '/api/plan-limits') {
       return sendJson(response, 200, await parts.planLimitBook.readLimits());
     }
+    if (WORD_FILE_PATH.test(pathname)) return sendWordFile(response, pathname);
     const filePath = files.get(pathname) ?? parts.logoShelf.findFile(pathname);
     if (!filePath) return sendJson(response, 404, { message: 'Not found.' });
     response.writeHead(200, {
@@ -138,6 +142,19 @@ export function createWebServer(parts: WebParts): Server {
     response.end(
       extname(filePath) === '.ts' ? stripTypeScriptTypes(content.toString('utf8')) : content,
     );
+  }
+
+  function sendWordFile(response: ServerResponse, pathname: string): void {
+    const [, goalId = '', planTaskId = ''] = WORD_FILE_PATH.exec(pathname) ?? [];
+    const document = parts.flow.findDocument(goalId, planTaskId);
+    if (!document) return sendJson(response, 404, { message: 'There is no such document.' });
+    const fileName = encodeURIComponent(nameWordFile(document.title));
+    response.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'Content-Type': WORD_FILE_TYPE,
+      'Content-Disposition': `attachment; filename*=UTF-8''${fileName.replaceAll("'", '%27')}`,
+    });
+    response.end(writeWordFile(document, new Date()));
   }
 
   async function answerCommand(

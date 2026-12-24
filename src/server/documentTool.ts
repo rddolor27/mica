@@ -25,7 +25,7 @@ export const saveDocument: Tool = {
               minLength: 1,
               maxLength: MAX_DOCUMENT_CHARACTERS,
               description:
-                'Plain text. Start a new line for each paragraph, and start each list item with "- ". Tables and other markup are not shown.',
+                'Plain text. Start a new line for each paragraph, and start each list item with "- ". For a table, write one line for each row, such as "| Room | Price |", with "| --- | --- |" as the second line. Other markup is not shown.',
             },
           },
           required: ['heading', 'text'],

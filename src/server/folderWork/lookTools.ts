@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { fail, succeed, type Tool, type ToolContext } from '../toolParts.ts';
-import { readTextFile } from './textFile.ts';
+import { readAsText } from './readableFile.ts';
 import { type FoundEntry, walkFolder } from './walkFolder.ts';
 import { findPlace } from './workFolder.ts';
 
@@ -73,7 +73,7 @@ function createListFiles(folder: string): Tool {
 function createReadFile(folder: string): Tool {
   return {
     name: 'read_file',
-    description: `Read a text file. Returns at most ${MAX_READ_LINES} lines at once. It can't read Word, Excel, PDF or picture files.`,
+    description: `Read a text, Word (.docx) or Excel (.xlsx) file. Returns at most ${MAX_READ_LINES} lines at once. Word and Excel files come as plain text, and you can't change them. It can't read PDF or picture files.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -91,7 +91,7 @@ function createReadFile(folder: string): Tool {
       const { path: givenPath, firstLine = 1 } = input as { path: string; firstLine?: number };
       const place = findPlace(folder, givenPath);
       if (!place.ok) return fail(place.message);
-      const file = await readTextFile(place);
+      const file = await readAsText(place);
       if (!file.ok) return fail(file.message);
       recordLook(context, 'read', place.path);
       if (file.text === '') return succeed(`${place.path} is empty.`);
@@ -112,7 +112,7 @@ function createReadFile(folder: string): Tool {
 function createSearchFiles(folder: string): Tool {
   return {
     name: 'search_files',
-    description: `Find a text in all text files. Returns the path, the line number and the line, at most ${MAX_MATCHES} lines. Capital and small letters are the same.`,
+    description: `Find a text in all text, Word and Excel files. Returns the path, the line number and the line, at most ${MAX_MATCHES} lines. Capital and small letters are the same.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -141,14 +141,14 @@ function createSearchFiles(folder: string): Tool {
         isCut = matches.length >= MAX_MATCHES || performance.now() > latestEndMs;
         if (isCut) break;
         if (kind !== 'file') continue;
-        const file = await readTextFile({ fullPath: join(folder, path), path, exists: true });
+        const file = await readAsText({ fullPath: join(folder, path), path, exists: true });
         if (file.ok) matches.push(...findLines(path, file.text, wantedText));
         else unreadCount += 1;
       }
       recordLook(context, 'searched', text);
       const notes = [
         isCut && 'The search stopped early, so there may be more. Look in a smaller folder.',
-        unreadCount > 0 && `${unreadCount} files were not searched, because they are not text.`,
+        unreadCount > 0 && `${unreadCount} files were not searched, because Mica cannot read them.`,
       ].filter(Boolean);
       const found =
         matches.length > 0 ? matches.slice(0, MAX_MATCHES).join('\n') : `Nothing contains "${text}".`;

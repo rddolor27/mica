@@ -1,4 +1,5 @@
 import { nameAgent } from '../shared/agents.ts';
+import { readTextBlocks, type TextBlock } from '../shared/documentText.ts';
 import type { TaskDocument } from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
 import { findWorkTask, isFinished, isReady, type WorkTask } from '../shared/work.ts';
@@ -6,7 +7,6 @@ import { copyText, createElement } from './dom.ts';
 import { createFindingList, createList, createSection } from './pageParts.ts';
 
 const COPIED_NOTICE_MS = 2_000;
-const LIST_ITEM_START = '- ';
 
 type TaskState = {
   look: 'waiting' | 'working' | 'needsOwner' | 'problem' | 'finished' | 'leftOut';
@@ -43,7 +43,7 @@ export function createWorkPanel(): WorkPanel {
         const shown = shownTasks.get(id);
         if (shown?.key === key) continue;
         const hadFocus = shown?.element.contains(document.activeElement);
-        const element = createTask(workTask, state);
+        const element = createTask(goal.id, workTask, state);
         element.open = state.look === 'needsOwner' || shown?.element.open === true;
         if (shown) shown.element.replaceWith(element);
         else list.append(element);
@@ -79,6 +79,7 @@ function findTaskState(goal: GoalView, workTask: WorkTask, work: WorkTask[]): Ta
 }
 
 function createTask(
+  goalId: string,
   { task, document, version, authorId, findings, openCorrection }: WorkTask,
   { look, label }: TaskState,
 ): HTMLDetailsElement {
@@ -99,42 +100,80 @@ function createTask(
       ? createSection('What QA found', createFindingList(findings))
       : []),
     ...(document
-      ? createDocument(document, `Version ${version}, by ${authorId ? nameAgent(authorId) : 'you'}.`)
+      ? createDocument(
+          document,
+          `Version ${version}, by ${authorId ? nameAgent(authorId) : 'you'}.`,
+          `/api/goals/${goalId}/word/${task.id}`,
+        )
       : [createElement('p', { className: 'quiet', textContent: `Result: ${task.result}` })]),
   );
 }
 
-function createDocument(taskDocument: TaskDocument, origin: string): HTMLElement[] {
+function createDocument(
+  taskDocument: TaskDocument,
+  origin: string,
+  wordFileUrl: string,
+): HTMLElement[] {
   const { summary, sections, openPoints } = taskDocument;
   return [
     createElement(
       'div',
       { className: 'work-bar' },
       createElement('p', { className: 'quiet', textContent: origin }),
-      createCopyButton(taskDocument),
+      createElement(
+        'div',
+        { className: 'button-row' },
+        createCopyButton(taskDocument),
+        createElement('a', {
+          className: 'button',
+          href: wordFileUrl,
+          download: '',
+          textContent: 'Save as Word',
+        }),
+      ),
     ),
     createElement('p', { textContent: summary }),
     ...sections.flatMap(({ heading, text }) =>
-      createSection(heading, createElement('div', { className: 'document-text' }, ...createText(text))),
+      createSection(heading, createElement(
+        'div',
+        { className: 'document-text' },
+        ...readTextBlocks(text).map(createTextBlock),
+      )),
     ),
     ...createSection('Still open', createList(openPoints, 'Nothing is open.')),
   ];
 }
 
-function createText(text: string): HTMLElement[] {
-  const blocks: HTMLElement[] = [];
-  for (const line of text.split('\n').map((rawLine) => rawLine.trim())) {
-    if (line === '') continue;
-    if (!line.startsWith(LIST_ITEM_START)) {
-      blocks.push(createElement('p', { textContent: line }));
-      continue;
-    }
-    const item = createElement('li', { textContent: line.slice(LIST_ITEM_START.length) });
-    const lastBlock = blocks.at(-1);
-    if (lastBlock instanceof HTMLUListElement) lastBlock.append(item);
-    else blocks.push(createElement('ul', {}, item));
+function createTextBlock(block: TextBlock): HTMLElement {
+  switch (block.kind) {
+    case 'paragraph':
+      return createElement('p', { textContent: block.text });
+    case 'list':
+      return createList(block.items, '');
+    case 'table':
+      return createTable(block.header, block.rows);
   }
-  return blocks;
+}
+
+function createTable(header: string[], rows: string[][]): HTMLElement {
+  return createElement(
+    'div',
+    { className: 'document-table' },
+    createElement(
+      'table',
+      {},
+      createElement('thead', {}, createTableRow('th', header)),
+      createElement('tbody', {}, ...rows.map((row) => createTableRow('td', row))),
+    ),
+  );
+}
+
+function createTableRow(cellTag: 'th' | 'td', cells: string[]): HTMLElement {
+  return createElement(
+    'tr',
+    {},
+    ...cells.map((cell) => createElement(cellTag, { textContent: cell })),
+  );
 }
 
 function createCopyButton(taskDocument: TaskDocument): HTMLButtonElement {

@@ -13,6 +13,7 @@ import type {
   HarnessEvent,
   RoleId,
   RunEndReason,
+  TaskDocument,
   TaskDoer,
 } from '../shared/events.ts';
 import {
@@ -248,6 +249,11 @@ export class RequirementsFlow {
     });
     this.#letTeamWork(goalId);
     return { ok: true };
+  }
+
+  findDocument(goalId: string, planTaskId: string): TaskDocument | null {
+    const work = this.#goals.get(goalId)?.work ?? [];
+    return work.find(({ task }) => task.id === planTaskId)?.document ?? null;
   }
 
   #readMostAtOnce(project: string): AgentCounts {
