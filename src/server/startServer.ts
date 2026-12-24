@@ -128,6 +128,7 @@ export async function startServer(): Promise<RunningServer> {
       usesFakeModel: allRoles.some((role) => modelChooser.findRoleModel(role)?.provider.isFake),
       limits: settings.read().limits,
       showsOffice: settings.read().showsOffice,
+      modelLabels: modelChooser.listModelLabels(),
     };
   }
 

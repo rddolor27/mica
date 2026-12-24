@@ -1,5 +1,6 @@
 import { groupByProject } from '../shared/projects.ts';
 import { listMembers } from '../shared/teamInfo.ts';
+import { listTokenRecords } from '../shared/tokenUsage.ts';
 import { showActionArea } from './actionArea.ts';
 import { showConversation } from './conversation.ts';
 import { findElement } from './dom.ts';
@@ -16,6 +17,7 @@ import { prepareStartBackground } from './startBackground.ts';
 import { showStatusLine } from './statusLine/statusLine.ts';
 import { prepareTalkTabs, showTalkHeader } from './talkTabs.ts';
 import { prepareWindowControls } from './topBar/windowControls.ts';
+import { prepareUsage, showUsage } from './usage/usage.ts';
 
 prepareWindowControls();
 prepareStartBackground();
@@ -38,6 +40,7 @@ prepareSettings(async () => {
   showEverything();
   followOfficeSetting(teamInfo.showsOffice);
 }, listProjectNames);
+prepareUsage(openGoal);
 prepareTalkTabs();
 findElement('new-idea').addEventListener('click', () => startIdea(lastOpenProject));
 window.addEventListener('hashchange', showEverything);
@@ -77,6 +80,7 @@ function showEverything(): void {
   showGoalList(projects, goal?.id ?? null);
   findElement('fake-notice').hidden = !teamInfo.usesFakeModel;
   showStatusLine(teamInfo.limits, goal, oldestFirst);
+  showUsage(listTokenRecords(oldestFirst), teamInfo.modelLabels);
   showTalkHeader(goal);
   showPagePanel(goal);
   showActionArea(goal, {

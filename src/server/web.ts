@@ -31,7 +31,7 @@ const OTHER_SITES = ['cross-site', 'same-site'];
 
 const UNREAD_BY_PAGE: { [T in HarnessEvent['type']]?: (keyof EventDataByType[T])[] } = {
   'run.started': ['taskMessage', 'toolNames', 'instructionsHash'],
-  'model.responded': ['message', 'usage'],
+  'model.responded': ['message'],
   'tool.requested': ['input'],
   'tool.finished': ['resultText'],
 };

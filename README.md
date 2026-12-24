@@ -37,6 +37,7 @@ The office is off at first, and your team works the same without it. To turn it 
 - **Look closer or see more.** Use − and + at the top of the office, hold Ctrl and turn the mouse wheel, or press + and −. Close by, you also see the task of each agent. Click the percent, or press 0, to fit the building again.
 - **Move around** with the mouse wheel, or hold the left mouse button and drag. A big team gets a big room, so there may be more to the left, to the right and below.
 - **The board on the wall is the plan.** Each hexagon is one task: an empty one waits, a blinking one is being worked on or needs you, a dark green one is written, a bright one is accepted, and a red one had a problem.
+- **The data center is a warehouse on the map.** Every server in it stands for tokens that your agents used, with one row for each model. The servers of today are bright, and the lights of a row blink while that model answers. Click it to go in.
 - **Agents without work stand up.** They get coffee, look out of the window, talk or sleep on the sofa. That is only for show. When work comes, they go back to their desk at once, and their label always says what is really happening.
 - **Close the map** with the × and open it again with **Office** in the bar at the left. Mica remembers it. You can also make the map larger.
 - **Watch in browser** opens the office alone in your browser. There you can only watch. You answer and approve in Mica.
@@ -156,6 +157,20 @@ Speaking works in an up-to-date Chrome, but not in Mica's own window yet. While 
 ## Spending limits
 
 The app stops before it can spend more than $2 on one idea or $5 in one day. Work through Claude Code or Codex costs $0 here, because it uses your plan. You can change both limits in Settings. Prices are in the `models.json` file of each provider, such as `src/server/providers/claude/models.json`, with the source and the date they were checked.
+
+## Token usage
+
+Models count text in tokens. One token is about three quarters of a word. Work through a plan or a model on this computer costs $0 here, so tokens show how much it really used.
+
+The line at the bottom shows the tokens of today. Click it, or press **Usage** at the left, to see more:
+
+- **Choose the time:** today, 7 days, 30 days or all. Work from before this page existed is counted too, but for Claude Code those older numbers are too low.
+- **Read the summary.** It says in a few sentences who used the most and how it compares with the time before. Mica makes it from the numbers, without a model. **Copy summary** copies it with the lists.
+- **See where the tokens went:** by model, by agent or by idea.
+- **"Read again from cache"** is text that the model already knew from an earlier step. It is much cheaper than new text.
+- **Answers that failed or were stopped** have no number, because the provider sends none. The page says how many there were.
+
+The fake model uses no tokens, so with only that model all numbers stay 0. There is no limit on tokens. The spending limits above are in dollars.
 
 ## Other settings
 

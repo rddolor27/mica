@@ -32,11 +32,13 @@ import type {
   RunEndReason,
   TaskKind,
   Understanding,
+  Usage,
   WebFinding,
 } from './events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from './events.ts';
 import { findPageChanges, type PageChanges } from './pageChanges.ts';
 import { FIRST_PROJECT } from './projects.ts';
+import { addTokenEntry, countAnswer, type TokenEntry } from './tokenUsage.ts';
 import {
   changeWorkTask,
   createWork,
@@ -159,6 +161,7 @@ export type GoalView = {
   costUsd: number;
   unconfirmedCostUsd: number;
   costByDay: Record<string, Cost>;
+  tokenEntries: TokenEntry[];
 };
 
 const EVERYONE_RESTS: Record<AgentId, AgentState> = {
@@ -277,7 +280,7 @@ function applyGoalChange(
       return openModelCall(goal, event.runId, event.time, event.data.maxCostUsd);
 
     case 'search.answered': {
-      const { finding, problem, costUsd } = event.data;
+      const { finding, problem, usage, costUsd } = event.data;
       const isUsable = !problem && finding.sources.length > 0;
       const searcherId = findSearcherId(goal, event.runId);
       return closeModelCall(
@@ -291,6 +294,7 @@ function applyGoalChange(
         },
         event.runId,
         { costUsd, unconfirmedCostUsd: 0 },
+        usage,
       );
     }
 
@@ -307,6 +311,7 @@ function applyGoalChange(
         },
         event.runId,
         { costUsd: 0, unconfirmedCostUsd },
+        null,
       );
     }
 
@@ -315,13 +320,16 @@ function applyGoalChange(
         { ...goal, modelCallCount: goal.modelCallCount + 1 },
         event.runId,
         { costUsd: event.data.costUsd, unconfirmedCostUsd: 0 },
+        event.data.usage,
       );
 
     case 'model.failed':
-      return closeModelCall(goal, event.runId, {
-        costUsd: 0,
-        unconfirmedCostUsd: event.data.unconfirmedCostUsd,
-      });
+      return closeModelCall(
+        goal,
+        event.runId,
+        { costUsd: 0, unconfirmedCostUsd: event.data.unconfirmedCostUsd },
+        null,
+      );
 
     case 'tool.requested':
       return withRunState(goal, event.runId, (run) => describeToolUse(run, event.data.toolName));
@@ -678,6 +686,7 @@ function createGoalView(
     costUsd: 0,
     unconfirmedCostUsd: 0,
     costByDay: {},
+    tokenEntries: [],
   };
 }
 
@@ -754,22 +763,34 @@ function openModelCall(
   return changeOpenCall(goal, runId, { day: findLocalDay(new Date(time)), maxCostUsd });
 }
 
-function closeModelCall(goal: GoalView, runId: string | null, cost: Cost): GoalView {
-  const openCall = findRun(goal, runId)?.openCall;
-  if (!openCall) return goal;
+function closeModelCall(
+  goal: GoalView,
+  runId: string | null,
+  cost: Cost,
+  usage: Usage | null,
+): GoalView {
+  const run = findRun(goal, runId);
+  if (!run?.openCall) return goal;
+  const { modelId, agentId, openCall } = run;
   const { day } = openCall;
   const dayCost = goal.costByDay[day] ?? { costUsd: 0, unconfirmedCostUsd: 0 };
   return {
     ...changeOpenCall(goal, runId, null),
     ...addCost(goal, cost),
     costByDay: { ...goal.costByDay, [day]: addCost(dayCost, cost) },
+    tokenEntries: addTokenEntry(goal.tokenEntries, {
+      day,
+      modelId,
+      agentId,
+      ...countAnswer(usage, cost.costUsd),
+    }),
   };
 }
 
 function endRun(goal: GoalView, run: OpenRun, reason: RunEndReason): GoalView {
   const { runId, planTaskId } = run;
   const unconfirmedCostUsd = run.openCall?.maxCostUsd ?? 0;
-  const closed = closeModelCall(goal, runId, { costUsd: 0, unconfirmedCostUsd });
+  const closed = closeModelCall(goal, runId, { costUsd: 0, unconfirmedCostUsd }, null);
   const outcome = {
     foundProblems: hasFoundProblems(goal, run),
     isCheckDisputed: goal.isCheckDisputed,

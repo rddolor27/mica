@@ -37,6 +37,15 @@ export function createWebLink(url: string, text: string, title = url): HTMLAncho
   });
 }
 
+export async function copyText(text: string): Promise<string> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return 'Copied';
+  } catch {
+    return 'The clipboard did not allow it';
+  }
+}
+
 export function countOf(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? '' : 's'}`;
 }

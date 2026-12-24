@@ -2,7 +2,7 @@ import { nameAgent } from '../shared/agents.ts';
 import type { TaskDocument } from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
 import { findWorkTask, isFinished, isReady, type WorkTask } from '../shared/work.ts';
-import { createElement } from './dom.ts';
+import { copyText, createElement } from './dom.ts';
 import { createFindingList, createList, createSection } from './pageParts.ts';
 
 const COPIED_NOTICE_MS = 2_000;
@@ -150,15 +150,6 @@ function createCopyButton(taskDocument: TaskDocument): HTMLButtonElement {
     }, COPIED_NOTICE_MS);
   });
   return button;
-}
-
-async function copyText(text: string): Promise<string> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return 'Copied';
-  } catch {
-    return 'The browser did not allow it';
-  }
 }
 
 function writeAsText({ title, summary, sections, openPoints }: TaskDocument): string {

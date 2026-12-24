@@ -40,6 +40,11 @@ export class ModelChooser {
     }));
   }
 
+  listModelLabels(): Record<string, string> {
+    const models = this.listProviders().flatMap((provided) => provided.models);
+    return Object.fromEntries(models.map(({ id, label }) => [id, label]));
+  }
+
   #listModels(providerId: string): ModelEntry[] {
     const foundModels = this.#modelFinders
       .flatMap((finder) => finder.listUsableModels(providerId))

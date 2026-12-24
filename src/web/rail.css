@@ -43,6 +43,10 @@
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.75 4.25l4-1.75 4.5 1.75 4-1.75v9.25l-4 1.75-4.5-1.75-4 1.75zM5.75 2.5v9.25M10.25 4.25v9.25'/%3E%3C/svg%3E");
 }
 
+#open-usage {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M1.75 13.75h12.5M4 11V8.5M8 11V2.75M12 11V5.75'/%3E%3C/svg%3E");
+}
+
 #open-settings {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round'%3E%3Cpath d='M1.75 4.5h6.5M12.25 4.5h2M1.75 11.5h2M7.75 11.5h6.5'/%3E%3Ccircle cx='10.25' cy='4.5' r='2'/%3E%3Ccircle cx='5.75' cy='11.5' r='2'/%3E%3C/svg%3E");
   margin-top: auto;

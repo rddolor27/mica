@@ -9,9 +9,12 @@ import {
   type Urgency,
 } from '../stages.ts';
 import { chooseRoofItems } from './buildingLooks.ts';
+import { createDataCenterPlace } from './dataCenterPlace.ts';
+import type { DataCenterStock } from './dataCenterStock.ts';
 import { MAP_BUILDING_WIDTH, drawMapBuilding, measureMapBuilding } from './mapArt.ts';
 import { planMap, type Spot } from './mapPlan.ts';
 import { createBrush, sizeForScreen } from './pixels.ts';
+import { WAREHOUSE_HEIGHT } from './warehouseArt.ts';
 
 const ROOF_ITEM_COUNT = 2;
 const LAND_GAP_PX = 7;
@@ -28,13 +31,16 @@ const LEGEND: [Urgency, string][] = [
 
 export type OfficeMap = {
   element: HTMLElement;
-  show(projects: Project[], openProjectName: string): void;
+  show(projects: Project[], openProjectName: string, stock: DataCenterStock): void;
   fit(): void;
+  focusOpenOffice(): void;
+  focusDataCenter(): void;
 };
 
-export function createOfficeMap(): OfficeMap {
+export function createOfficeMap(enterDataCenter: () => void): OfficeMap {
   const ground = createElement('canvas', { className: 'map-ground', ariaHidden: 'true' });
-  const places = createElement('ul', { className: 'map-places' });
+  const dataCenter = createDataCenterPlace(enterDataCenter);
+  const places = createElement('ul', { className: 'map-places' }, dataCenter.element);
   const emptyText = createElement('p', {
     className: 'map-empty',
     textContent: 'There is no office here yet. Your first idea builds one.',
@@ -44,14 +50,17 @@ export function createOfficeMap(): OfficeMap {
   const element = createElement('div', { className: 'map' }, view, createLegend());
   let projects: Project[] = [];
   let openProjectName = '';
+  let stock: DataCenterStock | null = null;
+  let offices: HTMLElement[] = [];
   let shownPlacesKey = '';
   let shownGroundKey = '';
 
   return {
     element,
-    show(newProjects, newOpenProjectName) {
+    show(newProjects, newOpenProjectName, newStock) {
       projects = newProjects;
       openProjectName = newOpenProjectName;
+      stock = newStock;
       showMap();
     },
     fit() {
@@ -59,21 +68,34 @@ export function createOfficeMap(): OfficeMap {
       shownGroundKey = '';
       showMap();
     },
+    focusOpenOffice,
+    focusDataCenter: () => dataCenter.focus(),
   };
+
+  function focusOpenOffice(): void {
+    places.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+  }
 
   function showMap(): void {
     const { clientWidth: widthPx, clientHeight: heightPx } = view;
-    if (widthPx === 0) return;
+    if (widthPx === 0 || !stock) return;
+    const officeHeights = projects.map(({ goalsOldestFirst }) =>
+      measureMapBuilding(goalsOldestFirst.length),
+    );
     const { heightPx: landHeightPx, pixelSizePx, spots } = planMap(
       { widthPx, heightPx },
       {
         width: MAP_BUILDING_WIDTH,
-        heights: projects.map(({ goalsOldestFirst }) => measureMapBuilding(goalsOldestFirst.length)),
+        heights: stock.isBuilt ? [...officeHeights, WAREHOUSE_HEIGHT] : officeHeights,
       },
     );
-    const busySpots = spots.filter((_, index) => countAgentsAtWork(projects[index]?.goalsOldestFirst ?? []) > 0);
+    const busyPlaces = [
+      ...projects.map(({ goalsOldestFirst }) => countAgentsAtWork(goalsOldestFirst) > 0),
+      stock.models.some(({ isBusy }) => isBusy),
+    ];
     land.style.height = `${landHeightPx}px`;
     emptyText.hidden = projects.length > 0;
+    dataCenter.show(stock, spots[projects.length], pixelSizePx);
 
     const placesKey = JSON.stringify([
       openProjectName,
@@ -82,16 +104,16 @@ export function createOfficeMap(): OfficeMap {
     ]);
     if (placesKey !== shownPlacesKey) {
       shownPlacesKey = placesKey;
-      const hadFocus = places.contains(document.activeElement);
-      places.replaceChildren(
-        ...projects.map((project, index) =>
-          createPlace(project, spots[index] as Spot, pixelSizePx, project.name === openProjectName),
-        ),
+      const hadFocus = offices.some((place) => place.contains(document.activeElement));
+      for (const place of offices) place.remove();
+      offices = projects.map((project, index) =>
+        createPlace(project, spots[index] as Spot, pixelSizePx, project.name === openProjectName),
       );
-      if (hadFocus) places.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+      dataCenter.element.before(...offices);
+      if (hadFocus) focusOpenOffice();
     }
 
-    const groundKey = JSON.stringify([widthPx, landHeightPx, spots, busySpots]);
+    const groundKey = JSON.stringify([widthPx, landHeightPx, spots, busyPlaces]);
     if (groundKey === shownGroundKey) return;
     shownGroundKey = groundKey;
     const landSize = { widthPx, heightPx: landHeightPx };
@@ -100,7 +122,7 @@ export function createOfficeMap(): OfficeMap {
         fullReachPx: Math.max(widthPx, landHeightPx),
         gapPx: LAND_GAP_PX,
       }),
-      ...spots.map((spot, index) => createPlacePile(spot, index, pixelSizePx, busySpots.includes(spot))),
+      ...spots.map((spot, index) => createPlacePile(spot, index, pixelSizePx, busyPlaces[index] ?? false)),
     ]);
   }
 }

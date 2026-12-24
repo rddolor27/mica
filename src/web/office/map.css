@@ -41,10 +41,14 @@
   width: max-content;
   max-width: 200px;
   padding: 6px;
+  border: 0;
   border-radius: 10px;
+  background: none;
   color: var(--text);
+  font: inherit;
   text-align: center;
   text-decoration: none;
+  cursor: pointer;
   translate: -50%;
 }
 

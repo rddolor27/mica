@@ -10,21 +10,16 @@ import type { SpendingLimits } from '../../shared/settings.ts';
 import { createElement, findElement } from '../dom.ts';
 
 const WARN_AT_SHARE = 0.8;
-const REFRESH_INTERVAL_MS = 60_000;
 
 const ideaRow = createSpendingRow('This idea');
 const todayRow = createSpendingRow('Today');
 const note = createElement('span', { className: 'spending-note' });
-
-let showAgain = (): void => {};
-setInterval(() => showAgain(), REFRESH_INTERVAL_MS);
 
 export function showSpending(
   limits: SpendingLimits,
   goal: GoalView | undefined,
   goals: GoalView[],
 ): void {
-  showAgain = () => showSpending(limits, goal, goals);
   const container = findElement('spending');
   if (!container.hasChildNodes()) {
     container.append(note, ideaRow.element, todayRow.element);

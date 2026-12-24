@@ -34,6 +34,7 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 20 | Mica's own harness can do what normal harnesses do | One agent works in a folder that the owner chooses, next to the team. What it may do alone and what it asks first are assumed until the owner confirms them. See `.claude/docs/requirements/folder-work.md` |
 | 21 | Mica is open source. The owner doesn't want to earn money with it | The README lists everything that Mica uses, with makers and licences. The app doesn't show that list. A new part goes on it in the same change |
 | 22 | NOCA, the open computer agent from NVIDIA, is part of Mica by default | Who installs Mica gets NOCA too. How it works in Mica is proposed, not decided. See `.claude/docs/requirements/noca.md` |
+| 23 | Mica tracks the tokens that the agents use, and can summarize them | The office map also gets a view like a warehouse, where the tokens are a data center. See `.claude/docs/requirements/token-usage.md` |
 
 ## The first job: idea to requirements
 

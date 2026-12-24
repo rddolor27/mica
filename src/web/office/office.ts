@@ -9,11 +9,15 @@ import type { Project } from '../../shared/projects.ts';
 import type { TeamInfo } from '../../shared/teamInfo.ts';
 import { createElement, findElement } from '../dom.ts';
 import { createBuilding, type Building } from './building.ts';
+import { createDataCenter } from './dataCenter.ts';
+import { type DataCenterStock, readDataCenterStock } from './dataCenterStock.ts';
 import { createOfficeMap } from './map.ts';
 import { createOfficeZoom } from './officeZoom.ts';
 
 const MARGIN_IN_VIEW_PX = 24;
 const FLOOR_NAME_HEIGHT_PX = 36;
+
+type Place = 'map' | 'building' | 'dataCenter';
 
 type OfficeScene = {
   teamInfo: TeamInfo;
@@ -37,7 +41,8 @@ function openOffice(firstScene: OfficeScene): Office {
   const section = findElement('office');
   const view = findElement('office-view');
   const alarm = createElement('p', { className: 'office-alarm', role: 'status' });
-  const map = createOfficeMap();
+  const map = createOfficeMap(() => enter('dataCenter'));
+  const dataCenter = createDataCenter();
   const heading = createElement('h2', {});
   const backButton = createElement('button', {
     type: 'button',
@@ -52,35 +57,38 @@ function openOffice(firstScene: OfficeScene): Office {
   const street = createElement('div', { className: 'office-street' }, block);
   const zoom = createOfficeZoom(section, street);
   findElement('office-place').replaceChildren(backButton, heading, zoom.controls);
-  view.replaceChildren(alarm, map.element, street);
+  view.replaceChildren(alarm, map.element, street, dataCenter.element);
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let scene = firstScene;
   let building: Building | null = null;
-  let isInBuilding = firstScene.startsInBuilding ?? false;
+  let openPlace: Place = firstScene.startsInBuilding ? 'building' : 'map';
   let shownPlace = '';
   let shownAlarm = '';
 
   new ResizeObserver(fitAgain).observe(view);
   window.addEventListener('resize', fitAgain);
+  dataCenter.setMotion(!reducedMotion.matches);
   reducedMotion.addEventListener('change', () => {
     building?.setMotion(!reducedMotion.matches);
     building?.settle();
+    dataCenter.setMotion(!reducedMotion.matches);
   });
-  document.addEventListener('visibilitychange', () => building?.settle());
-  backButton.addEventListener('click', leaveBuilding);
+  document.addEventListener('visibilitychange', () => {
+    building?.settle();
+    dataCenter.settle();
+  });
+  backButton.addEventListener('click', goBackToMap);
   map.element.addEventListener('click', ({ target }) => {
-    if (!(target instanceof Element) || !target.closest('a')) return;
-    isInBuilding = true;
-    showView();
-    backButton.focus({ preventScroll: true });
+    if (target instanceof Element && target.closest('a')) enter('building');
   });
   section.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !isInBuilding) return;
+    if (event.key !== 'Escape' || openPlace === 'map') return;
     event.stopPropagation();
-    leaveBuilding();
+    goBackToMap();
   });
   showView();
+  followMidnight(showView);
 
   return {
     show(newScene) {
@@ -90,22 +98,42 @@ function openOffice(firstScene: OfficeScene): Office {
     },
   };
 
-  function leaveBuilding(): void {
-    isInBuilding = false;
+  function enter(place: Place): void {
+    openPlace = place;
+    showView();
+    backButton.focus({ preventScroll: true });
+  }
+
+  function goBackToMap(): void {
+    const leftPlace = openPlace;
+    openPlace = 'map';
     shownPlace = '';
     showView();
-    map.element.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+    if (leftPlace === 'dataCenter') map.focusDataCenter();
+    else map.focusOpenOffice();
   }
 
   function showView(): void {
-    map.element.hidden = isInBuilding;
-    street.hidden = !isInBuilding;
-    backButton.hidden = !isInBuilding;
-    zoom.controls.hidden = !isInBuilding;
-    heading.textContent = isInBuilding ? scene.openProjectName : 'Office map';
-    if (!isInBuilding) return map.show(scene.projects, scene.openProjectName);
+    map.element.hidden = openPlace !== 'map';
+    street.hidden = openPlace !== 'building';
+    dataCenter.element.hidden = openPlace !== 'dataCenter';
+    backButton.hidden = openPlace === 'map';
+    zoom.controls.hidden = openPlace !== 'building';
+    heading.textContent = nameOpenPlace();
+    if (openPlace === 'map') return map.show(scene.projects, scene.openProjectName, readStock());
+    if (openPlace === 'dataCenter') return dataCenter.show(readStock());
     showBuilding();
     showOpenFloor();
+  }
+
+  function nameOpenPlace(): string {
+    if (openPlace === 'map') return 'Office map';
+    return openPlace === 'dataCenter' ? 'Data center' : scene.openProjectName;
+  }
+
+  function readStock(): DataCenterStock {
+    const goals = scene.projects.flatMap(({ goalsOldestFirst }) => goalsOldestFirst);
+    return readDataCenterStock(goals, scene.teamInfo.modelLabels);
   }
 
   function showBuilding(): void {
@@ -123,7 +151,8 @@ function openOffice(firstScene: OfficeScene): Office {
 
   function fitAgain(): void {
     if (view.clientWidth === 0) return;
-    if (!isInBuilding) return map.fit();
+    if (openPlace === 'map') return map.fit();
+    if (openPlace === 'dataCenter') return dataCenter.fit();
     shownPlace = '';
     showView();
   }
@@ -151,7 +180,7 @@ function openOffice(firstScene: OfficeScene): Office {
   function bringLoudDeskIntoView(goal: GoalView, behavior: ScrollBehavior): void {
     const loudAgent = listLoudAgents(goal)[0];
     const desk = loudAgent && building?.findOpenDesk(loudAgent.id);
-    if (!desk || !isInBuilding) return;
+    if (!desk || openPlace !== 'building') return;
     const { left, right, top, bottom } = desk.getBoundingClientRect();
     const view = street.getBoundingClientRect();
     street.scrollBy({
@@ -160,6 +189,15 @@ function openOffice(firstScene: OfficeScene): Office {
       behavior,
     });
   }
+}
+
+function followMidnight(showNewDay: () => void): void {
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  setTimeout(() => {
+    showNewDay();
+    followMidnight(showNewDay);
+  }, midnight.getTime() - Date.now());
 }
 
 function measureOverflow(start: number, end: number, viewStart: number, viewEnd: number): number {

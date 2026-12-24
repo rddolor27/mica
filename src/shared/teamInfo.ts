@@ -15,6 +15,7 @@ export type TeamInfo = {
   usesFakeModel: boolean;
   limits: SpendingLimits;
   showsOffice: boolean;
+  modelLabels: Record<string, string>;
 };
 
 export function listMembers({ members }: TeamInfo, projectName: string): TeamMember[] {

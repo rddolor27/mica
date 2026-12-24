@@ -16,9 +16,11 @@
     <link rel="stylesheet" href="/web/pagePanel.css" />
     <link rel="stylesheet" href="/web/office/office.css" />
     <link rel="stylesheet" href="/web/office/map.css" />
+    <link rel="stylesheet" href="/web/office/dataCenter.css" />
     <link rel="stylesheet" href="/web/microphone/microphone.css" />
     <link rel="stylesheet" href="/web/settings/settings.css" />
     <link rel="stylesheet" href="/web/statusLine/statusLine.css" />
+    <link rel="stylesheet" href="/web/usage/usage.css" />
     <script type="module" src="/web/app.ts"></script>
   </head>
   <body>
@@ -57,6 +59,7 @@
         >
           Office
         </button>
+        <button type="button" class="rail-button" id="open-usage" title="Token usage">Usage</button>
         <button type="button" class="rail-button" id="open-settings">Settings</button>
       </div>
       <div class="panes">
@@ -152,8 +155,10 @@
       <a class="owner-call" id="owner-call" hidden></a>
       <p id="model-calls"></p>
       <div class="spending" id="spending" role="group" aria-label="Spending"></div>
+      <button type="button" class="today-tokens" id="today-tokens" title="Token usage"></button>
     </footer>
     <dialog class="settings" id="settings" aria-label="Settings"></dialog>
+    <dialog class="usage" id="usage" aria-label="Token usage"></dialog>
     <noscript>This app needs JavaScript.</noscript>
   </body>
 </html>
