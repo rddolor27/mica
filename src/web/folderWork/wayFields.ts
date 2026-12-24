@@ -1,3 +1,4 @@
+import { chooseFolder } from '../commands.ts';
 import { createElement } from '../dom.ts';
 
 const TEAM_WAY = 'team';
@@ -27,7 +28,10 @@ export function createWayChoice(): HTMLElement {
   );
 }
 
-export function createFolderField(knownFolders: string[]): HTMLElement {
+export function createFolderField(
+  knownFolders: string[],
+  showProblem: (message: string) => void,
+): HTMLElement {
   const input = createElement('input', {
     type: 'text',
     id: 'work-folder',
@@ -38,10 +42,24 @@ export function createFolderField(knownFolders: string[]): HTMLElement {
     spellcheck: false,
   });
   input.setAttribute('list', KNOWN_FOLDERS_ID);
+  const button = createElement('button', {
+    type: 'button',
+    className: 'button',
+    textContent: 'Choose folder',
+  });
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    showProblem('');
+    const reply = await chooseFolder(input.value);
+    button.disabled = false;
+    if (!reply.ok) return showProblem(reply.message);
+    input.value = reply.value.folder ?? input.value;
+  });
   return createElement(
     'div',
     { className: 'folder-field folder-way' },
     input,
+    button,
     createElement(
       'datalist',
       { id: KNOWN_FOLDERS_ID },

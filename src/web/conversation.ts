@@ -4,7 +4,12 @@ import { describeAction } from '../shared/folderActions.ts';
 import type { ConversationItem, GoalView } from '../shared/goalView.ts';
 import type { PageChanges } from '../shared/pageChanges.ts';
 import { countOf, createElement, createWebLink, findElement, isInView } from './dom.ts';
-import { createChangeStep, createCommandStep, describeLook } from './folderWork/actionView.ts';
+import {
+  createCommandStep,
+  describeLook,
+  describeNotesReading,
+} from './folderWork/actionView.ts';
+import { createUndoableChange, showUndoButtons } from './folderWork/undoButtons.ts';
 import { createPortrait } from './office/portrait.ts';
 import { createFindingList } from './pageParts.ts';
 
@@ -19,16 +24,20 @@ export function showConversation(goal: GoalView | undefined): void {
     shownGoalId = goal?.id ?? null;
     shownCount = 0;
   }
-  if (!goal || goal.conversation.length === shownCount) return;
-  const isReadingTheEnd = isInView(findElement('action-area'));
-  container.append(...goal.conversation.slice(shownCount).map(createConversationItem));
-  shownCount = goal.conversation.length;
-  if (isOtherGoal || isReadingTheEnd) {
-    container.lastElementChild?.scrollIntoView({ block: 'start' });
+  if (!goal) return;
+  if (goal.conversation.length > shownCount) {
+    const isReadingTheEnd = isInView(findElement('action-area'));
+    const newItems = goal.conversation.slice(shownCount);
+    container.append(...newItems.map((item) => createConversationItem(goal.id, item)));
+    shownCount = goal.conversation.length;
+    if (isOtherGoal || isReadingTheEnd) {
+      container.lastElementChild?.scrollIntoView({ block: 'start' });
+    }
   }
+  showUndoButtons(container, goal);
 }
 
-function createConversationItem(item: ConversationItem): HTMLElement {
+function createConversationItem(goalId: string, item: ConversationItem): HTMLElement {
   switch (item.kind) {
     case 'ownerText':
       return createOwnerMessage(createElement('p', { textContent: item.text }));
@@ -131,11 +140,20 @@ function createConversationItem(item: ConversationItem): HTMLElement {
     case 'correctionWithdrawn':
       return createNote('You', `Took back this change: ${item.comment}`);
 
+    case 'notesRead':
+      return createNote('Orchestrator', describeNotesReading(item));
+
     case 'folderLooked':
       return createNote('Orchestrator', describeLook(item));
 
     case 'fileChanged':
-      return createChangeStep(item);
+      return createUndoableChange(goalId, item);
+
+    case 'changeUndone':
+      return createNote(
+        'You',
+        item.isNew ? `Removed the new file ${item.path} again.` : `Took back the change of ${item.path}.`,
+      );
 
     case 'commandAllowed':
       return createNote('You', `Allowed this command: ${item.command}`);

@@ -1,6 +1,7 @@
 import type { FolderLook } from '../../shared/events.ts';
 import { describeAction } from '../../shared/folderActions.ts';
 import type { ConversationItem } from '../../shared/goalView.ts';
+import { describeUndo } from './undoChange.ts';
 
 const MAX_EARLIER_CHARACTERS = 40_000;
 const MAX_OUTPUT_CHARACTERS = 1500;
@@ -27,6 +28,8 @@ function describeStep(item: ConversationItem): string | null {
       return describeLook(item);
     case 'fileChanged':
       return `You ${item.isNew ? 'made' : 'changed'} ${item.path}.`;
+    case 'changeUndone':
+      return describeUndo(item);
     case 'commandAllowed':
       return `The owner allowed this command: ${item.command}`;
     case 'commandFinished': {

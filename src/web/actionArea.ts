@@ -94,7 +94,8 @@ function createDraftKey(goal: GoalView): string {
     goal.folderWork?.openRequest?.callId,
     findOpenApproval(goal)?.version,
     goal.waitingTaskId,
-    (goal.stage === 'paused' || goal.stage === 'answered') && goal.conversation.length,
+    (goal.stage === 'paused' || goal.stage === 'answered') &&
+      goal.conversation.filter(({ kind }) => kind !== 'changeUndone').length,
   ].join('/');
 }
 
@@ -170,7 +171,7 @@ function createNewIdeaForm({
     createComposer(
       input,
       createProjectFields(projectNames, showChosenProject),
-      createFolderField(knownFolders),
+      createFolderField(knownFolders, (message) => showFormProblem(form, message)),
       createSubmitButton('Send'),
     ),
   );

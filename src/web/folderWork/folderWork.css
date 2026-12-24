@@ -18,16 +18,48 @@ form:has(.way-choice input[value='folder']:checked) :is(.team-way, .project-fiel
 }
 
 .composer > .folder-field {
+  display: flex;
+  gap: 4px;
   grid-area: 3 / 2 / 4 / 4;
   margin: 0 8px 8px 4px;
 }
 
+.folder-field .button {
+  flex: none;
+}
+
 .folder-field input {
+  flex: 1;
+  min-width: 0;
   min-height: 34px;
   padding: 4px 10px;
   border-color: transparent;
   background: var(--hover);
   font: 400 0.8571rem/1.5 var(--mono);
+}
+
+@container action-form (max-width: 560px) {
+  form:has(.way-choice input[value='folder']:checked) .composer > .folder-field {
+    grid-column: 1 / -1;
+    margin-inline: 8px;
+  }
+
+  form:has(.way-choice input[value='folder']:checked) .composer::before {
+    grid-row-end: 5;
+  }
+
+  form:has(.way-choice input[value='folder']:checked) .composer > .button,
+  form:has(.way-choice input[value='folder']:checked) .microphone > .button {
+    grid-row: 4;
+  }
+
+  form:has(.way-choice input[value='folder']:checked) .microphone-button {
+    justify-self: start;
+  }
+
+  form:has(.way-choice input[value='folder']:checked) .microphone-message {
+    grid-row: 5;
+  }
 }
 
 .code-box {
@@ -70,6 +102,26 @@ form:has(.way-choice input[value='folder']:checked) :is(.team-way, .project-fiel
 .diff-line[data-mark='gap'] {
   color: var(--faint);
   font-style: italic;
+}
+
+.change-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.change-step > .button {
+  align-self: start;
+  min-height: 0;
+  margin-left: 12px;
+  padding: 0 10px;
+}
+
+.change-step > .form-problem {
+  grid-column: 1 / -1;
+}
+
+.change-step[data-undone='true'] summary {
+  text-decoration: line-through;
 }
 
 .folder-step > summary {

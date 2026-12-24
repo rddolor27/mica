@@ -4,6 +4,7 @@ import type {
   FinishedCommand,
   FolderAction,
   FolderLook,
+  NotesReading,
 } from '../../shared/events.ts';
 import { countOf, createElement } from '../dom.ts';
 
@@ -18,6 +19,13 @@ export function describeLook({ did, target }: FolderLook): string {
     case 'searched':
       return `Searched for "${target}".`;
   }
+}
+
+export function describeNotesReading({ path, isCut, problem }: NotesReading): string {
+  if (problem !== null) return `Did not read the notes for agents in this folder. ${problem}`;
+  return isCut
+    ? `Read the start of the notes for agents in ${path}. The file is too long to give all of it.`
+    : `Read the notes for agents in ${path}.`;
 }
 
 export function createActionView(action: FolderAction): HTMLElement[] {
@@ -44,16 +52,20 @@ export function createChangeStep({ path, isNew, lines }: FileChange): HTMLElemen
 export function createCommandStep(finished: FinishedCommand): HTMLElement {
   const { command, exitCode, output, problem } = finished;
   const end = problem ?? (exitCode === 0 ? 'It worked.' : `It ended with code ${exitCode}.`);
-  return createStep(
-    `Ran ${command}. ${end}`,
-    createElement('pre', { className: 'code-box', textContent: output || 'No output.' }),
+  return createElement(
+    'div',
+    { className: 'note' },
+    createStep(
+      `Ran ${command}. ${end}`,
+      createElement('pre', { className: 'code-box', textContent: output || 'No output.' }),
+    ),
   );
 }
 
 function createStep(title: string, content: HTMLElement): HTMLElement {
   return createElement(
     'details',
-    { className: 'note folder-step' },
+    { className: 'folder-step' },
     createElement(
       'summary',
       {},

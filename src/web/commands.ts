@@ -7,6 +7,12 @@ export const createGoal = (text: string, project: string) =>
 export const startFolderWork = (text: string, folder: string) =>
   request<{ goalId: string }>('/api/folder-work', { text, folder });
 
+export const chooseFolder = (startFolder: string) =>
+  request<{ folder: string | null }>('/api/choose-folder', { startFolder });
+
+export const undoFileChange = (goalId: string, changeId: string) =>
+  request(`/api/goals/${goalId}/undo`, { changeId });
+
 export const sendMessage = (goalId: string, text: string) =>
   request(`/api/goals/${goalId}/message`, { text });
 

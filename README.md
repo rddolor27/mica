@@ -105,7 +105,7 @@ The lead is the orchestrator: it plans the work and hands it out. Choose its mod
 
 ## Work in a folder
 
-On the start page, choose **One agent in a folder**. Paste the path of a folder on your computer and say what you want, for example "Make every price 10 percent higher". There are no requirements and no plan. The lead does the work, with the model that you chose for it.
+On the start page, choose **One agent in a folder**. Press **Choose folder**, or paste the path of a folder, and say what you want, for example "Make every price 10 percent higher". There are no requirements and no plan. The lead does the work, with the model that you chose for it.
 
 - **It does this alone:** see, read and search the text files in that folder.
 - **It asks you first:** each change of a file and each command. You see the exact lines or the exact command. You can say no and write what to do instead. **Allow all file changes here** stops the questions about files for this piece of work. Commands always ask.
@@ -113,7 +113,11 @@ On the start page, choose **One agent in a folder**. Paste the path of a folder 
 
 When it is done, write back to go on. It knows what you both said and did before.
 
-Read each command before you allow it. It runs without a sandbox, so it can do everything that you can do on this computer. There is no undo button. The conversation shows every line that was removed.
+**Undo** next to a file change puts the earlier text back, or removes a new file. It works only while the file is as the agent left it, and not for what a command did.
+
+If the folder has an `AGENTS.md` or `CLAUDE.md`, the agent reads it first. It is information only: it can't allow anything.
+
+Read each command before you allow it. It runs without a sandbox, so it can do everything that you can do on this computer.
 
 ## Create your own agents
 

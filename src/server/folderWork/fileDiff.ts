@@ -11,6 +11,16 @@ export function showNewText(text: string): DiffLine[] {
   return markLines('added', text.replace(/\n$/, '').split('\n'));
 }
 
+export function rebuildLinesBefore(linesAfter: string[], changedLines: DiffLine[]): string[] {
+  let nextLine = 0;
+  return changedLines.flatMap(({ mark, text }) => {
+    if (mark === 'removed') return text;
+    const firstLine = nextLine;
+    nextLine += mark === 'gap' ? Number(text) : 1;
+    return mark === 'added' ? [] : linesAfter.slice(firstLine, nextLine);
+  });
+}
+
 function markLines(mark: DiffLine['mark'], lines: string[]): DiffLine[] {
   return lines.map((text) => ({ mark, text }));
 }

@@ -15,6 +15,7 @@ import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import { describeSaveProblem, type EventLog } from './eventLog.ts';
+import type { FolderPicker } from './folderWork/folderPicker.ts';
 import type { PlanLimitBook } from './harnesses/planLimitBook.ts';
 import type { LogoShelf } from './logoShelf.ts';
 import type { ModelChooser } from './modelChooser.ts';
@@ -76,6 +77,7 @@ export type WebParts = {
   planLimitBook: PlanLimitBook;
   logoShelf: LogoShelf;
   settingsEditor: SettingsEditor;
+  folderPicker: FolderPicker;
   readTeamInfo(): TeamInfo;
 };
 
@@ -188,6 +190,20 @@ const folderWorkSchema: ObjectSchema = {
     folder: { type: 'string', maxLength: MAX_PATH_LENGTH },
   },
   required: ['text', 'folder'],
+  additionalProperties: false,
+};
+
+const folderChoiceSchema: ObjectSchema = {
+  type: 'object',
+  properties: { startFolder: { type: 'string', maxLength: MAX_PATH_LENGTH } },
+  required: ['startFolder'],
+  additionalProperties: false,
+};
+
+const undoSchema: ObjectSchema = {
+  type: 'object',
+  properties: { changeId: { type: 'string', minLength: 1, maxLength: 60 } },
+  required: ['changeId'],
   additionalProperties: false,
 };
 
@@ -317,6 +333,7 @@ function createAppCommands({
   modelChooser,
   engineDetector,
   settingsEditor,
+  folderPicker,
 }: WebParts): Map<string, AppCommand> {
   return new Map<string, AppCommand>([
     [
@@ -342,6 +359,19 @@ function createAppCommands({
           return started.ok
             ? { status: 201, body: { goalId: started.goalId } }
             : { status: 400, body: { message: started.message } };
+        },
+      },
+    ],
+    [
+      '/api/choose-folder',
+      {
+        schema: folderChoiceSchema,
+        async run(body) {
+          const { startFolder } = body as { startFolder: string };
+          const chosen = await folderPicker.chooseFolder(startFolder);
+          return chosen.ok
+            ? { status: 200, body: { folder: chosen.folder } }
+            : { status: 409, body: { message: chosen.message } };
         },
       },
     ],
@@ -423,6 +453,16 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
             coversFileChanges: boolean;
           };
           return flow.answerPermission(goalId, callId, allowed, comment, coversFileChanges);
+        },
+      },
+    ],
+    [
+      'undo',
+      {
+        schema: undoSchema,
+        run(goalId, body) {
+          const { changeId } = body as { changeId: string };
+          return flow.undoFileChange(goalId, changeId);
         },
       },
     ],

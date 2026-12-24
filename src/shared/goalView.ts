@@ -19,17 +19,18 @@ import type {
   Answer,
   ApprovalSubject,
   EventDataByType,
-  FileChange,
   Finding,
   FinishedCommand,
   FolderAction,
   FolderLook,
   HarnessEvent,
+  NotesReading,
   Plan,
   Question,
   RequirementsPage,
   RoleId,
   RunEndReason,
+  SavedFileChange,
   TaskKind,
   Understanding,
   Usage,
@@ -84,10 +85,12 @@ export type ConversationItem =
     }
   | { kind: 'taskLeftOut'; planTaskId: string; title: string }
   | { kind: 'correctionWithdrawn'; comment: string }
+  | ({ kind: 'notesRead' } & NotesReading)
   | ({ kind: 'folderLooked' } & FolderLook)
   | { kind: 'actionRefused'; action: FolderAction; comment: string }
   | { kind: 'commandAllowed'; command: string }
-  | ({ kind: 'fileChanged' } & FileChange)
+  | ({ kind: 'fileChanged'; changeId: string; isUndone: boolean } & SavedFileChange)
+  | { kind: 'changeUndone'; path: string; isNew: boolean }
   | ({ kind: 'commandFinished' } & FinishedCommand)
   | { kind: 'ownerTold'; text: string }
   | { kind: 'paused'; message: string };
@@ -513,6 +516,9 @@ function applyGoalChange(
       };
     }
 
+    case 'folder.notesRead':
+      return addToConversation(goal, { kind: 'notesRead', ...event.data });
+
     case 'folder.looked':
       return addToConversation(goal, { kind: 'folderLooked', ...event.data });
 
@@ -527,7 +533,22 @@ function applyGoalChange(
       return applyPermissionAnswer(goal, event.runId, event.data);
 
     case 'file.changed':
-      return addToConversation(goal, { kind: 'fileChanged', ...event.data });
+      return addToConversation(goal, {
+        kind: 'fileChanged',
+        changeId: event.id,
+        isUndone: false,
+        ...event.data,
+      });
+
+    case 'file.undone': {
+      const { changeId, path, isNew } = event.data;
+      const conversation = goal.conversation.map((item) =>
+        item.kind === 'fileChanged' && item.changeId === changeId
+          ? { ...item, isUndone: true }
+          : item,
+      );
+      return addToConversation({ ...goal, conversation }, { kind: 'changeUndone', path, isNew });
+    }
 
     case 'command.finished':
       return addToConversation(goal, { kind: 'commandFinished', ...event.data });

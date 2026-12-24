@@ -25,6 +25,7 @@ import {
   type GoalView,
   type OpenRun,
 } from '../shared/goalView.ts';
+import { findFileChange, findUndoProblem } from '../shared/fileUndo.ts';
 import { MAX_PROJECT_NAME_LENGTH } from '../shared/projects.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
 import {
@@ -46,6 +47,8 @@ import {
 import { findLimitProblem } from './cost.ts';
 import { MAX_DOCUMENT_CHARACTERS } from './documentTool.ts';
 import type { EventLog } from './eventLog.ts';
+import { readFolderNotes } from './folderWork/folderNotes.ts';
+import { undoChange } from './folderWork/undoChange.ts';
 import { findWorkFolder, type Refusal } from './folderWork/workFolder.ts';
 import { doesOneJobAtATime, type ChosenModel, type ModelChooser } from './modelChooser.ts';
 import { buildTaskMessage } from './taskMessage.ts';
@@ -165,6 +168,25 @@ export class RequirementsFlow {
       },
     });
     this.#letTeamWork(goalId);
+    return { ok: true };
+  }
+
+  undoFileChange(goalId: string, changeId: string): CommandResult {
+    const goal = this.#goals.get(goalId);
+    const change = goal && findFileChange(goal, changeId);
+    if (!goal?.folderWork || !change) return reject('This work has no such change.');
+    const problem = findUndoProblem(goal, change);
+    if (problem !== null) return reject(problem);
+    const undone = undoChange(goal.folderWork.folder, change);
+    if (!undone.ok) return undone;
+    const { path, isNew } = change;
+    this.#log.append({
+      type: 'file.undone',
+      goalId,
+      runId: goal.openRuns[0]?.runId ?? null,
+      roleId: null,
+      data: { changeId, path, isNew },
+    });
     return { ok: true };
   }
 
@@ -457,6 +479,7 @@ export class RequirementsFlow {
       openCall: null,
     };
     const run = this.#createRun(goal, openRun, role, chosen);
+    const folderNotes = goal.folderWork && readFolderNotes(goal.folderWork.folder);
     this.#log.append({
       type: 'run.started',
       goalId: goal.id,
@@ -470,6 +493,7 @@ export class RequirementsFlow {
           role.maxTurns,
           this.#team.listRoles(goal.project),
           openRun.planTaskId,
+          folderNotes,
         ),
         toolNames: run.tools.map(({ name }) => name),
         modelId: chosen.model.id,
@@ -478,6 +502,16 @@ export class RequirementsFlow {
         planTaskId,
       },
     });
+    if (folderNotes) {
+      const { path, isCut, problem } = folderNotes;
+      this.#log.append({
+        type: 'folder.notesRead',
+        goalId: goal.id,
+        runId,
+        roleId: role.id,
+        data: { path, isCut, problem },
+      });
+    }
     return run;
   }
 

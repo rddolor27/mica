@@ -6,6 +6,7 @@ import { EngineDetector } from './engines/detection/engineDetector.ts';
 import { loadEngineCatalogue } from './engines/engineCatalogue.ts';
 import { EngineKeeper } from './engines/install/engineKeeper.ts';
 import { describeLogProblem, EventLog } from './eventLog.ts';
+import { FolderPicker } from './folderWork/folderPicker.ts';
 import { loadHarnesses } from './harnesses/harnessCatalogue.ts';
 import { HarnessDetector } from './harnesses/harnessDetector.ts';
 import { PlanLimitBook } from './harnesses/planLimitBook.ts';
@@ -102,6 +103,7 @@ export async function startServer(): Promise<RunningServer> {
       team,
       logoShelf,
     ),
+    folderPicker: new FolderPicker(),
     readTeamInfo,
   });
   server.listen(port, '127.0.0.1');

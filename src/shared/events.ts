@@ -82,6 +82,10 @@ export type DiffLine = { mark: 'same' | 'added' | 'removed' | 'gap'; text: strin
 
 export type FileChange = { path: string; isNew: boolean; lines: DiffLine[] };
 
+export type SavedFileChange = FileChange & {
+  fingerprints?: { before: string | null; after: string };
+};
+
 export type CommandRequest = { command: string; reason: string };
 
 export type FolderAction =
@@ -89,6 +93,8 @@ export type FolderAction =
   | ({ kind: 'runCommand' } & CommandRequest);
 
 export type FolderLook = { did: 'listed' | 'read' | 'searched'; target: string };
+
+export type NotesReading = { path: string; isCut: boolean; problem: string | null };
 
 export type FinishedCommand = {
   command: string;
@@ -193,6 +199,7 @@ export type EventDataByType = {
   'ownerTask.requested': { planTaskId: string };
   'task.leftOut': { planTaskId: string };
   'correction.withdrawn': { comment: string };
+  'folder.notesRead': NotesReading;
   'folder.looked': FolderLook;
   'permission.requested': { callId: string; action: FolderAction };
   'permission.answered': {
@@ -201,7 +208,8 @@ export type EventDataByType = {
     comment: string;
     coversFileChanges: boolean;
   };
-  'file.changed': FileChange;
+  'file.changed': SavedFileChange;
+  'file.undone': { changeId: string; path: string; isNew: boolean };
   'command.finished': FinishedCommand;
   'owner.told': { text: string; workGoesOn: boolean };
   'owner.wrote': { text: string };

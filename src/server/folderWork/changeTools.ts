@@ -2,7 +2,13 @@ import { succeed, fail, type Tool, type ToolContext } from '../toolParts.ts';
 import { createAskingTool, type PreparedAction } from './askingTool.ts';
 import { compareTexts, showNewText } from './fileDiff.ts';
 import { pathDescription } from './lookTools.ts';
-import { readTextFile, type TextFile, writeTextFile } from './textFile.ts';
+import {
+  encodeText,
+  findFingerprint,
+  readTextFile,
+  type TextFile,
+  writeTextFile,
+} from './textFile.ts';
 import { findPlace, type Place, refuse } from './workFolder.ts';
 
 const MAX_TEXT_LENGTH = 200_000;
@@ -122,7 +128,12 @@ function prepareChange(
     async carryOut() {
       const written = await writeTextFile(place, file);
       if (!written.ok) return fail(`Nothing changed. ${written.message}`);
-      record({ type: 'file.changed', data: change });
+      const fingerprints = {
+        before:
+          textBefore === null ? null : findFingerprint(encodeText({ ...file, text: textBefore })),
+        after: findFingerprint(encodeText(file)),
+      };
+      record({ type: 'file.changed', data: { ...change, fingerprints } });
       return succeed(change.isNew ? `Made ${place.path}.` : `Changed ${place.path}.`);
     },
   };
