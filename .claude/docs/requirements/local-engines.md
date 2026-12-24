@@ -14,7 +14,7 @@ An engine is a program that runs a model on this computer. The app knows the top
 | 2 | Who finds out what this computer can run? | The app. It reads the system, the processor, the graphics card and its driver | Owner |
 | 3 | What happens with an engine for another kind of computer? | It stays visible but turned off, for example a Mac engine on Windows | Owner |
 | 4 | Who chooses the engine? | The owner, for each role, in Settings | Owner |
-| 5 | Does the app install or start an engine? | No. It shows the official page and says how to start it. Installing needs the owner's yes each time | Assumed |
+| 5 | Does the app install or start an engine? | Yes, when the owner presses Install and says yes (changed on 24 December 2026). See `install-engines.md` | Owner |
 | 6 | Which models can be chosen? | The ones that a running engine offers. The app asks the engine | Assumed |
 | 7 | When does the app check? | Each time Settings opens, and before each request to an engine | Assumed |
 | 8 | What if the engine now has another model than the chosen one? | The work pauses with a clear message. The app never uses another model silently | Assumed |
@@ -76,4 +76,4 @@ Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes 
 
 ## Out of scope
 
-Installing engines, downloading models, starting and stopping engines from the app, measuring speed, engines on another computer, and web search with a local model.
+Measuring speed, engines on another computer, and web search with a local model.

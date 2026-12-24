@@ -86,11 +86,11 @@ If you use Claude Code or Codex, your agents can work through it. You need no AP
 
 An engine is a program that runs a model on your own computer, for free. Open **Settings**, then **Engines**. The app checks your system and your graphics card, and turns off the engines that can't run here. It knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM.
 
-1. Install one engine from its official page. One is enough, and you need none if you use a cloud model or a plan. [Ollama](https://ollama.com/download) is the easiest.
-2. Start it with a model. **How to start it** in Settings shows the steps. The model must be able to read at least 16,384 tokens.
-3. Open Settings again and choose the model for each role under **Team**. With Ollama, the list has every downloaded model that can use tools.
+1. Press **Install** next to an engine. One is enough, and you need none if you use a cloud model or a plan. Mica first shows what it will download, how big it is, where it comes from and its licence.
+2. Start it. **llama.cpp** and **Basalt** come with a model, and Mica starts and stops them with a button. **Ollama**, **LM Studio** and **Strata** open their own installer, and you get a model there. **How to start it** in Settings shows the steps. The model must be able to read at least 16,384 tokens.
+3. Choose the model for each role under **Team**. With Ollama, the list has every downloaded model that can use tools.
 
-The app never installs or starts an engine. It asks only engines on this computer.
+Mica downloads only when you say yes, and only on Windows. It checks every file before it opens it, and keeps llama.cpp and Basalt in `data/engines/`. **Delete** in Settings removes them. Engines that you installed yourself work too. Mica asks only engines on this computer.
 
 ## Choose who leads
 
@@ -158,12 +158,12 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `roles/` | Who is on the team, their limits and their instructions |
 | `src/server/` | The event log, the agent loop, the tools and the workflow |
 | `src/server/providers/` | One folder for each cloud provider and the fake model: its code, and `models.json` with its models, prices and limits |
-| `src/server/engines/` | One folder for each engine on this computer: its code, and `engine.json` with what it needs. `limits.json` holds what we ask of them all |
+| `src/server/engines/` | One folder for each engine on this computer: its code, `engine.json` with what it needs, and `install.json` with what Mica downloads for it. `limits.json` holds what we ask of them all |
 | `src/server/harnesses/` | One folder for each harness that Mica can work through: its code, `harness.json` with its facts, and `models.json` |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the conversation, the settings, the office and the microphone |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
-| `data/` | Your saved work and settings. It stays on this computer and out of git |
+| `data/` | Your saved work and settings, and the engines that Mica installed. It stays on this computer and out of git |
 
 ## Borrowed parts
 

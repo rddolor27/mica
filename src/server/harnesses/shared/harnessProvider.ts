@@ -2,7 +2,8 @@ import type { ModelFailure, ModelProvider } from '../../model.ts';
 import type { Harness, HarnessFacts } from '../harness.ts';
 import type { HarnessDetector } from '../harnessDetector.ts';
 import { failAsNotSetUp } from './harnessFailures.ts';
-import { type ProgramRequest, type ProgramResult, runProgram } from './runProgram.ts';
+import type { ProgramResult } from '../../programs.ts';
+import { type ProgramRequest, runProgram } from './runProgram.ts';
 
 function waitForStop(signal: AbortSignal): Promise<never> {
   return new Promise((_, reject) => {

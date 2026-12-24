@@ -7,9 +7,9 @@
     { "platform": "win32", "arch": "arm64", "nvidia": { "minComputeCapability": "12.1", "minDriverVersion": "616" } },
     { "platform": "linux", "arch": "arm64", "nvidia": { "minComputeCapability": "12.1", "minDriverVersion": "580" } }
   ],
-  "strength": "Built only for new NVIDIA cards, and fast on them. Part of a big model can stay in normal memory. Its makers have not measured its quality on Windows.",
+  "strength": "Built only for new NVIDIA cards, and fast on them. Part of a big model can stay in normal memory. Its makers have not measured its quality on Windows. Mica can install it with a model, and start and stop it.",
   "needs": "An NVIDIA RTX 50 card or another Blackwell chip, driver 580 or newer, NVIDIA's cuBLAS 13 files, and Windows 10 or Linux.",
-  "howToStart": "In a terminal in its folder: .\\bin\\basalt.exe serve --config basalt_config.json. Set max-context for the model in that file to at least 16384, because its standard is 8192.",
+  "howToStart": "If Mica installed it, open Settings and press Start. If not, in a terminal in its folder: .\\bin\\basalt.exe serve --config basalt_config.json. Set max-context for the model in that file to at least 16384, because its standard is 8192.",
   "websiteUrl": "https://github.com/jesdga95/basalt",
   "sourceUrl": "https://github.com/jesdga95/basalt/blob/main/docs/platforms.md",
   "checkedOn": "2026-12-23"

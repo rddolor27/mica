@@ -1,6 +1,14 @@
-import type { ComputerInfo, EngineInfo, EngineState } from '../../../shared/engines.ts';
+import type {
+  ComputerInfo,
+  EngineAction,
+  EngineInfo,
+  EngineState,
+  InstallationState,
+} from '../../../shared/engines.ts';
 import type { ModelEntry } from '../../../shared/models.ts';
+import type { CommandResult } from '../../requirementsFlow.ts';
 import type { Engine, EngineCatalogue, ServedModel } from '../engine.ts';
+import type { EngineKeeper } from '../install/engineKeeper.ts';
 import { describeKeyDemand } from '../shared/localFailures.ts';
 import { findUnusableReason, shortenModelName } from '../shared/servedModels.ts';
 import { askForModels, type EngineAnswer } from './askForModels.ts';
@@ -11,20 +19,41 @@ const CHECK_TIME_LIMIT_MS = 1500;
 
 type Reading = { state: EngineState; stateText: string; usableModels: ServedModel[] };
 
+const STARTING: Reading = {
+  state: 'starting',
+  stateText: 'It is still loading its model. The first time can take a few minutes.',
+  usableModels: [],
+};
+
 export class EngineDetector {
   readonly #catalogue: EngineCatalogue;
+  readonly #keeper: EngineKeeper;
   readonly #readings = new Map<string, Reading>();
+  #computer: Computer | null = null;
 
-  constructor(catalogue: EngineCatalogue) {
+  constructor(catalogue: EngineCatalogue, keeper: EngineKeeper) {
     this.#catalogue = catalogue;
+    this.#keeper = keeper;
   }
 
   async detect(): Promise<{ computer: ComputerInfo; engines: EngineInfo[] }> {
-    const computer = await readComputer();
-    const engines = await Promise.all(
+    this.#computer = await readComputer();
+    const engines = await this.checkEngines();
+    return { computer: describeComputer(this.#computer), engines };
+  }
+
+  async checkEngines(): Promise<EngineInfo[]> {
+    const computer = this.#computer ?? (await readComputer());
+    return Promise.all(
       this.#catalogue.engines.map((engine) => this.#checkEngine(engine, computer)),
     );
-    return { computer: describeComputer(computer), engines };
+  }
+
+  async run(engineId: string, action: EngineAction): Promise<CommandResult> {
+    const engine = this.#catalogue.engines.find(({ id }) => id === engineId);
+    return engine
+      ? this.#keeper.run(engine, action)
+      : { ok: false, message: `Mica knows no engine "${engineId}".` };
   }
 
   findSetupProblem(engineId: string): string | null {
@@ -58,8 +87,10 @@ export class EngineDetector {
 
   async #checkEngine(engine: Engine, computer: Computer): Promise<EngineInfo> {
     const metNeed = findMetNeed(engine.runsOn, computer);
-    const reading = metNeed
-      ? this.#describeAnswer(engine, await askForModels(engine, CHECK_TIME_LIMIT_MS))
+    const answer = metNeed && (await askForModels(engine, CHECK_TIME_LIMIT_MS));
+    const installation = metNeed && this.#keeper.describe(engine);
+    const reading = answer
+      ? this.#describeAnswer(engine, answer, installation?.state)
       : describeMisfit(engine);
     this.#readings.set(engine.id, reading);
     const { id, label, strength, websiteUrl } = engine;
@@ -73,23 +104,20 @@ export class EngineDetector {
       state,
       stateText,
       canBeChecked: state === 'running' && usableModels.length > 0,
+      installation,
     };
   }
 
-  #describeAnswer(engine: Engine, answer: EngineAnswer): Reading {
+  #describeAnswer(
+    engine: Engine,
+    answer: EngineAnswer,
+    installationState: InstallationState | undefined,
+  ): Reading {
     switch (answer.state) {
       case 'silent':
-        return {
-          state: 'notRunning',
-          stateText: `Works on this computer. It is not running now, or not installed. ${engine.howToStart}`,
-          usableModels: [],
-        };
+        return installationState === 'started' ? STARTING : describeSilence(engine);
       case 'starting':
-        return {
-          state: 'starting',
-          stateText: 'Starting. It is still loading its model. Open Settings again in a minute.',
-          usableModels: [],
-        };
+        return STARTING;
       case 'asksForKey':
         return { state: 'asksForKey', stateText: describeKeyDemand(engine), usableModels: [] };
       case 'running':
@@ -120,6 +148,14 @@ export class EngineDetector {
       usableModels,
     };
   }
+}
+
+function describeSilence({ howToStart }: Engine): Reading {
+  return {
+    state: 'notRunning',
+    stateText: `Works on this computer. It is not running now, or not installed. ${howToStart}`,
+    usableModels: [],
+  };
 }
 
 function describeMisfit({ needs }: Engine): Reading {

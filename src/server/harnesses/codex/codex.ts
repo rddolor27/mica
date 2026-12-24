@@ -17,7 +17,8 @@ import {
 import { failAsServerError } from '../../providers/shared/chatFormat.ts';
 import type { HarnessConnection, HarnessFacts, OfferedModel, SignIn } from '../harness.ts';
 import { failAsNotSetUp, failAsNotSignedIn } from '../shared/harnessFailures.ts';
-import type { ProgramRequest, ProgramResult } from '../shared/runProgram.ts';
+import type { ProgramResult } from '../../programs.ts';
+import type { ProgramRequest } from '../shared/runProgram.ts';
 import { citeFoundPages, writeSearchInstructions } from '../shared/searchText.ts';
 import {
   createAnswerForm,

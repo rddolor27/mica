@@ -1,0 +1,17 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "files": [
+    {
+      "id": "installer",
+      "what": "the installer of Strata 0.2.41",
+      "url": "https://github.com/Niko1221/Strata/releases/download/v0.2.41/Strata-0.2.41-windows-x64-setup.exe",
+      "sizeBytes": 103099217,
+      "sha256": "51fd1e95110b74b8f0ac7f5c58ea4b75692b48bd925dd50d29f35945ad7d43de",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/Niko1221/Strata/blob/main/LICENSE"
+    }
+  ],
+  "sourceUrl": "https://github.com/Niko1221/Strata/blob/main/docs/INSTALL.md",
+  "checkedOn": "2026-12-24"
+}

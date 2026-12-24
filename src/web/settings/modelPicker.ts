@@ -8,35 +8,30 @@ export type ModelNeed = { id: string; title: string; modelId: string };
 export type ModelPicker = {
   element: HTMLElement;
   readModelId(): string;
+  showProviders(providers: ProviderInfo[]): void;
   check(): boolean;
   focus(): void;
 };
 
 type ModelOption = { model: ModelEntry; provider: ProviderInfo; input: HTMLInputElement };
 
-export function createModelPicker(need: ModelNeed, providers: ProviderInfo[]): ModelPicker {
+export function createModelPicker(
+  need: ModelNeed,
+  firstProviders: ProviderInfo[],
+): ModelPicker {
   const problemId = `model-problem-${need.id}`;
   const chosenLabel = createElement('span', { className: 'model-label' });
   const chosenFacts = createElement('span', { className: 'model-facts' });
   const problem = createElement('p', { id: problemId, className: 'form-problem' });
-  const options = providers.flatMap((provider) =>
-    provider.models.map((model) => createOption(need, provider, model)),
-  );
+  let options: ModelOption[] = [];
+  let wantedModelId = need.modelId;
+  const groups = createElement('div', { className: 'model-list' });
   const toggleText = createElement('span', { className: 'toggle-models', textContent: 'Change' });
   const list = createElement(
     'details',
     { name: 'model-list' },
     createElement('summary', {}, createElement('span', {}, chosenLabel, chosenFacts), toggleText),
-    createElement(
-      'div',
-      { className: 'model-list' },
-      ...providers.map((provider) =>
-        createProviderGroup(
-          provider,
-          options.filter((option) => option.provider === provider),
-        ),
-      ),
-    ),
+    groups,
   );
   list.addEventListener('toggle', () => {
     toggleText.textContent = list.open ? 'Hide' : 'Change';
@@ -49,18 +44,39 @@ export function createModelPicker(need: ModelNeed, providers: ProviderInfo[]): M
     problem,
   );
   element.setAttribute('aria-describedby', problemId);
-  element.addEventListener('change', showChosenModel);
-  showChosenModel();
+  element.addEventListener('change', () => {
+    wantedModelId = findChosen()?.model.id ?? wantedModelId;
+    showChosenModel();
+  });
+  showProviders(firstProviders);
 
   return {
     element,
     readModelId: () => findChosen()?.model.id ?? '',
+    showProviders,
     check: () => findChosen() !== undefined,
     focus() {
       list.open = true;
       options.find(({ input }) => !input.disabled)?.input.focus();
     },
   };
+
+  function showProviders(providers: ProviderInfo[]): void {
+    options = providers.flatMap((provider) =>
+      provider.models.map((model) =>
+        createOption({ ...need, modelId: wantedModelId }, provider, model),
+      ),
+    );
+    groups.replaceChildren(
+      ...providers.map((provider) =>
+        createProviderGroup(
+          provider,
+          options.filter((option) => option.provider === provider),
+        ),
+      ),
+    );
+    showChosenModel();
+  }
 
   function findChosen(): ModelOption | undefined {
     return options.find(({ input }) => input.checked);
@@ -72,7 +88,7 @@ export function createModelPicker(need: ModelNeed, providers: ProviderInfo[]): M
     chosenFacts.textContent = chosen ? describeModel(chosen.model) : '';
     problem.textContent = chosen
       ? describeSetupProblem(chosen.provider)
-      : `The model "${need.modelId}" is not in the list anymore. Choose another one.`;
+      : `The model "${wantedModelId}" is not in the list anymore. Choose another one.`;
   }
 }
 

@@ -1,11 +1,12 @@
 import { MAX_OWN_AGENTS, type OwnAgent } from '../../shared/ownAgents.ts';
-import type { SettingsInfo } from '../../shared/settings.ts';
+import type { ProviderInfo, SettingsInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import { createOwnAgentCard, type OwnAgentCard } from './ownAgentCard.ts';
 
 export type OwnAgentList = {
   element: HTMLElement;
   readAgents(): OwnAgent[];
+  showProviders(providers: ProviderInfo[]): void;
   check(): boolean;
   focus(): void;
 };
@@ -15,6 +16,7 @@ export function createOwnAgentList(
   projectNames: string[],
   showNotice: (text: string) => void,
 ): OwnAgentList {
+  let { providers } = info;
   let cards: OwnAgentCard[] = [];
   let createdCount = 0;
   const list = createElement('ul', { className: 'own-agents' });
@@ -39,6 +41,10 @@ export function createOwnAgentList(
   return {
     element: createElement('div', {}, emptyText, list, addButton),
     readAgents,
+    showProviders(newProviders) {
+      providers = newProviders;
+      for (const card of cards) card.showProviders(providers);
+    },
     check() {
       const agents = readAgents();
       return cards
@@ -58,7 +64,7 @@ export function createOwnAgentList(
       `own-agent-${createdCount}`,
       agent,
       projectNames,
-      info.providers,
+      providers,
       () => removeCard(card),
     );
     cards.push(card);

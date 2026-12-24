@@ -4,12 +4,17 @@ import type { Reply } from '../requests.ts';
 import { describeCheckCost } from './modelText.ts';
 import { requestConnectionCheck } from './settingsRequests.ts';
 
-type Checkable = { id: string; label: string; canBeChecked: boolean };
+type Connection = {
+  id: string;
+  label: string;
+  canBeChecked: boolean;
+  buttons?: HTMLButtonElement[];
+};
 
 export type ConnectionState = { look: 'ready' | 'waiting' | 'off'; label: string };
 
 export function createConnectionRow(
-  { id, label, canBeChecked }: Checkable,
+  { id, label, canBeChecked, buttons = [] }: Connection,
   state: ConnectionState,
   ...details: HTMLElement[]
 ): HTMLLIElement {
@@ -34,7 +39,12 @@ export function createConnectionRow(
       ...details,
       result,
     ),
-    canBeChecked && createCheckButton(id, label, result),
+    createElement(
+      'div',
+      { className: 'connection-buttons' },
+      ...buttons,
+      canBeChecked && createCheckButton(id, label, result),
+    ),
   );
 }
 

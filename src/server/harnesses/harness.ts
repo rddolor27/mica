@@ -1,5 +1,6 @@
 import type { ModelReply, ModelRequest, WebSearchReply, WebSearchRequest } from '../model.ts';
-import type { ProgramRequest, ProgramResult } from './shared/runProgram.ts';
+import type { ProgramResult } from '../programs.ts';
+import type { ProgramRequest } from './shared/runProgram.ts';
 
 export type ModelLimits = { contextTokens: number; maxOutputTokens: number };
 

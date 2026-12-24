@@ -18,6 +18,7 @@ const EVERY_PROJECT = '';
 export type OwnAgentCard = {
   element: HTMLElement;
   readAgent(): OwnAgent;
+  showProviders(providers: ProviderInfo[]): void;
   check(agent: OwnAgent, allAgents: OwnAgent[]): boolean;
   hasProblem(): boolean;
   focus(): void;
@@ -107,6 +108,7 @@ export function createOwnAgentCard(
   return {
     element: createElement('li', {}, card),
     readAgent,
+    showProviders: picker.showProviders,
     check(readAgentNow, allAgents) {
       name.showProblem(findAgentNameProblem(readAgentNow, allAgents));
       job.showProblem(readAgentNow.job === '' ? 'Say in a sentence what this agent does.' : null);

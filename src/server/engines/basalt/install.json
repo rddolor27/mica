@@ -1,0 +1,73 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "files": [
+    {
+      "id": "program",
+      "what": "Basalt 0.11.0",
+      "url": "https://github.com/jesdga95/basalt/releases/download/v0.11.0/basalt-v0.11.0-windows-x64.zip",
+      "sizeBytes": 106434979,
+      "sha256": "9858b53058cb57808cb44b49049cc90360767dee3efe430eceeefa06fdb1db65",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/jesdga95/basalt/blob/main/LICENSE",
+      "unpack": { "topFolders": 1 }
+    },
+    {
+      "id": "cublas",
+      "what": "NVIDIA cuBLAS 13, which Basalt needs",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-13.11.0.59-archive.zip",
+      "sizeBytes": 382834265,
+      "sha256": "4519f1f5e6db7659b2b586cdfbdffa27a1f67366b47f62adbf31a41b8c088ee8",
+      "licence": "NVIDIA CUDA terms",
+      "licenceUrl": "https://docs.nvidia.com/cuda/eula/index.html",
+      "unpack": { "topFolders": 1 }
+    },
+    {
+      "id": "uv",
+      "what": "uv 0.14.0, which gets Python for Basalt",
+      "url": "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip",
+      "sizeBytes": 15809813,
+      "sha256": "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/astral-sh/uv/blob/main/LICENSE-MIT",
+      "unpack": { "topFolders": 0 }
+    },
+    {
+      "id": "model",
+      "what": "Gemma 4 26B, a model from Google",
+      "url": "https://huggingface.co/jesdga/Gemma-4-Basalt/resolve/7e2073bb9cfd8e5cc94765656d95c03668c3b676/Gemma-4-26B-A4B-it-NVFP4-F8.basalt",
+      "sizeBytes": 18425226881,
+      "sha256": "47b5c5a4fcabee663544a4a6b1f7551bfe780b4925b02b6f1cd0ff5ae8e2db9d",
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0"
+    }
+  ],
+  "prepare": {
+    "what": "Python and 9 packages from github.com and pypi.org, about 50 MB",
+    "program": "uv/uv.exe",
+    "arguments": ["sync", "--frozen", "--project", "{folder}/program"],
+    "variables": [
+      { "name": "UV_NO_CONFIG", "value": "1" },
+      { "name": "UV_CACHE_DIR", "value": "{folder}/uv-cache" },
+      { "name": "UV_PYTHON_PREFERENCE", "value": "only-managed" },
+      { "name": "UV_PYTHON_INSTALL_DIR", "value": "{folder}/python" },
+      { "name": "UV_PYTHON_INSTALL_BIN", "value": "0" },
+      { "name": "UV_PYTHON_INSTALL_REGISTRY", "value": "0" }
+    ]
+  },
+  "start": {
+    "program": "program/bin/basalt.exe",
+    "arguments": [
+      "serve", "model/Gemma-4-26B-A4B-it-NVFP4-F8.basalt",
+      "--alias", "gemma-4-26b",
+      "--gpu", "0",
+      "--kv", "fp8",
+      "--max-context", "16384",
+      "--host", "127.0.0.1",
+      "--port", "8080"
+    ],
+    "pathFolders": ["cublas/bin/x64"]
+  },
+  "sourceUrl": "https://github.com/jesdga95/basalt/blob/v0.11.0/docs/install.md",
+  "checkedOn": "2026-12-24"
+}

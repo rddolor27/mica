@@ -152,7 +152,7 @@
   font: 400 0.8571rem/1.6 var(--mono);
 }
 
-.memory-meter {
+.hexagon-meter {
   display: block;
   height: 13px;
   margin-top: 7px;
@@ -186,8 +186,46 @@
   border-top: 1px solid var(--line);
 }
 
-.connection > .button {
+.connection-buttons {
+  display: flex;
+  flex-direction: column;
   align-self: start;
+  gap: 8px;
+}
+
+.connection-buttons:empty {
+  display: none;
+}
+
+.install-question {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--main-edge);
+  border-radius: 8px;
+  background: var(--sheet);
+}
+
+.install-question[hidden] {
+  display: none;
+}
+
+.install-question ul {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.install-question li + li {
+  margin-top: 10px;
+}
+
+.install-question li > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.install-question .button-row {
+  margin-top: 14px;
 }
 
 .connection-tile {
@@ -625,8 +663,8 @@
     grid-template-columns: 40px minmax(0, 1fr);
   }
 
-  .connection > .button {
+  .connection-buttons {
+    flex-flow: row wrap;
     grid-column: 2;
-    justify-self: start;
   }
 }

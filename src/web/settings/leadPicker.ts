@@ -4,7 +4,7 @@ import { createElement, findElement } from '../dom.ts';
 import { describeSetupProblem } from './modelText.ts';
 import { saveLeadModel } from './settingsRequests.ts';
 
-export function prepareLeadPicker(updatePage: () => Promise<void>): (info: SettingsInfo) => void {
+export function prepareLeadPicker(updatePage: () => Promise<unknown>): (info: SettingsInfo) => void {
   const select = findElement<HTMLSelectElement>('lead-model');
   const result = findElement('lead-result');
   let savedModelId = '';

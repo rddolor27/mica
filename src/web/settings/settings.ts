@@ -52,8 +52,9 @@ export function prepareSettings(
     dialog.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
   }
 
-  async function updatePage(): Promise<void> {
-    await Promise.all([refreshTeam(), readSettings()]);
+  async function updatePage(): Promise<Reply<SettingsInfo>> {
+    const [reply] = await Promise.all([readSettings(), refreshTeam()]);
+    return reply;
   }
 
   async function readSettings(): Promise<Reply<SettingsInfo>> {

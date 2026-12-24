@@ -1,5 +1,6 @@
 import type { Settings, SettingsInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
+import type { Reply } from '../requests.ts';
 import { createComputerFacts, createEngineList } from './engineList.ts';
 import { createHarnessList } from './harnessList.ts';
 import { createLimitField } from './limitField.ts';
@@ -15,7 +16,7 @@ const PRICE_TEXT =
   '"In" is the text the model reads. "Out" is the text it writes. A million tokens is about 750,000 words.';
 const LIMITS_TEXT = 'The team stops before it goes over a limit. A new limit works right away.';
 const ENGINES_TEXT =
-  'An engine is a program that runs a model on this computer, for free. One is enough. The app checks again each time you open Settings. When an engine is running, you can choose its models under Team.';
+  'An engine is a program that runs a model on this computer, for free. One is enough. Press Install and Mica downloads it for you. When an engine is running, you can choose its models under Team.';
 const HARNESSES_TEXT =
   'Mica can also work through another harness on this computer, with the account that you are signed in to there. You need no API key. The work counts for the limits of your plan there, and not for the spending limits here.';
 const CONNECTIONS_TEXT =
@@ -36,7 +37,7 @@ export function createSettingsForm(
   projectNames: string[],
   firstSectionId: SectionId,
   closeButton: HTMLButtonElement,
-  afterSave: () => Promise<void>,
+  updatePage: () => Promise<Reply<SettingsInfo>>,
 ): SettingsForm {
   const listedIds = [...info.engines, ...info.harnesses].map(({ id }) => id);
   const otherProviders = info.providers.filter(({ id }) => !listedIds.includes(id));
@@ -67,7 +68,7 @@ export function createSettingsForm(
       'Engines',
       ENGINES_TEXT,
       createComputerFacts(info.computer),
-      ...createEngineList(info.engines),
+      createEngineList(info.engines, showNewModels),
     ),
     createSection('harnesses', 'Harnesses', HARNESSES_TEXT, createHarnessList(info.harnesses)),
     createSection('cloud', 'Cloud models', CONNECTIONS_TEXT, createProviderList(otherProviders)),
@@ -131,7 +132,7 @@ export function createSettingsForm(
     savedText = JSON.stringify(settings);
     fileProblem?.remove();
     showResult('saved', 'Saved.');
-    await afterSave();
+    await updatePage();
   });
   return {
     element: form,
@@ -158,6 +159,12 @@ export function createSettingsForm(
       limits: { perGoalUsd: goalLimit.readAmountUsd(), perDayUsd: dayLimit.readAmountUsd() },
       showsOffice: officeSwitch.input.checked,
     };
+  }
+
+  async function showNewModels(): Promise<void> {
+    const reply = await updatePage();
+    if (!reply.ok) return;
+    for (const picker of [...pickers, ownAgents]) picker.showProviders(reply.value.providers);
   }
 
   function showNotice(text: string): void {

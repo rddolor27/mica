@@ -1,0 +1,17 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "files": [
+    {
+      "id": "installer",
+      "what": "the installer of Ollama 0.40.25",
+      "url": "https://github.com/ollama/ollama/releases/download/v0.40.25/OllamaSetup.exe",
+      "sizeBytes": 2108669680,
+      "sha256": "60604424688d1f4faf091db6fc83b7c995124f2f5880ef49385108cd8fad2489",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/ollama/ollama/blob/main/LICENSE"
+    }
+  ],
+  "sourceUrl": "https://github.com/ollama/ollama/releases/tag/v0.40.25",
+  "checkedOn": "2026-12-24"
+}

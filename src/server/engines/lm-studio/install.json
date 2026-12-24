@@ -1,0 +1,17 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "files": [
+    {
+      "id": "installer",
+      "what": "the installer of LM Studio 0.4.32",
+      "url": "https://installers.lmstudio.ai/win32/x64/0.4.32-3/LM-Studio-0.4.32-3-x64.exe",
+      "sizeBytes": 674773008,
+      "sha256": "5c6a1f4f3e0eb59f00665c698f6d981c7048a304c0c2940a93c2d8dbbcdfc05a",
+      "licence": "LM Studio's own terms, not open source",
+      "licenceUrl": "https://lmstudio.ai/app-terms"
+    }
+  ],
+  "sourceUrl": "https://github.com/microsoft/winget-pkgs/tree/master/manifests/e/ElementLabs/LMStudio/0.4.32%2B3",
+  "checkedOn": "2026-12-24"
+}

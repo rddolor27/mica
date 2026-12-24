@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import type { TeamInfo, TeamMember } from '../shared/teamInfo.ts';
 import { EngineDetector } from './engines/detection/engineDetector.ts';
 import { loadEngineCatalogue } from './engines/engineCatalogue.ts';
+import { EngineKeeper } from './engines/install/engineKeeper.ts';
 import { describeLogProblem, EventLog } from './eventLog.ts';
 import { loadHarnesses } from './harnesses/harnessCatalogue.ts';
 import { HarnessDetector } from './harnesses/harnessDetector.ts';
@@ -41,7 +42,8 @@ export async function startServer(): Promise<RunningServer> {
 
   const settings = new SettingsStore(join(dataFolder, 'settings.json'));
   const engineCatalogue = loadEngineCatalogue();
-  const engineDetector = new EngineDetector(engineCatalogue);
+  const engineKeeper = new EngineKeeper(join(dataFolder, 'engines'));
+  const engineDetector = new EngineDetector(engineCatalogue, engineKeeper);
   const harnesses = loadHarnesses();
   const harnessDetector = new HarnessDetector(harnesses);
   const modelChooser = new ModelChooser(
@@ -81,6 +83,7 @@ export async function startServer(): Promise<RunningServer> {
     log,
     flow,
     modelChooser,
+    engineDetector,
     settingsEditor: new SettingsEditor(
       settings,
       modelChooser,

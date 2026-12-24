@@ -9,9 +9,11 @@ import type {
   HarnessEvent,
 } from '../shared/events.ts';
 import { MAX_PROJECT_NAME_LENGTH } from '../shared/projects.ts';
+import type { EngineAction } from '../shared/engines.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
+import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import { describeSaveProblem, type EventLog } from './eventLog.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult, RequirementsFlow, TaskChoice } from './requirementsFlow.ts';
@@ -66,6 +68,7 @@ export type WebParts = {
   log: EventLog;
   flow: RequirementsFlow;
   modelChooser: ModelChooser;
+  engineDetector: EngineDetector;
   settingsEditor: SettingsEditor;
   readTeamInfo(): TeamInfo;
 };
@@ -110,6 +113,9 @@ export function createWebServer(parts: WebParts): Server {
     if (pathname === '/api/team') return sendJson(response, 200, parts.readTeamInfo());
     if (pathname === '/api/settings') {
       return sendJson(response, 200, await parts.settingsEditor.readInfo());
+    }
+    if (pathname === '/api/engines') {
+      return sendJson(response, 200, await parts.engineDetector.checkEngines());
     }
     const filePath = files.get(pathname);
     if (!filePath) return sendJson(response, 404, { message: 'Not found.' });
@@ -177,6 +183,16 @@ const connectionCheckSchema: ObjectSchema = {
   type: 'object',
   properties: { providerId: { type: 'string', minLength: 1 } },
   required: ['providerId'],
+  additionalProperties: false,
+};
+
+const engineActionSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    engineId: { type: 'string', minLength: 1, maxLength: 40 },
+    action: { type: 'string', enum: ['install', 'pause', 'start', 'stop', 'remove'] },
+  },
+  required: ['engineId', 'action'],
   additionalProperties: false,
 };
 
@@ -261,6 +277,7 @@ const approvalSchema: ObjectSchema = {
 function createAppCommands({
   flow,
   modelChooser,
+  engineDetector,
   settingsEditor,
 }: WebParts): Map<string, AppCommand> {
   return new Map<string, AppCommand>([
@@ -288,6 +305,16 @@ function createAppCommands({
         run(body) {
           const { modelId } = body as { modelId: string };
           return toWebReply(settingsEditor.saveLeadModel(modelId));
+        },
+      },
+    ],
+    [
+      '/api/engine-action',
+      {
+        schema: engineActionSchema,
+        async run(body) {
+          const { engineId, action } = body as { engineId: string; action: EngineAction };
+          return toWebReply(await engineDetector.run(engineId, action));
         },
       },
     ],

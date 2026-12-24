@@ -10,6 +10,38 @@ export type ComputerInfo = {
 
 export type EngineState = 'running' | 'starting' | 'asksForKey' | 'notRunning' | 'cannotRunHere';
 
+export type EngineAction = 'install' | 'pause' | 'start' | 'stop' | 'remove';
+
+export type InstallationState =
+  | 'notInstalled'
+  | 'installing'
+  | 'paused'
+  | 'handedOver'
+  | 'installed'
+  | 'started';
+
+export type EngineDownload = {
+  what: string;
+  from: string;
+  fileName: string;
+  sizeBytes: number;
+  licence: string;
+  licenceUrl: string;
+};
+
+export type EngineInstallation = {
+  state: InstallationState;
+  step: string;
+  canPause: boolean;
+  problem: string;
+  downloads: EngineDownload[];
+  alsoGets: string;
+  doneBytes: number;
+  totalBytes: number;
+  opensInstaller: boolean;
+  folder: string;
+};
+
 export type EngineInfo = {
   id: string;
   label: string;
@@ -19,4 +51,5 @@ export type EngineInfo = {
   state: EngineState;
   stateText: string;
   canBeChecked: boolean;
+  installation: EngineInstallation | null;
 };

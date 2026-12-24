@@ -25,6 +25,34 @@ export type EngineFacts = {
   checkedOn: string;
 };
 
+export type RecipeFile = {
+  id: string;
+  what: string;
+  url: string;
+  sizeBytes: number;
+  sha256: string;
+  licence: string;
+  licenceUrl: string;
+  unpack?: { topFolders: number };
+};
+
+export type RecipeCommand = {
+  program: string;
+  arguments: string[];
+  variables?: { name: string; value: string }[];
+  pathFolders?: string[];
+};
+
+export type InstallRecipe = {
+  platform: string;
+  arch: string;
+  files: RecipeFile[];
+  prepare?: RecipeCommand & { what: string };
+  start?: RecipeCommand;
+  sourceUrl: string;
+  checkedOn: string;
+};
+
 export type EngineLimits = { minContextTokens: number; maxOutputTokens: number };
 
 export type ServedModel = {
@@ -43,6 +71,6 @@ export type EngineConnection = {
   createProvider(engine: Engine, detector: EngineDetector, limits: EngineLimits): ModelProvider;
 };
 
-export type Engine = { id: string } & EngineFacts & EngineConnection;
+export type Engine = { id: string; recipe: InstallRecipe | null } & EngineFacts & EngineConnection;
 
 export type EngineCatalogue = EngineLimits & { engines: Engine[] };
