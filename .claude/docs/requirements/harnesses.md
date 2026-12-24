@@ -20,6 +20,8 @@ The owner already pays for a Claude plan and uses Claude Code. Mica's agents can
 | 8 | Which models of Codex can the owner choose? | All that OpenAI offers, with their versions, not only one "Codex" | Owner |
 | 9 | Where does that list come from? | From Codex itself, for the account that is signed in. No model name is written in the code, so new versions show up without a change in Mica | Assumed |
 | 10 | What about models that the owner's plan doesn't have? | They are not in the list. Settings shows which ones the plan has | Assumed |
+| 11 | Which models of Claude Code can the owner choose? | All versions, such as Opus 5.0 and Opus 5.6 | Owner |
+| 12 | Where does that list come from? | From a file in Mica, because Claude Code lists only its newest models. Mica asks for the version of Claude Code and leaves out what it is too old for | Assumed |
 
 ## Which harnesses
 
@@ -41,6 +43,8 @@ What their makers say, read on 24 December 2026:
 - [x] Settings has "Harnesses". Each one says if it is ready, not signed in or not installed, and what to do next.
 - [x] Check sends one short message and says if it works. It names the plan and shows no price.
 - [x] Under Team, and for each own agent, the owner can choose Claude Haiku, Sonnet or Opus in Claude Code.
+- [x] The owner can choose each Claude version: Fable 5 to 5.2, Opus 4.6 to 5.6, Sonnet 4.6 to 5.6, Haiku 4.5 and 5.5. The choices that move to a newer version by themselves say "automatic".
+- [x] When the installed Claude Code is too old for a version, it isn't in the list. Settings names it and says how to update.
 - [x] An idea goes from the first words to finished documents with Claude Code only, and QA checks each result.
 - [x] An own agent with web search finds facts through Claude Code, and the sources show in the conversation.
 - [x] Stop ends the program and everything it started, within a second.
@@ -59,7 +63,9 @@ Letting a harness work with its own tools, such as changing files or running com
 ## Follow-ups for the owner
 
 - Some ChatGPT plans have only the Luna models. OpenAI then refuses the others, such as GPT-6.2 Sol (tried on 24 December 2026). Its [price page](https://learn.chatgpt.com/docs/pricing) lists Sol and Astra for Plus and the bigger plans.
-- Claude Code has no command that lists its models. Mica offers Haiku, Sonnet and Opus, which follow the newest version that the installed Claude Code knows. Fixed versions could be added by name.
+- A new Claude version must be added to `src/server/harnesses/claude-code/harness.json`. The names come from the [list of Claude models](https://platform.claude.com/docs/en/about-claude/model-deprecations), and the needed versions of Claude Code from its [model page](https://code.claude.com/docs/en/model-config) and its own error messages.
+- Opus 5.6 and Sonnet 5.6 worked with Claude Code 2.1.220, but the model page advises 2.1.354 or newer.
+- Fable can use paid extra credits on some plans. Mica only says so in its note, because it can't see that money.
 - OpenCode, Grok Build and Copilot need a real run on this computer. Each one must be installed and signed in first.
 - Mica is a public project. Using your own plan on your own computer is your choice. If Mica is ever offered to other people as a product, Anthropic asks for API keys instead: see its [legal page](https://code.claude.com/docs/en/legal-and-compliance).
 - The first lines of `.claude/CLAUDE.md` still say that Mica uses API keys for cloud models.

@@ -4,7 +4,26 @@
   "strength": "Anthropic's own agent program. Your agents can use Claude with the Claude plan that you already pay for.",
   "howToInstall": "Install it from its official page.",
   "howToSignIn": "To sign in, open a terminal, type \"claude auth login\" and follow the steps in your browser. Then open Settings again.",
+  "howToUpdate": "To update, open a terminal and type \"claude update\". Then start Mica again.",
   "websiteUrl": "https://code.claude.com/docs/en/setup",
   "sourceUrl": "https://code.claude.com/docs/en/cli-reference",
-  "checkedOn": "2026-12-24"
+  "checkedOn": "2026-12-24",
+  "modelLimits": { "contextTokens": 200000, "maxOutputTokens": 32000 },
+  "modelVersions": [
+    { "name": "claude-fable-5-2", "description": "The strongest one, for the hardest work. It uses your plan the fastest. On some plans it uses paid extra credits, and Mica can't count those.", "minProgramVersion": "2.1.321" },
+    { "name": "claude-fable-5-1", "description": "An older Fable. It uses your plan fast. On some plans it uses paid extra credits, and Mica can't count those.", "minProgramVersion": "2.1.257" },
+    { "name": "claude-fable-5", "description": "An older Fable. It uses your plan fast. On some plans it uses paid extra credits, and Mica can't count those." },
+    { "name": "claude-opus-5-6", "description": "For difficult work. It uses more of your plan than Sonnet." },
+    { "name": "claude-opus-5-5", "description": "An older Opus.", "minProgramVersion": "2.1.280" },
+    { "name": "claude-opus-5", "description": "An older Opus." },
+    { "name": "claude-opus-4-8", "description": "An older Opus." },
+    { "name": "claude-opus-4-7", "description": "An older Opus." },
+    { "name": "claude-opus-4-6", "description": "An older Opus." },
+    { "name": "claude-sonnet-5-6", "description": "Good and fast, for everyday work." },
+    { "name": "claude-sonnet-5-5", "description": "An older Sonnet." },
+    { "name": "claude-sonnet-5", "description": "An older Sonnet." },
+    { "name": "claude-sonnet-4-6", "description": "An older Sonnet." },
+    { "name": "claude-haiku-5-5", "description": "Small and quick, for simple jobs. It uses the least of your plan." },
+    { "name": "claude-haiku-4-5", "description": "An older Haiku." }
+  ]
 }

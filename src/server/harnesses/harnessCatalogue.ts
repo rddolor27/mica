@@ -17,6 +17,7 @@ const factsSchema: JsonSchema = {
     strength: text,
     howToInstall: text,
     howToSignIn: text,
+    howToUpdate: text,
     websiteUrl: text,
     sourceUrl: text,
     checkedOn: text,
@@ -25,6 +26,16 @@ const factsSchema: JsonSchema = {
       properties: { contextTokens: { type: 'integer' }, maxOutputTokens: { type: 'integer' } },
       required: ['contextTokens', 'maxOutputTokens'],
       additionalProperties: false,
+    },
+    modelVersions: {
+      type: 'array',
+      minItems: 1,
+      items: {
+        type: 'object',
+        properties: { name: text, description: text, minProgramVersion: text },
+        required: ['name', 'description'],
+        additionalProperties: false,
+      },
     },
   },
   required: [

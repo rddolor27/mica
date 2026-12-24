@@ -15,7 +15,8 @@ import {
   parseJson,
 } from '../../providers/shared/answerParts.ts';
 import { failAsServerError } from '../../providers/shared/chatFormat.ts';
-import type { HarnessConnection, HarnessFacts, SignIn } from '../harness.ts';
+import { isAtLeast } from '../../versions.ts';
+import type { HarnessConnection, HarnessFacts, OfferedModel, SignIn } from '../harness.ts';
 import { failAsNotSignedIn } from '../shared/harnessFailures.ts';
 import type { ProgramRequest, ProgramResult } from '../shared/runProgram.ts';
 import { citeFoundPages, writeSearchInstructions } from '../shared/searchText.ts';
@@ -39,6 +40,7 @@ const OWN_SETTINGS_OFF = [
 ];
 const ONE_FIELD = { minProperties: 1, maxProperties: 1 };
 const NOT_SIGNED_IN = /not logged in|\/login/i;
+const PROGRAM_VERSION = /\d+(\.\d+)+/;
 
 const ERROR_KINDS = new Map<unknown, ModelErrorKind>([
   [400, 'badRequest'],
@@ -54,8 +56,35 @@ export const claudeCode: HarnessConnection = {
   readSignIn,
   describeTurn,
   readReply,
+  modelList: {
+    request: { arguments: ['--version'], input: '' },
+    readModels: listModelVersions,
+    nameModel,
+  },
   webSearch: { describeSearch, readReply: readSearchReply },
 };
+
+function listModelVersions(
+  { output }: ProgramResult,
+  { modelVersions = [] }: HarnessFacts,
+): OfferedModel[] {
+  const programVersion = PROGRAM_VERSION.exec(output)?.[0];
+  if (!programVersion) return [];
+  return modelVersions.map(({ name, description, minProgramVersion }) => ({
+    name,
+    description,
+    isRecommended: false,
+    needsUpdate:
+      minProgramVersion !== undefined && !isAtLeast(programVersion, minProgramVersion),
+  }));
+}
+
+function nameModel(name: string): string {
+  return name
+    .replace(/^claude-([a-z])/, (_, letter: string) => letter.toUpperCase())
+    .replace('-', ' ')
+    .replaceAll('-', '.');
+}
 
 function readSignIn({ output }: ProgramResult): SignIn {
   const status = parseJson(output);

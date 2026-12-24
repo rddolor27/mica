@@ -93,35 +93,54 @@ export class HarnessDetector {
 }
 
 async function checkProgram(harness: Harness, program: Program): Promise<Reading> {
-  const { state, stateText } = describeSignIn(harness, await readSignIn(harness, program));
+  const [signIn, models] = await Promise.all([
+    readSignIn(harness, program),
+    harness.modelList ? readModelList(harness, harness.modelList, program) : [],
+  ]);
+  const { state, stateText } = describeSignIn(harness, signIn);
   if (state !== 'ready' || !harness.modelList) {
     return { state, stateText, program, offeredModels: [] };
   }
-  const offeredModels = await readOfferedModels(harness.modelList, program);
-  const modelsText = describeOfferedModels(harness.modelList, offeredModels);
-  return { state, stateText: `${stateText} ${modelsText}`, program, offeredModels };
+  const modelsText = describeModels(harness, harness.modelList, models);
+  return {
+    state,
+    stateText: `${stateText} ${modelsText}`,
+    program,
+    offeredModels: models.filter(({ needsUpdate }) => !needsUpdate),
+  };
 }
 
-async function readOfferedModels(
+async function readModelList(
+  harness: Harness,
   { request, readModels }: ModelList,
   program: Program,
 ): Promise<OfferedModel[]> {
   try {
     const signal = AbortSignal.timeout(CHECK_TIME_LIMIT_MS);
-    return readModels(await runProgram(program, { ...request, signal }));
+    return readModels(await runProgram(program, { ...request, signal }), harness);
   } catch {
     return [];
   }
 }
 
-function describeOfferedModels({ nameModel }: ModelList, models: OfferedModel[]): string {
+function describeModels(
+  { howToUpdate = '' }: Harness,
+  { nameModel }: ModelList,
+  models: OfferedModel[],
+): string {
   if (models.length === 0) {
-    return 'It did not say which models your plan has, so you can only choose the recommended one.';
+    return 'It did not list its models, so you can only choose what it picks by itself.';
   }
-  const names = models.map(({ name, isRecommended }) =>
-    isRecommended ? `${nameModel(name)} (recommended)` : nameModel(name),
-  );
-  return `Your plan has: ${names.join(', ')}.`;
+  const nameAll = (needsUpdate: boolean) =>
+    models
+      .filter((model) => model.needsUpdate === needsUpdate)
+      .map(({ name, isRecommended }) => `${nameModel(name)}${isRecommended ? ' (recommended)' : ''}`)
+      .join(', ');
+  const newerModels = nameAll(true);
+  const choices = `You can choose: ${nameAll(false)}.`;
+  return newerModels
+    ? `${choices} A newer version also has: ${newerModels}. ${howToUpdate}`.trim()
+    : choices;
 }
 
 async function readSignIn(harness: Harness, program: Program): Promise<SignIn> {

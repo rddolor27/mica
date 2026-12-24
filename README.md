@@ -75,6 +75,7 @@ If you use Claude Code or Codex, your agents can work through it. You need no AP
 2. Open **Settings**, then **Harnesses**. When it says "Ready", press **Check**. This sends one very short message.
 3. Under **Team**, choose its models, then save. Each agent of your own can use them too.
 
+- **Claude Code has a choice for each Claude version,** such as Opus 5.6, Opus 5 or Sonnet 5.6. "Automatic" means that Claude Code chooses the version. A few versions need a newer Claude Code: Settings names them. On some plans, Fable uses paid extra credits, and Mica can't count those.
 - **Codex shows the models of your own ChatGPT plan,** each with its version, such as GPT-6 Luna or GPT-6.2 Sol. OpenAI decides which plan gets which model. "Codex (recommended)" moves to a newer version by itself. After you change your plan, start Mica again.
 - **It counts for the limits of your plan,** not for the spending limits in Mica. Several agents at once use a plan quickly. When the plan is used up, the work pauses and tells you. Press Continue later.
 - **The program only answers.** Its own tools, such as changing files or running commands, are off. Your approvals, the plan and QA work the same.
@@ -85,7 +86,7 @@ If you use Claude Code or Codex, your agents can work through it. You need no AP
 
 An engine is a program that runs a model on your own computer, for free. Open **Settings**, then **Engines**. The app checks your system and your graphics card, and turns off the engines that can't run here. It knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM.
 
-1. Install one engine from its official page. [Ollama](https://ollama.com/download) is the easiest.
+1. Install one engine from its official page. One is enough, and you need none if you use a cloud model or a plan. [Ollama](https://ollama.com/download) is the easiest.
 2. Start it with a model. **How to start it** in Settings shows the steps. The model must be able to read at least 16,384 tokens.
 3. Open Settings again and choose the model for each role under **Team**. With Ollama, the list has every downloaded model that can use tools.
 

@@ -3,25 +3,34 @@ import type { ProgramRequest, ProgramResult } from './shared/runProgram.ts';
 
 export type ModelLimits = { contextTokens: number; maxOutputTokens: number };
 
+export type ModelVersion = { name: string; description: string; minProgramVersion?: string };
+
 export type HarnessFacts = {
   label: string;
   command: string;
   strength: string;
   howToInstall: string;
   howToSignIn: string;
+  howToUpdate?: string;
   websiteUrl: string;
   sourceUrl: string;
   checkedOn: string;
   modelLimits?: ModelLimits;
+  modelVersions?: ModelVersion[];
 };
 
 export type SignIn = 'withPlan' | 'paidPerUse' | 'nobody' | 'unknown';
 
-export type OfferedModel = { name: string; description: string; isRecommended: boolean };
+export type OfferedModel = {
+  name: string;
+  description: string;
+  isRecommended: boolean;
+  needsUpdate: boolean;
+};
 
 export type ModelList = {
   request: ProgramRequest;
-  readModels(result: ProgramResult): OfferedModel[];
+  readModels(result: ProgramResult, facts: HarnessFacts): OfferedModel[];
   nameModel(name: string): string;
 };
 

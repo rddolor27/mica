@@ -105,7 +105,14 @@ function readOfferedModels({ output }: ProgramResult): OfferedModel[] {
   const rows = isRecord(list) && isRecordList(list.data) ? list.data : [];
   return rows.flatMap(({ model, description, hidden, isDefault }) =>
     typeof model === 'string' && model !== '' && hidden !== true
-      ? [{ name: model, description: String(description ?? ''), isRecommended: isDefault === true }]
+      ? [
+          {
+            name: model,
+            description: String(description ?? ''),
+            isRecommended: isDefault === true,
+            needsUpdate: false,
+          },
+        ]
       : [],
   );
 }

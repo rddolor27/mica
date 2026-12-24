@@ -4,6 +4,12 @@ import type { HarnessDetector } from '../harnessDetector.ts';
 import { failAsNotSetUp } from './harnessFailures.ts';
 import { type ProgramRequest, type ProgramResult, runProgram } from './runProgram.ts';
 
+function waitForStop(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  });
+}
+
 export function createHarnessProvider(harness: Harness, detector: HarnessDetector): ModelProvider {
   const { id, label, webSearch } = harness;
   return {
@@ -24,7 +30,7 @@ export function createHarnessProvider(harness: Harness, detector: HarnessDetecto
     signal: AbortSignal,
     readReply: (result: ProgramResult, facts: HarnessFacts) => Reply | ModelFailure,
   ): Promise<Reply | ModelFailure> {
-    const program = await detector.findReadyProgram(harness);
+    const program = await Promise.race([detector.findReadyProgram(harness), waitForStop(signal)]);
     if (!program) return failAsNotSetUp(`${label}: ${detector.findSetupProblem(id)}`);
     const reply = await runProgram(program, { ...request, signal }).then(
       (result) => readReply(result, harness),

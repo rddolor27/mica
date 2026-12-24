@@ -47,7 +47,12 @@ export class ModelChooser {
     const knownModels = [...this.#catalogue.values()].filter(
       (model) => model.providerId === providerId,
     );
-    return [...new Set([...foundModels, ...knownModels])];
+    const isPlanProvider = knownModels.some(({ usesPlan }) => usesPlan);
+    return [
+      ...new Set(
+        isPlanProvider ? [...knownModels, ...foundModels] : [...foundModels, ...knownModels],
+      ),
+    ];
   }
 
   #preferKnownModel(found: ModelEntry): ModelEntry {
