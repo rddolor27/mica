@@ -4,6 +4,14 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[[bin]]
+name = "mica-setup"
+path = "setup/main.rs"
+required-features = ["setup"]
+
+[features]
+setup = ["dep:windows"]
+
 [build-dependencies]
 tauri-build = "2.8.1"
 
@@ -11,4 +19,5 @@ tauri-build = "2.8.1"
 tauri = { version = "2.13.1", default-features = false, features = ["wry", "common-controls-v6", "custom-protocol"] }
 tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-window-state = "2.5.1"
+windows = { version = "0.62.2", optional = true, features = ["Win32_Security", "Win32_Storage_Compression", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows-sys = { version = "0.61.2", features = ["Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

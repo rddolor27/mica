@@ -22,6 +22,8 @@ npm start
 
 The first start builds the window. It downloads about 300 Rust packages and takes a few minutes. After that, Mica opens in a few seconds. You can also open `desktop\target\release\mica.exe` yourself, or make a shortcut to it.
 
+**Install it as a program:** run `npm run package`, then open `dist/Mica-Setup.exe`. It needs no administrator, and a computer that gets this file needs no Node.js and no Rust. The file has no paid signature, so Windows can warn: choose **More info**, then **Run anyway**. Your work, your settings and your `.env` file are then in `%LOCALAPPDATA%\Mica`. They stay there when you remove Mica in the Windows settings, under **Apps**.
+
 Close the window to stop Mica. If agents are still working, Mica asks first. Their work is saved, and you can continue it after the next start.
 
 **Without the window,** or on another system, run `npm run browser` and open http://localhost:4700. This needs only Node.js. Press Ctrl+C in the terminal to stop it. Keep at most five tabs open: a browser allows only six connections to one address, and each tab uses one.
@@ -201,12 +203,13 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the conversation, the settings, the office and the microphone |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
+| `desktop/setup/` | The setup program that installs, updates and removes Mica, and the script that packs it into `dist/` |
 | `data/` | Your saved work and settings, and the engines that Mica installed. It stays on this computer and out of git |
 | `src/web/logos/` | The logos that may be public, from `THIRD_PARTY_NOTICES.md`. You can put more in `data/logos/`, only for this computer: an SVG or PNG file with the id of the engine, harness or provider as its name, such as `claude.svg`, or the name of a model family, such as `qwen.svg`. Then start Mica again |
 
 ## Open source
 
-Mica is open source, and it is not made to earn money. It uses the work of many other people. Here is all of it, checked on 25 December 2026. The licence texts of the parts inside Mica are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). All names and logos belong to their owners, who did not make or approve Mica.
+Mica is open source, and it is not made to earn money. It uses the work of many other people. Here is all of it, checked on 25 December 2026. The licence texts of the parts inside Mica are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). An installed Mica also has the texts of Node.js, Rust and all Rust packages, in its folder `licences`. All names and logos belong to their owners, who did not make or approve Mica.
 
 **Inside Mica**
 
@@ -228,6 +231,7 @@ Mica is open source, and it is not made to earn money. It uses the work of many 
 | [Tauri](https://github.com/tauri-apps/tauri) | Makes the window | The Tauri contributors | MIT or Apache 2.0 |
 | [Rust](https://github.com/rust-lang/rust) | Builds the window | The Rust contributors | MIT or Apache 2.0 |
 | [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) | Shows the page in the window. It comes with Windows | Microsoft | Not open source |
+| [WebView2 loader](https://www.nuget.org/packages/Microsoft.Web.WebView2) | A small part inside the window that finds WebView2 | Microsoft | BSD 3-Clause |
 
 **What Mica downloads when you press Install**
 
