@@ -131,4 +131,4 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 
 ## Borrowed parts
 
-The height lines on the start screen and the map come from [Basalt](https://github.com/jesdga95/basalt), and the font is [Geist](https://github.com/vercel/geist-font). Their licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The font is [Geist](https://github.com/vercel/geist-font). Its licence is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

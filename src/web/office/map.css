@@ -1,10 +1,10 @@
 .map {
-  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
 }
 
 .map-scroll {
-  height: 100%;
   overflow: hidden auto;
   scrollbar-gutter: auto;
 }
@@ -57,19 +57,17 @@
   max-width: 100%;
   padding-inline: 8px;
   overflow: hidden;
-  background: var(--sheet);
+  text-shadow: 0 0 3px var(--sheet), 0 0 6px var(--sheet), 0 0 9px var(--sheet);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .map-name {
-  border-radius: 5px 5px 0 0;
   font-size: 1rem;
   font-weight: 600;
 }
 
 .map-facts {
-  border-radius: 5px;
   color: var(--quiet);
   font: 400 0.7857rem/1.7 var(--mono);
 }
@@ -111,15 +109,11 @@
 }
 
 .map-legend {
-  position: absolute;
-  bottom: 12px;
-  left: 14px;
   display: flex;
   flex-wrap: wrap;
   gap: 2px 16px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  background: var(--sheet);
+  padding: 9px 16px;
+  border-top: 1px solid var(--line);
   color: var(--faint);
   font-size: 0.7143rem;
   letter-spacing: 0.06em;

@@ -1,5 +1,6 @@
 import type { Project } from '../../shared/projects.ts';
 import { countOf, createElement } from '../dom.ts';
+import { drawPiles, placePiles, type Pile, type PileLayout } from '../sheets.ts';
 import {
   countAgentsAtWork,
   findUrgency,
@@ -7,21 +8,18 @@ import {
   listWaitingGoals,
   type Urgency,
 } from '../stages.ts';
-import { drawTerrain } from '../terrain.ts';
 import { chooseRoofItems } from './buildingLooks.ts';
 import { MAP_BUILDING_WIDTH, drawMapBuilding, measureMapBuilding } from './mapArt.ts';
 import { planMap, type Spot } from './mapPlan.ts';
 import { createBrush, sizeForScreen } from './pixels.ts';
 
-const SEED = 41;
 const ROOF_ITEM_COUNT = 2;
-const HILL_HEIGHT = 0.55;
-const HILL_LENGTH_PX = 190;
-const HILL_WIDTH_PX = 120;
-const HILL_TOP_ABOVE_GROUND_PX = 40;
-const GLOW_REACH_PX = 170;
-const FAINTEST_GLOW = 0.12;
-const LINE_STRENGTH = 0.85;
+const LAND_GAP_PX = 7;
+const LAND_PILES: PileLayout[] = [
+  { across: 0.78, down: 0.16, reach: 0.42, sheetCount: 3, angle: 0.3, isGreen: false, strength: 0.22 },
+  { across: 0.16, down: 0.5, reach: 0.5, sheetCount: 4, angle: 0.6, isGreen: false, strength: 0.22 },
+  { across: 0.82, down: 0.82, reach: 0.46, sheetCount: 3, angle: 0.1, isGreen: false, strength: 0.22 },
+];
 const LEGEND: [Urgency, string][] = [
   ['working', 'Agents at work'],
   ['needsOwner', 'Needs you'],
@@ -42,12 +40,8 @@ export function createOfficeMap(): OfficeMap {
     textContent: 'There is no office here yet. Your first idea builds one.',
   });
   const land = createElement('div', { className: 'map-land' }, ground, places, emptyText);
-  const element = createElement(
-    'div',
-    { className: 'map' },
-    createElement('div', { className: 'map-scroll' }, land),
-    createLegend(),
-  );
+  const view = createElement('div', { className: 'map-scroll' }, land);
+  const element = createElement('div', { className: 'map' }, view, createLegend());
   let projects: Project[] = [];
   let openProjectName = '';
   let shownPlacesKey = '';
@@ -68,7 +62,7 @@ export function createOfficeMap(): OfficeMap {
   };
 
   function showMap(): void {
-    const { clientWidth: widthPx, clientHeight: heightPx } = element;
+    const { clientWidth: widthPx, clientHeight: heightPx } = view;
     if (widthPx === 0) return;
     const { heightPx: landHeightPx, pixelSizePx, spots } = planMap(
       { widthPx, heightPx },
@@ -100,30 +94,28 @@ export function createOfficeMap(): OfficeMap {
     const groundKey = JSON.stringify([widthPx, landHeightPx, spots, busySpots]);
     if (groundKey === shownGroundKey) return;
     shownGroundKey = groundKey;
-    drawTerrain(ground, {
-      widthPx,
-      heightPx: landHeightPx,
-      seed: SEED,
-      hills: spots.map(({ x, y }, index) => ({
-        x,
-        y: y - HILL_TOP_ABOVE_GROUND_PX,
-        lengthPx: HILL_LENGTH_PX,
-        widthPx: HILL_WIDTH_PX,
-        angle: index % 2 === 0 ? 0.35 : -0.3,
-        height: HILL_HEIGHT,
-      })),
-      findGlow(x, y) {
-        const glow = Math.max(0, ...busySpots.map((spot) => measureGlow(spot, x, y)));
-        return glow < FAINTEST_GLOW ? 0 : glow;
-      },
-      findStrength: () => LINE_STRENGTH,
-    });
+    const landSize = { widthPx, heightPx: landHeightPx };
+    drawPiles(ground, landSize, [
+      ...placePiles(LAND_PILES, landSize, {
+        fullReachPx: Math.max(widthPx, landHeightPx),
+        gapPx: LAND_GAP_PX,
+      }),
+      ...spots.map((spot, index) => createPlacePile(spot, index, pixelSizePx, busySpots.includes(spot))),
+    ]);
   }
 }
 
-function measureGlow(spot: Spot, x: number, y: number): number {
-  const distance = Math.hypot(x - spot.x, y - spot.y + HILL_TOP_ABOVE_GROUND_PX) / GLOW_REACH_PX;
-  return Math.exp(-distance * distance);
+function createPlacePile({ x, y }: Spot, index: number, pixelSizePx: number, isGreen: boolean): Pile {
+  return {
+    x,
+    y: y + 24,
+    radiusPx: 30 * pixelSizePx + 62,
+    sheetCount: 6,
+    gapPx: 4,
+    angle: 0.25 + (index % 3) * 0.2,
+    isGreen,
+    strength: 1,
+  };
 }
 
 function createPlace(

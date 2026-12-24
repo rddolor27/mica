@@ -8,7 +8,7 @@ We build our own app. These projects show solutions that already work. Checked a
 | [Paperclip](https://github.com/paperclipai/paperclip) | MIT, © 2025 Paperclip AI | TypeScript | Company model: roles, tasks, budgets, approvals | Its cloud and multi-user parts |
 | [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) | MIT, © 2026 Pablo De Lucca | TypeScript | Office view: how events become characters | The font, until its licence is checked |
 | [OpenCode](https://github.com/anomalyco/opencode) | MIT, © 2025 opencode | Rust, then TypeScript | How one tool supports many providers and local models | Large parts: much of it is Rust now |
-| [Basalt](https://github.com/jesdga95/basalt) | MIT, © 2026 Jesús Gulfo | JavaScript for its page | The look: height lines, fonts, small labels, hexagons | Name, and the logo with seven hexagons |
+| [Basalt](https://github.com/jesdga95/basalt) | MIT, © 2026 Jesús Gulfo | JavaScript for its page | The look: fonts, small labels, hexagons | Name, the logo with seven hexagons, and the round height lines |
 | [Obsidian](https://obsidian.md) | Not open source | - | Ideas for the layout: icon bar, folders, tabs, panes | Any code, icon or theme file of the app |
 | [LM Studio](https://lmstudio.ai) | The app is not open source | - | Ideas: text box in the middle, settings with switches | Any code or art of the app |
 
@@ -50,4 +50,4 @@ An open-source coding agent with wide provider support, local models included. R
 
 ## Basalt, Obsidian and LM Studio
 
-The owner chose them on 24 December 2026 as the model for the look of Mica. What came from each is in `.claude/docs/requirements/look.md`. Two parts are copied, and both are in `THIRD_PARTY_NOTICES.md`: the code for the height lines from Basalt, and the Geist fonts.
+The owner chose them on 24 December 2026 as the model for the look of Mica. What came from each is in `.claude/docs/requirements/look.md`. Only the Geist fonts are copied, and they are in `THIRD_PARTY_NOTICES.md`. The owner doesn't want the round height lines of Basalt, so the background is our own.

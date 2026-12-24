@@ -11,13 +11,13 @@ import { fetchTeamInfo } from './requests.ts';
 import { prepareSettings } from './settings/settings.ts';
 import { showGoalList, showTeam } from './sidebar.ts';
 import { listWaitingGoals } from './stages.ts';
-import { prepareStartTerrain } from './startTerrain.ts';
+import { prepareStartBackground } from './startBackground.ts';
 import { showStatusLine } from './statusLine/statusLine.ts';
 import { prepareTalkTabs, showTalkHeader } from './talkTabs.ts';
 import { prepareWindowControls } from './topBar/windowControls.ts';
 
 prepareWindowControls();
-prepareStartTerrain();
+prepareStartBackground();
 prepareOfficePanel(showEverything);
 let teamInfo = await fetchTeamInfo();
 let lastOpenProject: string | undefined;
