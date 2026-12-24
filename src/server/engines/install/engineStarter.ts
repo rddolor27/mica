@@ -14,6 +14,7 @@ const PORT_CHECK_LIMIT_MS = 1000;
 
 export class EngineStarter {
   readonly #started = new Map<string, ChildProcess>();
+  readonly #starting = new Set<string>();
   readonly #problems = new Map<string, string>();
 
   constructor() {
@@ -23,7 +24,7 @@ export class EngineStarter {
   }
 
   isStarted(engineFolder: string): boolean {
-    return this.#started.has(engineFolder);
+    return this.#started.has(engineFolder) || this.#starting.has(engineFolder);
   }
 
   readProblem(engineFolder: string): string {
@@ -33,7 +34,10 @@ export class EngineStarter {
   async start(program: ProgramStart, address: string): Promise<void> {
     const { folder } = program;
     this.#problems.delete(folder);
-    if (await isPortTaken(address)) {
+    this.#starting.add(folder);
+    const isTaken = await isPortTaken(address);
+    this.#starting.delete(folder);
+    if (isTaken) {
       const { port } = new URL(address);
       this.#problems.set(folder, `Another program already uses port ${port}. Close it, then start again.`);
       return;

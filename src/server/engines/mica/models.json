@@ -1,0 +1,12 @@
+[
+  {
+    "id": "mica-automatic",
+    "label": "Mica Engine (automatic)",
+    "providerId": "mica",
+    "providerModelId": "automatic",
+    "runsLocally": true,
+    "contextTokens": 16384,
+    "maxOutputTokens": 8192,
+    "note": "Private: what it reads stays on this computer. Each time it starts, Mica Engine takes Granite 4.2 8B when at least 6 GB of graphics memory is free, and Granite 4.2 3B when not. The small one can miss details, so read its work with care. Checked on 24 December 2026: huggingface.co/ibm-granite"
+  }
+]

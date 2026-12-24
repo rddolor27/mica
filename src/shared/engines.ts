@@ -8,7 +8,13 @@ export type ComputerInfo = {
   cardProblem: string | null;
 };
 
-export type EngineState = 'running' | 'starting' | 'asksForKey' | 'notRunning' | 'cannotRunHere';
+export type EngineState =
+  | 'running'
+  | 'ready'
+  | 'starting'
+  | 'asksForKey'
+  | 'notRunning'
+  | 'cannotRunHere';
 
 export type EngineAction = 'install' | 'pause' | 'start' | 'stop' | 'remove';
 
@@ -49,6 +55,7 @@ export type EngineInfo = {
   strength: string;
   websiteUrl: string;
   isMadeForThisComputer: boolean;
+  startsByItself: boolean;
   state: EngineState;
   stateText: string;
   canBeChecked: boolean;

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, statSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
@@ -47,6 +48,10 @@ export async function findDownloadDamage(
 
 export function readHost({ url }: RecipeFile): string {
   return new URL(url).hostname;
+}
+
+export function findPlace(file: RecipeFile): string {
+  return file.place ?? join(file.id, readFileName(file));
 }
 
 export function readFileName({ url }: RecipeFile): string {

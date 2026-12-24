@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { cleanErrorDetail } from '../../providers/shared/answerParts.ts';
 import { findSystemProgram, readPassedVariables, runToEnd } from '../../programs.ts';
 import type { InstallRecipe, RecipeFile } from '../engine.ts';
-import { downloadFile, findDownloadDamage, readFileName, readSizeBytes } from './downloadFile.ts';
+import { downloadFile, findDownloadDamage, findPlace, readSizeBytes } from './downloadFile.ts';
 import type { FolderBin } from './folderBin.ts';
 import { hasFile, readInstallRecord, saveInstallRecord } from './installRecord.ts';
 import { describeCommand } from './recipeCommand.ts';
@@ -128,7 +128,7 @@ export class EngineInstaller {
     job.stopper.signal.throwIfAborted();
     job.step = `Running ${installer.what}, without a window`;
     job.canPause = false;
-    const child = spawn(findFilePath(engineFolder, installer), silentInstall.arguments, {
+    const child = spawn(join(engineFolder, findPlace(installer)), silentInstall.arguments, {
       cwd: engineFolder,
       env: readPassedVariables(),
       detached: true,
@@ -185,7 +185,7 @@ async function placeFile(
   signal: AbortSignal,
 ): Promise<string | null> {
   if (!file.unpack) {
-    const targetPath = findFilePath(engineFolder, file);
+    const targetPath = join(engineFolder, findPlace(file));
     await mkdir(dirname(targetPath), { recursive: true });
     await rename(downloadPath, targetPath);
     return null;
@@ -247,8 +247,4 @@ function toGigabytes(bytes: number): string {
 
 function findDownloadPath(engineFolder: string, { sha256 }: RecipeFile): string {
   return join(engineFolder, DOWNLOADS_FOLDER, `${sha256.slice(0, 16)}.part`);
-}
-
-function findFilePath(engineFolder: string, file: RecipeFile): string {
-  return join(engineFolder, file.place ?? join(file.id, readFileName(file)));
 }

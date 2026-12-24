@@ -56,6 +56,7 @@ export function createInstallControls(
       case 'started':
         return { buttons: [createActionButton('Stop', 'stop')], details: [problem] };
       case 'installed':
+        if (engine.state === 'ready') return showWith([], askToRemove());
         return engine.state === 'notRunning'
           ? showWith([createActionButton('Start', 'start')], askToRemove())
           : { buttons: [], details: [] };

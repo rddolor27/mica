@@ -15,6 +15,7 @@ const REFRESH_DELAY_MS = 1000;
 
 const STATES: Record<EngineState, ConnectionState> = {
   running: { look: 'ready', label: 'Running' },
+  ready: { look: 'ready', label: 'Ready' },
   starting: { look: 'waiting', label: 'Starting' },
   asksForKey: { look: 'waiting', label: 'Asks for a key' },
   notRunning: { look: 'off', label: 'Not running' },
@@ -103,19 +104,25 @@ export function createEngineList(
 }
 
 function isChanging({ state, installation }: EngineInfo): boolean {
-  return state === 'starting' || installation?.state === 'installing' || installation?.state === 'started';
+  return (
+    state === 'starting' ||
+    state === 'ready' ||
+    installation?.state === 'installing' ||
+    installation?.state === 'started'
+  );
 }
 
 function describeModels(engines: EngineInfo[]): string {
   return engines
-    .filter(({ state }) => state === 'running')
+    .filter(({ state }) => state === 'running' || state === 'ready')
     .map(({ stateText }) => stateText)
     .join('\n');
 }
 
-function rankEngine({ state, isMadeForThisComputer }: EngineInfo): number {
-  if (state !== 'notRunning') return 0;
-  return isMadeForThisComputer ? 1 : 2;
+function rankEngine({ state, isMadeForThisComputer, startsByItself }: EngineInfo): number {
+  if (startsByItself) return 0;
+  if (state !== 'notRunning') return 1;
+  return isMadeForThisComputer ? 2 : 3;
 }
 
 type EngineRow = { element: HTMLElement; show(engine: EngineInfo): void };
@@ -169,7 +176,9 @@ function createRowContent(engine: EngineInfo, runAction: RunAction) {
       case 'handedOver':
         return [createQuietText(`Installed. Open ${label} from the Start menu.`)];
       default:
-        return [createSteps('How to start it', { label, steps: stateText, websiteUrl })];
+        return engine.startsByItself
+          ? []
+          : [createSteps('How to start it', { label, steps: stateText, websiteUrl })];
     }
   }
 }

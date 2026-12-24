@@ -64,5 +64,5 @@ Checked on 24 December 2026 with a pretend internet that gives files from this c
 ## Follow-ups for the owner
 
 - Download more models for Ollama from Mica, and choose other models for llama.cpp and Basalt.
-- Start an engine by itself when an agent needs it.
+- Start the other engines by themselves too. Mica Engine already does it: see `mica-engine.md`.
 - Use a faster build of llama.cpp for NVIDIA cards.

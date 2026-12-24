@@ -20,6 +20,7 @@ export type EngineFacts = {
   needs: string;
   howToStart: string;
   howToTurnOffKey?: string;
+  sleepsAfterMinutes?: number;
   websiteUrl: string;
   sourceUrl: string;
   checkedOn: string;
@@ -35,6 +36,7 @@ export type RecipeFile = {
   licenceUrl: string;
   unpack?: { topFolders: number };
   place?: string;
+  model?: { name: string; minCardMb: number; minFreeCardMb: number };
 };
 
 export type RecipeCommand = {
@@ -60,6 +62,7 @@ export type EngineLimits = { minContextTokens: number; maxOutputTokens: number }
 
 export type ServedModel = {
   name: string;
+  loadedName?: string;
   contextTokens: number | null;
   requestFields?: JsonRecord;
   loadProblem?: string;

@@ -11,12 +11,14 @@ import type {
 } from './engine.ts';
 import { llamaCpp } from './llama-cpp/llamaCpp.ts';
 import { lmStudio } from './lm-studio/lmStudio.ts';
+import { mica } from './mica/mica.ts';
 import { ollama } from './ollama/ollama.ts';
 import { splash } from './splash/splash.ts';
 import { strata } from './strata/strata.ts';
 import { vllm } from './vllm/vllm.ts';
 
 const CONNECTIONS: Record<string, EngineConnection> = {
+  mica,
   ollama,
   'lm-studio': lmStudio,
   'llama-cpp': llamaCpp,
@@ -59,6 +61,7 @@ const factsSchema: JsonSchema = {
     needs: text,
     howToStart: text,
     howToTurnOffKey: text,
+    sleepsAfterMinutes: { type: 'integer', minimum: 1 },
     websiteUrl: text,
     sourceUrl: text,
     checkedOn: text,
@@ -119,6 +122,16 @@ const recipeSchema: JsonSchema = {
             additionalProperties: false,
           },
           place: text,
+          model: {
+            type: 'object',
+            properties: {
+              name: text,
+              minCardMb: { type: 'integer', minimum: 0 },
+              minFreeCardMb: { type: 'integer', minimum: 0 },
+            },
+            required: ['name', 'minCardMb', 'minFreeCardMb'],
+            additionalProperties: false,
+          },
         },
         required: ['id', 'what', 'url', 'sizeBytes', 'sha256', 'licence', 'licenceUrl'],
         additionalProperties: false,
