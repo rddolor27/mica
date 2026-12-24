@@ -230,7 +230,8 @@ function readUsage(answer: JsonRecord): Usage | null {
 }
 
 function failAsNotDownloaded({ label, providerModelId }: ModelEntry): ModelFailure {
-  const message = `${label} is not downloaded yet. Open a terminal and run: ollama pull ${providerModelId}`;
+  const command = `ollama pull ${providerModelId}`;
+  const message = `${label} is not downloaded yet. Open a terminal and run: ${command}. If Mica installed ${LABEL}, open the terminal in the folder data\\engines\\ollama\\program and run: .\\${command}`;
   return { ok: false, kind: 'notSetUp', message };
 }
 

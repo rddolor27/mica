@@ -12,6 +12,12 @@
       "licenceUrl": "https://lmstudio.ai/app-terms"
     }
   ],
+  "silentInstall": {
+    "arguments": [
+      "/S",
+      "/currentuser"
+    ]
+  },
   "sourceUrl": "https://github.com/microsoft/winget-pkgs/tree/master/manifests/e/ElementLabs/LMStudio/0.4.32%2B3",
   "checkedOn": "2026-12-24"
 }

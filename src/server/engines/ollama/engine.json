@@ -9,9 +9,9 @@
     { "platform": "linux", "arch": "x64" },
     { "platform": "linux", "arch": "arm64" }
   ],
-  "strength": "The easiest one to set up, and it works on almost every computer.",
+  "strength": "The easiest one to set up, and it works on almost every computer. Mica can install it with a small model, and start and stop it.",
   "needs": "Windows 10 (22H2) or newer, macOS 14 or newer, or Linux.",
-  "howToStart": "Install it and open it. It then runs in the background.",
+  "howToStart": "If Mica installed it, open Settings and press Start. If not, open Ollama from the Start menu. It then runs in the background.",
   "websiteUrl": "https://ollama.com/download",
   "sourceUrl": "https://docs.ollama.com/windows",
   "checkedOn": "2026-12-23"

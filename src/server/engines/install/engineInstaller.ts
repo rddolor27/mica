@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, rename, rm, statfs } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, rename, rm, statfs, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { cleanErrorDetail } from '../../providers/shared/answerParts.ts';
 import { findSystemProgram, readPassedVariables, runToEnd } from '../../programs.ts';
 import type { InstallRecipe, RecipeFile } from '../engine.ts';
@@ -111,33 +111,44 @@ export class EngineInstaller {
   ): Promise<string | null> {
     const { missingFiles } = this.readProgress(recipe, engineFolder);
     await mkdir(join(engineFolder, DOWNLOADS_FOLDER), { recursive: true });
+    await saveNotes(recipe, engineFolder);
     const problem =
       (await findSpaceProblem(engineFolder, missingFiles)) ??
       (await installFiles(missingFiles, engineFolder, job)) ??
       (await prepare(recipe, engineFolder, job));
-    if (problem !== null || recipe.start) return problem;
-    return this.#openInstaller(recipe, engineFolder, job);
+    return problem ?? this.#runInstaller(recipe, engineFolder, job);
   }
 
-  async #openInstaller(
-    { files: [installer] }: InstallRecipe,
+  async #runInstaller(
+    { files: [installer], silentInstall }: InstallRecipe,
     engineFolder: string,
     job: InstallJob,
   ): Promise<string | null> {
-    if (!installer) return null;
+    if (!installer || !silentInstall) return null;
     job.stopper.signal.throwIfAborted();
-    job.step = 'Its installer is open. Finish there';
+    job.step = `Running ${installer.what}, without a window`;
     job.canPause = false;
-    const child = spawn(findFilePath(engineFolder, installer), [], {
+    const child = spawn(findFilePath(engineFolder, installer), silentInstall.arguments, {
       cwd: engineFolder,
       env: readPassedVariables(),
       detached: true,
       stdio: 'ignore',
     });
     const [exitCode] = (await once(child, 'exit')) as [number | null];
-    if (exitCode !== 0) return 'Its installer closed before it finished. Continue opens it again.';
+    if (exitCode !== 0) return `Its installer stopped with code ${exitCode}. Press Continue to try again, or use the official page.`;
     this.#handedOver.add(engineFolder);
     return this.remove(engineFolder);
+  }
+}
+
+async function saveNotes(
+  { notes = [] }: InstallRecipe,
+  engineFolder: string,
+): Promise<void> {
+  for (const { place, text } of notes) {
+    const notePath = join(engineFolder, place);
+    await mkdir(dirname(notePath), { recursive: true });
+    await writeFile(notePath, text);
   }
 }
 
@@ -173,13 +184,15 @@ async function placeFile(
   engineFolder: string,
   signal: AbortSignal,
 ): Promise<string | null> {
+  if (!file.unpack) {
+    const targetPath = findFilePath(engineFolder, file);
+    await mkdir(dirname(targetPath), { recursive: true });
+    await rename(downloadPath, targetPath);
+    return null;
+  }
   const targetFolder = join(engineFolder, file.id);
   await rm(targetFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   await mkdir(targetFolder);
-  if (!file.unpack) {
-    await rename(downloadPath, findFilePath(engineFolder, file));
-    return null;
-  }
   const { exitCode, errorOutput } = await runToEnd(
     {
       file: findSystemProgram('tar.exe'),
@@ -237,5 +250,5 @@ function findDownloadPath(engineFolder: string, { sha256 }: RecipeFile): string 
 }
 
 function findFilePath(engineFolder: string, file: RecipeFile): string {
-  return join(engineFolder, file.id, readFileName(file));
+  return join(engineFolder, file.place ?? join(file.id, readFileName(file)));
 }

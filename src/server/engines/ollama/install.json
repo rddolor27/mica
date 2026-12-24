@@ -3,15 +3,88 @@
   "arch": "x64",
   "files": [
     {
-      "id": "installer",
-      "what": "the installer of Ollama 0.40.25",
-      "url": "https://github.com/ollama/ollama/releases/download/v0.40.25/OllamaSetup.exe",
-      "sizeBytes": 2108669680,
-      "sha256": "60604424688d1f4faf091db6fc83b7c995124f2f5880ef49385108cd8fad2489",
+      "id": "program",
+      "what": "Ollama 0.40.25",
+      "url": "https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-windows-amd64.zip",
+      "sizeBytes": 1808745969,
+      "sha256": "200af8fb0c11526e1f35fff6302edd18908e571da77d30a228eeed49a73b0ec1",
       "licence": "MIT",
-      "licenceUrl": "https://github.com/ollama/ollama/blob/main/LICENSE"
+      "licenceUrl": "https://github.com/ollama/ollama/blob/main/LICENSE",
+      "unpack": {
+        "topFolders": 0
+      }
+    },
+    {
+      "id": "model",
+      "what": "Granite 4.2 3B, a small model from IBM",
+      "url": "https://registry.ollama.ai/v2/library/granite4.2/blobs/sha256:20e436143017578687f7f848225cc6c6038126c84149192229c7dff6e4e0f427",
+      "sizeBytes": 2244012160,
+      "sha256": "20e436143017578687f7f848225cc6c6038126c84149192229c7dff6e4e0f427",
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://ollama.com/library/granite4.2",
+      "place": "models/blobs/sha256-20e436143017578687f7f848225cc6c6038126c84149192229c7dff6e4e0f427"
+    },
+    {
+      "id": "model-facts",
+      "what": "Granite 4.2 3B, a small model from IBM",
+      "url": "https://registry.ollama.ai/v2/library/granite4.2/blobs/sha256:0946fa72593248201cedb81b487d08408461bb8b5a1a7d4c32ddb23e7a0f66cd",
+      "sizeBytes": 417,
+      "sha256": "0946fa72593248201cedb81b487d08408461bb8b5a1a7d4c32ddb23e7a0f66cd",
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://ollama.com/library/granite4.2",
+      "place": "models/blobs/sha256-0946fa72593248201cedb81b487d08408461bb8b5a1a7d4c32ddb23e7a0f66cd"
+    },
+    {
+      "id": "model-settings",
+      "what": "Granite 4.2 3B, a small model from IBM",
+      "url": "https://registry.ollama.ai/v2/library/granite4.2/blobs/sha256:02897ca0d6a33881b1581b775af2884e9eed3ea9b7db8141e0dc0ef2e707fd18",
+      "sizeBytes": 31,
+      "sha256": "02897ca0d6a33881b1581b775af2884e9eed3ea9b7db8141e0dc0ef2e707fd18",
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://ollama.com/library/granite4.2",
+      "place": "models/blobs/sha256-02897ca0d6a33881b1581b775af2884e9eed3ea9b7db8141e0dc0ef2e707fd18"
+    },
+    {
+      "id": "model-licence",
+      "what": "Granite 4.2 3B, a small model from IBM",
+      "url": "https://registry.ollama.ai/v2/library/granite4.2/blobs/sha256:58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+      "sizeBytes": 11357,
+      "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://ollama.com/library/granite4.2",
+      "place": "models/blobs/sha256-58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
     }
   ],
-  "sourceUrl": "https://github.com/ollama/ollama/releases/tag/v0.40.25",
+  "notes": [
+    {
+      "place": "models/manifests/registry.ollama.ai/library/granite4.2/3b",
+      "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"digest\":\"sha256:0946fa72593248201cedb81b487d08408461bb8b5a1a7d4c32ddb23e7a0f66cd\",\"size\":417},\"layers\":[{\"mediaType\":\"application/vnd.ollama.image.model\",\"digest\":\"sha256:20e436143017578687f7f848225cc6c6038126c84149192229c7dff6e4e0f427\",\"size\":2244012160,\"from\":\"/Users/runner/.ollama/models/blobs/sha256-20e436143017578687f7f848225cc6c6038126c84149192229c7dff6e4e0f427\"},{\"mediaType\":\"application/vnd.ollama.image.license\",\"digest\":\"sha256:58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd\",\"size\":11357},{\"mediaType\":\"application/vnd.ollama.image.params\",\"digest\":\"sha256:02897ca0d6a33881b1581b775af2884e9eed3ea9b7db8141e0dc0ef2e707fd18\",\"size\":31}]}"
+    }
+  ],
+  "start": {
+    "program": "program/ollama.exe",
+    "arguments": [
+      "serve"
+    ],
+    "variables": [
+      {
+        "name": "OLLAMA_HOST",
+        "value": "127.0.0.1:11434"
+      },
+      {
+        "name": "OLLAMA_MODELS",
+        "value": "{folder}/models"
+      },
+      {
+        "name": "OLLAMA_NO_CLOUD",
+        "value": "1"
+      },
+      {
+        "name": "USERPROFILE",
+        "value": "{folder}/home"
+      }
+    ]
+  },
+  "sourceUrl": "https://docs.ollama.com/windows#standalone-cli",
   "checkedOn": "2026-12-24"
 }

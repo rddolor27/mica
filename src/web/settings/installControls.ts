@@ -46,7 +46,9 @@ export function createInstallControls(
             amount,
             createElement('p', {
               className: 'quiet',
-              textContent: 'You can close Settings. If you close Mica, you can continue later.',
+              textContent: installation.canPause
+                ? 'You can close Settings. If you close Mica, you can continue later.'
+                : 'You can close Settings. This part can take a few minutes.',
             }),
             problem,
           ],
@@ -81,7 +83,7 @@ export function createInstallControls(
   function askToInstall(): Question {
     const size = formatSize(installation.totalBytes);
     return createQuestion('Install', `Download ${size}`, 'install', [
-      createElement('p', { textContent: describePlan(installation) }),
+      createElement('p', { textContent: describePlan(label, installation) }),
       createElement('ul', {}, ...installation.downloads.map(createDownloadItem)),
       installation.alsoGets !== '' &&
         createElement('p', { textContent: `Then it gets ${installation.alsoGets}.` }),
@@ -152,14 +154,17 @@ export function createInstallControls(
   }
 }
 
-function describePlan({ opensInstaller, folder }: EngineInstallation): string {
-  return opensInstaller
-    ? 'Mica downloads the official installer, checks it and opens it. You finish in its own window. Then Mica deletes the installer.'
+function describePlan(
+  label: string,
+  { usesInstaller, folder }: EngineInstallation,
+): string {
+  return usesInstaller
+    ? `Mica downloads the official installer, checks it and runs it without a window. It installs ${label} for your Windows account. You can remove it later in the Windows settings, under Apps.`
     : `Mica downloads these files, checks them and keeps them in ${folder}.`;
 }
 
 function createDownloadItem(download: EngineDownload): HTMLElement {
-  const { what, sizeBytes, from, fileName, licence, licenceUrl } = download;
+  const { what, sizeBytes, from, name, licence, licenceUrl } = download;
   return createElement(
     'li',
     {},
@@ -167,7 +172,7 @@ function createDownloadItem(download: EngineDownload): HTMLElement {
     createElement(
       'span',
       { className: 'quiet' },
-      `${fileName}, ${formatSize(sizeBytes)} from ${from}. Licence: `,
+      `${name}, ${formatSize(sizeBytes)} from ${from}. Licence: `,
       createWebLink(licenceUrl, licence),
     ),
   );

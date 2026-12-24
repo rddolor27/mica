@@ -167,7 +167,7 @@ function createRowContent(engine: EngineInfo, runAction: RunAction) {
       case 'installed':
         return [createQuietText('Press Start to use it. It stops when you close Mica.')];
       case 'handedOver':
-        return [createQuietText(`Its installer has finished. Open ${label} from the Start menu.`)];
+        return [createQuietText(`Installed. Open ${label} from the Start menu.`)];
       default:
         return [createSteps('How to start it', { label, steps: stateText, websiteUrl })];
     }

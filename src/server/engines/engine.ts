@@ -34,6 +34,7 @@ export type RecipeFile = {
   licence: string;
   licenceUrl: string;
   unpack?: { topFolders: number };
+  place?: string;
 };
 
 export type RecipeCommand = {
@@ -47,8 +48,10 @@ export type InstallRecipe = {
   platform: string;
   arch: string;
   files: RecipeFile[];
+  notes?: { place: string; text: string }[];
   prepare?: RecipeCommand & { what: string };
   start?: RecipeCommand;
+  silentInstall?: { arguments: string[] };
   sourceUrl: string;
   checkedOn: string;
 };

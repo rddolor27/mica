@@ -23,7 +23,7 @@ export type InstallationState =
 export type EngineDownload = {
   what: string;
   from: string;
-  fileName: string;
+  name: string;
   sizeBytes: number;
   licence: string;
   licenceUrl: string;
@@ -38,7 +38,7 @@ export type EngineInstallation = {
   alsoGets: string;
   doneBytes: number;
   totalBytes: number;
-  opensInstaller: boolean;
+  usesInstaller: boolean;
   folder: string;
 };
 

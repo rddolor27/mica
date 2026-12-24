@@ -1,11 +1,12 @@
 import { join } from 'node:path';
 import type {
   EngineAction,
+  EngineDownload,
   EngineInstallation,
   InstallationState,
 } from '../../../shared/engines.ts';
 import type { CommandResult } from '../../requirementsFlow.ts';
-import type { Engine, InstallRecipe } from '../engine.ts';
+import type { Engine, RecipeFile } from '../engine.ts';
 import { readFileName, readHost } from './downloadFile.ts';
 import { EngineInstaller, type InstallProgress } from './engineInstaller.ts';
 import { EngineStarter } from './engineStarter.ts';
@@ -42,18 +43,11 @@ export class EngineKeeper {
       step: progress.step,
       canPause: progress.canPause,
       problem: state === 'installed' ? this.#starter.readProblem(folder) : progress.problem,
-      downloads: progress.missingFiles.map((file) => ({
-        what: file.what,
-        from: readHost(file),
-        fileName: readFileName(file),
-        sizeBytes: file.sizeBytes,
-        licence: file.licence,
-        licenceUrl: file.licenceUrl,
-      })),
+      downloads: listDownloads(progress.missingFiles),
       alsoGets: recipe.prepare?.what ?? '',
       doneBytes: progress.doneBytes,
-      totalBytes: sumSizes(recipe),
-      opensInstaller: recipe.start === undefined,
+      totalBytes: sumSizes(recipe.files),
+      usesInstaller: recipe.silentInstall !== undefined,
       folder,
     };
   }
@@ -100,6 +94,23 @@ function isFitting(action: EngineAction, { state, canPause }: EngineInstallation
   return FITTING_STATES[action].includes(state) && (action !== 'pause' || canPause);
 }
 
-function sumSizes({ files }: InstallRecipe): number {
+function listDownloads(files: RecipeFile[]): EngineDownload[] {
+  const findParts = (file: RecipeFile) => files.filter(({ what }) => what === file.what);
+  return files
+    .filter((file) => findParts(file)[0] === file)
+    .map((file) => {
+      const parts = findParts(file);
+      return {
+        what: file.what,
+        from: readHost(file),
+        name: parts.length === 1 ? readFileName(file) : `${parts.length} files`,
+        sizeBytes: sumSizes(parts),
+        licence: file.licence,
+        licenceUrl: file.licenceUrl,
+      };
+    });
+}
+
+function sumSizes(files: RecipeFile[]): number {
   return files.reduce((sum, { sizeBytes }) => sum + sizeBytes, 0);
 }

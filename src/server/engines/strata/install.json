@@ -12,6 +12,11 @@
       "licenceUrl": "https://github.com/Niko1221/Strata/blob/main/LICENSE"
     }
   ],
-  "sourceUrl": "https://github.com/Niko1221/Strata/blob/main/docs/INSTALL.md",
+  "silentInstall": {
+    "arguments": [
+      "/S"
+    ]
+  },
+  "sourceUrl": "https://github.com/Niko1221/Strata/blob/v0.2.41/app/desktop/src-tauri/nsis/installer.nsi",
   "checkedOn": "2026-12-24"
 }
