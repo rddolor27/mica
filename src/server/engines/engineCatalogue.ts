@@ -6,8 +6,8 @@ import type {
   EngineCatalogue,
   EngineConnection,
   EngineFacts,
-  EngineLimits,
   InstallRecipe,
+  ModelOffer,
 } from './engine.ts';
 import { llamaCpp } from './llama-cpp/llamaCpp.ts';
 import { lmStudio } from './lm-studio/lmStudio.ts';
@@ -61,7 +61,7 @@ const factsSchema: JsonSchema = {
     needs: text,
     howToStart: text,
     howToTurnOffKey: text,
-    sleepsAfterMinutes: { type: 'integer', minimum: 1 },
+    isBuiltIn: { type: 'boolean' },
     websiteUrl: text,
     sourceUrl: text,
     checkedOn: text,
@@ -97,6 +97,9 @@ const commandProperties: Record<string, JsonSchema> = {
   pathFolders: textList,
 };
 
+const sizeBytes: JsonSchema = { type: 'integer', minimum: 1 };
+const sha256: JsonSchema = { type: 'string', minLength: 64, maxLength: 64 };
+
 const recipeSchema: JsonSchema = {
   type: 'object',
   properties: {
@@ -111,8 +114,8 @@ const recipeSchema: JsonSchema = {
           id: text,
           what: text,
           url: text,
-          sizeBytes: { type: 'integer', minimum: 1 },
-          sha256: { type: 'string', minLength: 64, maxLength: 64 },
+          sizeBytes,
+          sha256,
           licence: text,
           licenceUrl: text,
           unpack: {
@@ -171,20 +174,78 @@ const recipeSchema: JsonSchema = {
   additionalProperties: false,
 };
 
+const moreModelsSchema: JsonSchema = {
+  type: 'object',
+  properties: {
+    models: {
+      type: 'array',
+      minItems: 1,
+      items: {
+        type: 'object',
+        properties: {
+          name: text,
+          label: text,
+          maker: text,
+          strength: text,
+          files: {
+            type: 'array',
+            minItems: 1,
+            items: {
+              type: 'object',
+              properties: { url: text, sizeBytes, sha256 },
+              required: ['sizeBytes', 'sha256'],
+              additionalProperties: false,
+            },
+          },
+          licence: text,
+          licenceUrl: text,
+          pageUrl: text,
+          neededCardMb: { type: 'integer', minimum: 1 },
+        },
+        required: [
+          'name',
+          'label',
+          'maker',
+          'strength',
+          'files',
+          'licence',
+          'licenceUrl',
+          'pageUrl',
+          'neededCardMb',
+        ],
+        additionalProperties: false,
+      },
+    },
+    memoryRule: text,
+    sourceUrl: text,
+    checkedOn: text,
+  },
+  required: ['models', 'memoryRule', 'sourceUrl', 'checkedOn'],
+  additionalProperties: false,
+};
+
 const limitsSchema: JsonSchema = {
   type: 'object',
-  properties: { minContextTokens: { type: 'integer' }, maxOutputTokens: { type: 'integer' } },
-  required: ['minContextTokens', 'maxOutputTokens'],
+  properties: {
+    minContextTokens: { type: 'integer' },
+    maxOutputTokens: { type: 'integer' },
+    sleepsAfterMinutes: { type: 'integer', minimum: 1 },
+  },
+  required: ['minContextTokens', 'maxOutputTokens', 'sleepsAfterMinutes'],
   additionalProperties: false,
 };
 
 export function loadEngineCatalogue(): EngineCatalogue {
   const folder = import.meta.dirname;
-  const limits = readChecked(join(folder, 'limits.json'), limitsSchema) as EngineLimits;
+  const limits = readChecked(join(folder, 'limits.json'), limitsSchema) as Omit<
+    EngineCatalogue,
+    'engines'
+  >;
   const engines = Object.entries(CONNECTIONS).map(([id, connection]) => ({
     id,
     ...readFacts(join(folder, id, 'engine.json')),
     recipe: readRecipeForThisComputer(join(folder, id, 'install.json')),
+    moreModels: readMoreModels(join(folder, id, 'more-models.json'), connection),
     ...connection,
   }));
   return { ...limits, engines };
@@ -202,9 +263,20 @@ function readFacts(filePath: string): EngineFacts {
 function readRecipeForThisComputer(filePath: string): InstallRecipe | null {
   if (!existsSync(filePath)) return null;
   const recipe = readChecked(filePath, recipeSchema) as InstallRecipe;
-  const unsafeFile = recipe.files.find(({ url }) => !url.startsWith('https://'));
-  if (unsafeFile) throw new Error(`${filePath}: ${unsafeFile.id} needs an https address`);
+  requireSafeAddresses(filePath, recipe.files);
   return recipe.platform === process.platform && recipe.arch === process.arch ? recipe : null;
+}
+
+function readMoreModels(filePath: string, { modelStore }: EngineConnection): ModelOffer[] {
+  if (!existsSync(filePath)) return [];
+  const { models } = readChecked(filePath, moreModelsSchema) as { models: ModelOffer[] };
+  if (!modelStore) requireSafeAddresses(filePath, models.flatMap(({ files }) => files));
+  return models;
+}
+
+function requireSafeAddresses(filePath: string, files: { url?: string; sha256: string }[]): void {
+  const unsafeFile = files.find(({ url }) => !url?.startsWith('https://'));
+  if (unsafeFile) throw new Error(`${filePath}: ${unsafeFile.sha256} needs an https address`);
 }
 
 function readChecked(filePath: string, schema: JsonSchema): unknown {

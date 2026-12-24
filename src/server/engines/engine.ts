@@ -20,7 +20,7 @@ export type EngineFacts = {
   needs: string;
   howToStart: string;
   howToTurnOffKey?: string;
-  sleepsAfterMinutes?: number;
+  isBuiltIn?: boolean;
   websiteUrl: string;
   sourceUrl: string;
   checkedOn: string;
@@ -58,6 +58,20 @@ export type InstallRecipe = {
   checkedOn: string;
 };
 
+export type ModelFile = { url?: string; sizeBytes: number; sha256: string };
+
+export type ModelOffer = {
+  name: string;
+  label: string;
+  maker: string;
+  strength: string;
+  files: ModelFile[];
+  licence: string;
+  licenceUrl: string;
+  pageUrl: string;
+  neededCardMb: number;
+};
+
 export type EngineLimits = { minContextTokens: number; maxOutputTokens: number };
 
 export type ServedModel = {
@@ -71,12 +85,29 @@ export type ServedModel = {
 
 export type ModelListReading = ServedModel[] | 'starting' | 'asksForKey' | null;
 
+export type ModelStore = {
+  listModels(engineFolder: string): string[];
+  download(
+    engine: Engine,
+    offer: ModelOffer,
+    showDoneBytes: (doneBytes: number) => void,
+    signal: AbortSignal,
+  ): Promise<string | null>;
+  remove(engine: Engine, modelName: string, signal: AbortSignal): Promise<string | null>;
+};
+
 export type EngineConnection = {
   modelListPath: string;
   readModelList(response: LocalResponse, address: string): ModelListReading;
   createProvider(engine: Engine, detector: EngineDetector, limits: EngineLimits): ModelProvider;
+  modelStore?: ModelStore;
 };
 
-export type Engine = { id: string; recipe: InstallRecipe | null } & EngineFacts & EngineConnection;
+export type Engine = {
+  id: string;
+  recipe: InstallRecipe | null;
+  moreModels: ModelOffer[];
+} & EngineFacts &
+  EngineConnection;
 
-export type EngineCatalogue = EngineLimits & { engines: Engine[] };
+export type EngineCatalogue = EngineLimits & { sleepsAfterMinutes: number; engines: Engine[] };

@@ -1,15 +1,23 @@
 import type {
   ComputerInfo,
-  EngineAction,
   EngineInfo,
   EngineState,
   GraphicsCard,
   InstallationState,
 } from '../../shared/engines.ts';
 import { countOf, createElement } from '../dom.ts';
-import { type ConnectionState, createConnectionRow, createSteps } from './connectionRow.ts';
+import {
+  type CheckParts,
+  type ConnectionState,
+  createCheckParts,
+  createConnectionRow,
+  createSteps,
+} from './connectionRow.ts';
 import { createInstallControls, type RunAction } from './installControls.ts';
-import { fetchEngines, requestEngineAction } from './settingsRequests.ts';
+import { createLiveElement, type LiveContent } from './liveElement.ts';
+import { createMoreModels, type MoreModels, type RunModelAction } from './moreModels.ts';
+import { fetchEngines, requestEngineAction, requestModelAction } from './settingsRequests.ts';
+import type { Reply } from '../requests.ts';
 
 const REFRESH_DELAY_MS = 1000;
 
@@ -25,7 +33,6 @@ const STATES: Record<EngineState, ConnectionState> = {
 const INSTALLATION_STATES: Partial<Record<InstallationState, ConnectionState>> = {
   installing: { look: 'waiting', label: 'Installing' },
   paused: { look: 'off', label: 'Not finished' },
-  installed: { look: 'off', label: 'Installed' },
 };
 
 const gigabyteFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
@@ -48,8 +55,10 @@ export function createComputerFacts(computer: ComputerInfo): HTMLElement {
 
 export function createEngineList(
   firstEngines: EngineInfo[],
+  { graphicsCards }: ComputerInfo,
   showNewModels: () => Promise<void>,
 ): HTMLElement {
+  const biggestCardMb = Math.max(0, ...graphicsCards.map(({ memoryMb }) => memoryMb));
   let engines = firstEngines;
   let isWatching = false;
   const usable = engines.filter(({ state }) => state !== 'cannotRunHere');
@@ -57,7 +66,15 @@ export function createEngineList(
   const rows = new Map(
     usable
       .toSorted((a, b) => rankEngine(a) - rankEngine(b))
-      .map((engine) => [engine.id, createEngineRow(engine, (action) => act(engine.id, action))]),
+      .map((engine) => [
+        engine.id,
+        createEngineRow(
+          engine,
+          biggestCardMb,
+          (action) => act(requestEngineAction(engine.id, action)),
+          (modelName, action) => act(requestModelAction(engine.id, modelName, action)),
+        ),
+      ]),
   );
   const element = createElement(
     'div',
@@ -75,8 +92,8 @@ export function createEngineList(
   void watchChanges();
   return element;
 
-  async function act(engineId: string, action: EngineAction): Promise<string | null> {
-    const reply = await requestEngineAction(engineId, action);
+  async function act(request: Promise<Reply<unknown>>): Promise<string | null> {
+    const reply = await request;
     await refresh();
     void watchChanges();
     return reply.ok ? null : reply.message;
@@ -103,8 +120,9 @@ export function createEngineList(
   }
 }
 
-function isChanging({ state, installation }: EngineInfo): boolean {
+function isChanging({ state, installation, moreModels }: EngineInfo): boolean {
   return (
+    moreModels.some((model) => model.state === 'installing') ||
     state === 'starting' ||
     state === 'ready' ||
     installation?.state === 'installing' ||
@@ -115,55 +133,66 @@ function isChanging({ state, installation }: EngineInfo): boolean {
 function describeModels(engines: EngineInfo[]): string {
   return engines
     .filter(({ state }) => state === 'running' || state === 'ready')
-    .map(({ stateText }) => stateText)
+    .flatMap((engine) => [engine.stateText, ...listAddedModels(engine)])
     .join('\n');
 }
 
-function rankEngine({ state, isMadeForThisComputer, startsByItself }: EngineInfo): number {
-  if (startsByItself) return 0;
+function listAddedModels({ moreModels }: EngineInfo): string[] {
+  return moreModels.filter(({ state }) => state === 'installed').map(({ name }) => name);
+}
+
+function rankEngine({ state, isMadeForThisComputer, isBuiltIn }: EngineInfo): number {
+  if (isBuiltIn) return 0;
   if (state !== 'notRunning') return 1;
   return isMadeForThisComputer ? 2 : 3;
 }
 
 type EngineRow = { element: HTMLElement; show(engine: EngineInfo): void };
 
-function createEngineRow(firstEngine: EngineInfo, runAction: RunAction): EngineRow {
-  let shownText = leaveOutProgress(firstEngine);
-  let content = createRowContent(firstEngine, runAction);
+function createEngineRow(
+  firstEngine: EngineInfo,
+  biggestCardMb: number,
+  runAction: RunAction,
+  runModelAction: RunModelAction,
+): EngineRow {
+  const { label, moreModels: firstModels } = firstEngine;
+  const moreModels = createMoreModels(label, firstModels, biggestCardMb, runModelAction);
+  const check = createCheckParts(firstEngine);
+  const row = createLiveElement(
+    firstEngine,
+    (engine) => createRowContent(engine, check, moreModels, runAction),
+    (engine) => ({ ...engine, moreModels: listAddedModels(engine) }),
+  );
   return {
-    element: content.element,
+    element: row.element,
     show(engine) {
-      const newText = leaveOutProgress(engine);
-      if (engine.installation && newText === shownText) {
-        content.controls?.showProgress(engine.installation);
-      }
-      if (newText === shownText) return;
-      const hadFocus = content.element.contains(document.activeElement);
-      const newContent = createRowContent(engine, runAction);
-      content.element.replaceWith(newContent.element);
-      content = newContent;
-      shownText = newText;
-      if (hadFocus) content.element.querySelector('button')?.focus();
+      row.show(engine);
+      moreModels.show(engine.moreModels);
     },
   };
 }
 
-function leaveOutProgress(engine: EngineInfo): string {
-  return JSON.stringify(engine, (name, value) => (name === 'doneBytes' ? undefined : value));
-}
-
-function createRowContent(engine: EngineInfo, runAction: RunAction) {
+function createRowContent(
+  engine: EngineInfo,
+  check: CheckParts,
+  moreModels: MoreModels,
+  runAction: RunAction,
+): LiveContent<EngineInfo> {
   const { label, state, stateText, websiteUrl, installation } = engine;
   const controls = installation && createInstallControls(engine, installation, runAction);
   const installationLook = installation && INSTALLATION_STATES[installation.state];
   const element = createConnectionRow(
-    { ...engine, buttons: controls?.buttons },
+    { ...engine, buttons: controls?.buttons, check },
     state === 'notRunning' && installationLook ? installationLook : STATES[state],
     createStrength(engine),
     ...describeState(),
     ...(controls?.details ?? []),
+    moreModels.element,
   );
-  return { element, controls };
+  return {
+    element,
+    showProgress: (shown) => shown.installation && controls?.showProgress(shown.installation),
+  };
 
   function describeState(): HTMLElement[] {
     if (state !== 'notRunning') return [createQuietText(stateText)];
@@ -171,12 +200,10 @@ function createRowContent(engine: EngineInfo, runAction: RunAction) {
       case 'installing':
       case 'paused':
         return [];
-      case 'installed':
-        return [createQuietText('Press Start to use it. It stops when you close Mica.')];
       case 'handedOver':
         return [createQuietText(`Installed. Open ${label} from the Start menu.`)];
       default:
-        return engine.startsByItself
+        return engine.isBuiltIn
           ? []
           : [createSteps('How to start it', { label, steps: stateText, websiteUrl })];
     }

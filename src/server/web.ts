@@ -9,7 +9,7 @@ import type {
   HarnessEvent,
 } from '../shared/events.ts';
 import { MAX_PROJECT_NAME_LENGTH } from '../shared/projects.ts';
-import type { EngineAction } from '../shared/engines.ts';
+import type { EngineAction, ModelAction } from '../shared/engines.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
@@ -261,9 +261,20 @@ const engineActionSchema: ObjectSchema = {
   type: 'object',
   properties: {
     engineId: { type: 'string', minLength: 1, maxLength: 40 },
-    action: { type: 'string', enum: ['install', 'pause', 'start', 'stop', 'remove'] },
+    action: { type: 'string', enum: ['install', 'pause', 'stop', 'remove'] },
   },
   required: ['engineId', 'action'],
+  additionalProperties: false,
+};
+
+const modelActionSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    engineId: { type: 'string', minLength: 1, maxLength: 40 },
+    modelName: { type: 'string', minLength: 1, maxLength: 100 },
+    action: { type: 'string', enum: ['install', 'pause', 'remove'] },
+  },
+  required: ['engineId', 'modelName', 'action'],
   additionalProperties: false,
 };
 
@@ -413,6 +424,20 @@ function createAppCommands({
         async run(body) {
           const { engineId, action } = body as { engineId: string; action: EngineAction };
           return toWebReply(await engineDetector.run(engineId, action));
+        },
+      },
+    ],
+    [
+      '/api/model-action',
+      {
+        schema: modelActionSchema,
+        async run(body) {
+          const { engineId, modelName, action } = body as {
+            engineId: string;
+            modelName: string;
+            action: ModelAction;
+          };
+          return toWebReply(await engineDetector.runModelAction(engineId, modelName, action));
         },
       },
     ],

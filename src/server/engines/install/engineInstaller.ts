@@ -6,6 +6,7 @@ import { cleanErrorDetail } from '../../providers/shared/answerParts.ts';
 import { findSystemProgram, readPassedVariables, runToEnd } from '../../programs.ts';
 import type { InstallRecipe, RecipeFile } from '../engine.ts';
 import { downloadFile, findDownloadDamage, findPlace, readSizeBytes } from './downloadFile.ts';
+import { type DownloadJob, DownloadJobs } from './downloadJobs.ts';
 import type { FolderBin } from './folderBin.ts';
 import { hasFile, readInstallRecord, saveInstallRecord } from './installRecord.ts';
 import { describeCommand } from './recipeCommand.ts';
@@ -13,12 +14,7 @@ import { describeCommand } from './recipeCommand.ts';
 const DOWNLOADS_FOLDER = 'downloads';
 const SPARE_DISK_BYTES = 3_000_000_000;
 
-type InstallJob = {
-  stopper: AbortController;
-  step: string;
-  canPause: boolean;
-  ending: Promise<void>;
-};
+export type InstallPlan = Pick<InstallRecipe, 'files' | 'notes' | 'prepare' | 'silentInstall'>;
 
 export type InstallProgress = {
   isWorking: boolean;
@@ -32,8 +28,7 @@ export type InstallProgress = {
 };
 
 export class EngineInstaller {
-  readonly #jobs = new Map<string, InstallJob>();
-  readonly #problems = new Map<string, string>();
+  readonly #jobs = new DownloadJobs();
   readonly #handedOver = new Set<string>();
   readonly #bin: FolderBin;
 
@@ -41,11 +36,11 @@ export class EngineInstaller {
     this.#bin = bin;
   }
 
-  readProgress(recipe: InstallRecipe, engineFolder: string): InstallProgress {
-    const job = this.#jobs.get(engineFolder);
+  readProgress(plan: InstallPlan, engineFolder: string): InstallProgress {
+    const job = this.#jobs.find(engineFolder);
     const record = readInstallRecord(engineFolder);
-    const missingFiles = recipe.files.filter((file) => !hasFile(record, file));
-    const doneBytes = recipe.files
+    const missingFiles = plan.files.filter((file) => !hasFile(record, file));
+    const doneBytes = plan.files
       .map((file) =>
         missingFiles.includes(file)
           ? readSizeBytes(findDownloadPath(engineFolder, file))
@@ -55,74 +50,55 @@ export class EngineInstaller {
     return {
       isWorking: job !== undefined,
       isComplete:
-        recipe.start !== undefined &&
+        plan.silentInstall === undefined &&
         missingFiles.length === 0 &&
-        (recipe.prepare === undefined || record.isPrepared),
+        (plan.prepare === undefined || record.isPrepared),
       isHandedOver: this.#handedOver.has(engineFolder),
       step: job?.step ?? '',
       canPause: job?.canPause ?? false,
-      problem: this.#problems.get(engineFolder) ?? '',
+      problem: this.#jobs.readProblem(engineFolder),
       missingFiles,
       doneBytes,
     };
   }
 
-  install(recipe: InstallRecipe, engineFolder: string): void {
-    this.#problems.delete(engineFolder);
+  install(plan: InstallPlan, engineFolder: string): void {
     this.#handedOver.delete(engineFolder);
-    const job: InstallJob = {
-      stopper: new AbortController(),
-      step: 'Starting',
-      canPause: true,
-      ending: Promise.resolve(),
-    };
-    this.#jobs.set(engineFolder, job);
-    job.ending = this.#installAll(recipe, engineFolder, job)
-      .catch((error: unknown) => {
-        if (job.stopper.signal.aborted) return null;
-        console.error(error);
-        return `It could not finish: ${error instanceof Error ? error.message : String(error)}`;
-      })
-      .then((problem) => {
-        this.#jobs.delete(engineFolder);
-        if (problem !== null) this.#problems.set(engineFolder, problem);
-      });
+    this.#jobs.start(engineFolder, (job) => this.#installAll(plan, engineFolder, job));
   }
 
-  async pause(engineFolder: string): Promise<void> {
-    const job = this.#jobs.get(engineFolder);
-    job?.stopper.abort();
-    await job?.ending;
+  pause(engineFolder: string): Promise<void> {
+    return this.#jobs.pause(engineFolder);
   }
 
   async remove(engineFolder: string): Promise<string | null> {
-    this.#problems.delete(engineFolder);
+    this.#jobs.forgetProblem(engineFolder);
     const problem = await this.#bin.moveIn(engineFolder);
     if (problem !== null) return problem;
     const leftover = await this.#bin.empty();
-    if (leftover !== null) this.#problems.set(engineFolder, leftover);
+    if (leftover !== null) this.#jobs.setProblem(engineFolder, leftover);
     return null;
   }
 
   async #installAll(
-    recipe: InstallRecipe,
+    plan: InstallPlan,
     engineFolder: string,
-    job: InstallJob,
+    job: DownloadJob,
   ): Promise<string | null> {
-    const { missingFiles } = this.readProgress(recipe, engineFolder);
+    const { missingFiles } = this.readProgress(plan, engineFolder);
     await mkdir(join(engineFolder, DOWNLOADS_FOLDER), { recursive: true });
-    await saveNotes(recipe, engineFolder);
+    await saveNotes(plan, engineFolder);
     const problem =
       (await findSpaceProblem(engineFolder, missingFiles)) ??
       (await installFiles(missingFiles, engineFolder, job)) ??
-      (await prepare(recipe, engineFolder, job));
-    return problem ?? this.#runInstaller(recipe, engineFolder, job);
+      (await prepare(plan, engineFolder, job));
+    return problem ?? this.#runInstaller(plan, engineFolder, job);
   }
 
   async #runInstaller(
-    { files: [installer], silentInstall }: InstallRecipe,
+    { files: [installer], silentInstall }: InstallPlan,
     engineFolder: string,
-    job: InstallJob,
+    job: DownloadJob,
   ): Promise<string | null> {
     if (!installer || !silentInstall) return null;
     job.stopper.signal.throwIfAborted();
@@ -142,7 +118,7 @@ export class EngineInstaller {
 }
 
 async function saveNotes(
-  { notes = [] }: InstallRecipe,
+  { notes = [] }: InstallPlan,
   engineFolder: string,
 ): Promise<void> {
   for (const { place, text } of notes) {
@@ -155,7 +131,7 @@ async function saveNotes(
 async function installFiles(
   files: RecipeFile[],
   engineFolder: string,
-  job: InstallJob,
+  job: DownloadJob,
 ): Promise<string | null> {
   const { signal } = job.stopper;
   for (const file of files) {
@@ -207,19 +183,19 @@ async function placeFile(
 }
 
 async function prepare(
-  recipe: InstallRecipe,
+  { prepare: command }: InstallPlan,
   engineFolder: string,
-  job: InstallJob,
+  job: DownloadJob,
 ): Promise<string | null> {
   const record = readInstallRecord(engineFolder);
-  if (!recipe.prepare || record.isPrepared) return null;
-  job.step = `Getting ${recipe.prepare.what}`;
+  if (!command || record.isPrepared) return null;
+  job.step = `Getting ${command.what}`;
   const { exitCode, errorOutput } = await runToEnd(
-    describeCommand(recipe.prepare, engineFolder),
+    describeCommand(command, engineFolder),
     job.stopper.signal,
   );
   if (exitCode !== 0) {
-    return `It could not get ${recipe.prepare.what}. ${cleanErrorDetail(errorOutput.trim())}`;
+    return `It could not get ${command.what}. ${cleanErrorDetail(errorOutput.trim())}`;
   }
   saveInstallRecord(engineFolder, { ...record, isPrepared: true });
   return null;

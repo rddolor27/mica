@@ -5,18 +5,15 @@ import type {
   EngineInstallation,
 } from '../../shared/engines.ts';
 import { createElement, createWebLink } from '../dom.ts';
-
-const sizeFormat = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
+import { createDownloadParts, formatSize, type Progress, type Question } from './downloadParts.ts';
 
 export type RunAction = (action: EngineAction) => Promise<string | null>;
 
 export type InstallControls = {
   buttons: HTMLButtonElement[];
   details: HTMLElement[];
-  showProgress(installation: EngineInstallation): void;
+  showProgress(progress: Progress): void;
 };
-
-type Question = { element: HTMLElement; opener: HTMLButtonElement };
 
 export function createInstallControls(
   engine: EngineInfo,
@@ -24,14 +21,8 @@ export function createInstallControls(
   runAction: RunAction,
 ): InstallControls {
   const { label } = engine;
-  const problem = createElement('p', {
-    className: 'form-problem',
-    role: 'status',
-    textContent: installation.problem,
-  });
-  const meter = createElement('div', { className: 'hexagon-meter', role: 'progressbar' });
-  meter.ariaLabel = `Install ${label}`;
-  const amount = createElement('p', { className: 'quiet' });
+  const { problem, meter, amount, showProgress, createActionButton, createQuestion } =
+    createDownloadParts(label, installation.problem, runAction);
   showProgress(installation);
   return { ...choose(), showProgress };
 
@@ -56,9 +47,8 @@ export function createInstallControls(
       case 'started':
         return { buttons: [createActionButton('Stop', 'stop')], details: [problem] };
       case 'installed':
-        if (engine.state === 'ready') return showWith([], askToRemove());
-        return engine.state === 'notRunning'
-          ? showWith([createActionButton('Start', 'start')], askToRemove())
+        return engine.state === 'ready'
+          ? showWith([], askToRemove())
           : { buttons: [], details: [] };
       case 'paused':
         return showWith([createActionButton('Continue', 'install')], askToRemove(), meter, amount);
@@ -93,65 +83,16 @@ export function createInstallControls(
   }
 
   function askToRemove(): Question {
-    const size = formatSize(installation.doneBytes);
+    const addedModels = engine.moreModels.filter(({ doneBytes }) => doneBytes > 0);
+    const addedText = addedModels.map((model) => `, ${model.label}`).join('');
+    const size = formatSize(
+      [installation, ...addedModels].reduce((sum, { doneBytes }) => sum + doneBytes, 0),
+    );
     return createQuestion('Delete', `Delete ${size}`, 'remove', [
       createElement('p', {
-        textContent: `This deletes what Mica downloaded for ${label}: ${size}. You can install it again later.`,
+        textContent: `This deletes what Mica downloaded for ${label}${addedText}: ${size}. You can install it again later.`,
       }),
     ]);
-  }
-
-  function createQuestion(
-    openText: string,
-    yesText: string,
-    action: EngineAction,
-    content: (HTMLElement | false)[],
-  ): Question {
-    const opener = createButton(openText, () => {
-      element.hidden = !element.hidden;
-      if (!element.hidden) yesButton.focus();
-    });
-    const yesButton = createActionButton(yesText, action);
-    yesButton.classList.add('button-main');
-    const noButton = createButton('Cancel', () => {
-      element.hidden = true;
-      opener.focus();
-    });
-    const element = createElement(
-      'div',
-      { className: 'install-question', hidden: true },
-      ...content,
-      createElement('div', { className: 'button-row' }, yesButton, noButton),
-    );
-    return { element, opener };
-  }
-
-  function createActionButton(text: string, action: EngineAction): HTMLButtonElement {
-    const button = createButton(text, async () => {
-      if (button.ariaDisabled === 'true') return;
-      button.ariaDisabled = 'true';
-      problem.textContent = await runAction(action);
-      button.ariaDisabled = 'false';
-    });
-    return button;
-  }
-
-  function createButton(text: string, press: () => void): HTMLButtonElement {
-    const button = createElement('button', {
-      type: 'button',
-      className: 'button',
-      textContent: text,
-      ariaLabel: `${text}: ${label}`,
-    });
-    button.addEventListener('click', press);
-    return button;
-  }
-
-  function showProgress({ doneBytes, totalBytes }: EngineInstallation): void {
-    const percent = Math.floor((doneBytes / totalBytes) * 100);
-    meter.style.setProperty('--used-share', `${percent}%`);
-    meter.ariaValueNow = String(percent);
-    amount.textContent = `${formatSize(doneBytes)} of ${formatSize(totalBytes)}`;
   }
 }
 
@@ -177,10 +118,4 @@ function createDownloadItem(download: EngineDownload): HTMLElement {
       createWebLink(licenceUrl, licence),
     ),
   );
-}
-
-function formatSize(bytes: number): string {
-  return bytes >= 1e9
-    ? `${sizeFormat.format(bytes / 1e9)} GB`
-    : `${sizeFormat.format(Math.floor(bytes / 1e6))} MB`;
 }

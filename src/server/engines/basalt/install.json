@@ -39,7 +39,8 @@
       "sizeBytes": 18425226881,
       "sha256": "47b5c5a4fcabee663544a4a6b1f7551bfe780b4925b02b6f1cd0ff5ae8e2db9d",
       "licence": "Apache 2.0",
-      "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0"
+      "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "model": { "name": "gemma-4-26b", "minCardMb": 0, "minFreeCardMb": 0 }
     }
   ],
   "prepare": {
@@ -58,8 +59,8 @@
   "start": {
     "program": "program/bin/basalt.exe",
     "arguments": [
-      "serve", "model/Gemma-4-26B-A4B-it-NVFP4-F8.basalt",
-      "--alias", "gemma-4-26b",
+      "serve", "{modelFile}",
+      "--alias", "{modelName}",
       "--gpu", "0",
       "--kv", "fp8",
       "--max-context", "16384",

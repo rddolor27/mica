@@ -46,7 +46,7 @@ export async function findDownloadDamage(
   return `The file from ${readHost(file)} is not the one that Mica expects, so Mica deleted it. Nothing from it was opened. Try again, or use the official page.`;
 }
 
-export function readHost({ url }: RecipeFile): string {
+export function readHost({ url }: Pick<RecipeFile, 'url'>): string {
   return new URL(url).hostname;
 }
 
@@ -54,7 +54,7 @@ export function findPlace(file: RecipeFile): string {
   return file.place ?? join(file.id, readFileName(file));
 }
 
-export function readFileName({ url }: RecipeFile): string {
+export function readFileName({ url }: Pick<RecipeFile, 'url'>): string {
   return decodeURIComponent(new URL(url).pathname.split('/').at(-1) ?? '');
 }
 

@@ -18,6 +18,7 @@ export type ModelRequest = {
   tools: ToolDescription[];
   maxOutputTokens: number;
   signal: AbortSignal;
+  showEngineStart?(engineLabel: string, isStarting: boolean): void;
 };
 
 export type ModelErrorKind =

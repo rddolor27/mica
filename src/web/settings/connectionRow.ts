@@ -4,22 +4,26 @@ import type { Reply } from '../requests.ts';
 import { describeCheckCost } from './modelText.ts';
 import { requestConnectionCheck } from './settingsRequests.ts';
 
+export type CheckParts = { button: HTMLButtonElement; result: HTMLElement };
+
 type Connection = {
   id: string;
   label: string;
   logoAddress: string | null;
   canBeChecked: boolean;
   buttons?: HTMLButtonElement[];
+  check?: CheckParts;
 };
 
 export type ConnectionState = { look: 'ready' | 'waiting' | 'off'; label: string };
 
 export function createConnectionRow(
-  { id, label, logoAddress, canBeChecked, buttons = [] }: Connection,
+  connection: Connection,
   state: ConnectionState,
   ...details: HTMLElement[]
 ): HTMLLIElement {
-  const result = createElement('p', { className: 'check-result', role: 'status' });
+  const { label, logoAddress, canBeChecked, buttons = [] } = connection;
+  const { button, result } = connection.check ?? createCheckParts(connection);
   return createElement(
     'li',
     { className: 'connection', data: { look: state.look } },
@@ -46,7 +50,7 @@ export function createConnectionRow(
       'div',
       { className: 'connection-buttons' },
       ...buttons,
-      canBeChecked && createCheckButton(id, label, result),
+      canBeChecked && button,
     ),
   );
 }
@@ -68,7 +72,8 @@ export function createSteps(
   );
 }
 
-function createCheckButton(id: string, label: string, result: HTMLElement): HTMLButtonElement {
+export function createCheckParts({ id, label }: Pick<Connection, 'id' | 'label'>): CheckParts {
+  const result = createElement('p', { className: 'check-result', role: 'status' });
   const button = createElement('button', {
     type: 'button',
     className: 'button',
@@ -85,7 +90,7 @@ function createCheckButton(id: string, label: string, result: HTMLElement): HTML
     result.textContent = describeCheck(reply);
     button.ariaDisabled = 'false';
   });
-  return button;
+  return { button, result };
 }
 
 function describeCheck(reply: Reply<ConnectionCheck>): string {

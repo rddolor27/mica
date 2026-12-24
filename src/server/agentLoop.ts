@@ -166,9 +166,16 @@ async function requestModelTurn(
   }
 
   const turn = progress.turnCount + 1;
+  const showEngineStart = (engineLabel: string, isStarting: boolean) =>
+    appendRunEvent(
+      run,
+      isStarting
+        ? { type: 'engine.starting', data: { engineLabel } }
+        : { type: 'engine.started', data: { engineLabel, turn } },
+    );
   appendRunEvent(run, { type: 'model.requested', data: { turn, maxCostUsd } });
   try {
-    const reply = await run.provider.requestReply(request);
+    const reply = await run.provider.requestReply({ ...request, showEngineStart });
     if (!reply.ok) {
       const unconfirmedCostUsd = canFailedCallCost(reply.kind) ? maxCostUsd : 0;
       recordFailedCall(run, reply.message, unconfirmedCostUsd);

@@ -22,12 +22,14 @@ import type {
 } from '../engine.ts';
 import {
   describeLostConnection,
+  failAsNotDownloaded,
   failAsNotRunning,
   failAsTooLong,
   isContextFull,
 } from '../shared/localFailures.ts';
 import { postLocally, readBody, type LocalResponse } from '../shared/localHttp.ts';
 import { findUnusableReason, readTokenLimit, shortenModelName } from '../shared/servedModels.ts';
+import { ollamaModelStore } from './ollamaModelStore.ts';
 
 const LABEL = 'Ollama';
 const RETRY_DELAY_MS = 2000;
@@ -46,6 +48,7 @@ export const ollama: EngineConnection = {
   modelListPath: '/api/tags',
   readModelList: readDownloadedModels,
   createProvider: createOllamaProvider,
+  modelStore: ollamaModelStore,
 };
 
 function readDownloadedModels(response: LocalResponse): ModelListReading {
@@ -97,7 +100,7 @@ function createOllamaProvider(
       const downloadedModel = answer.models.find(
         ({ name }) => name === request.model.providerModelId,
       );
-      if (!downloadedModel) return failAsNotDownloaded(request.model);
+      if (!downloadedModel) return failAsNotDownloaded(engine, request.model.providerModelId);
       const unusableReason = findUnusableReason(downloadedModel, minContextTokens);
       if (unusableReason) return { ok: false, kind: 'notSetUp', message: unusableReason };
 
@@ -122,7 +125,7 @@ async function requestOnce(engine: Engine, request: ModelRequest): Promise<Model
   }
   return response.status === 200
     ? readReply(response.value, request.model)
-    : readFailure(response, request.model);
+    : readFailure(engine, response, request.model);
 }
 
 function buildChatRequest({ model, instructions, messages, tools, maxOutputTokens }: ModelRequest) {
@@ -229,14 +232,12 @@ function readUsage(answer: JsonRecord): Usage | null {
     : null;
 }
 
-function failAsNotDownloaded({ label, providerModelId }: ModelEntry): ModelFailure {
-  const command = `ollama pull ${providerModelId}`;
-  const message = `${label} is not downloaded yet. Open a terminal and run: ${command}. If Mica installed ${LABEL}, open the terminal in the folder data\\engines\\ollama\\program and run: .\\${command}`;
-  return { ok: false, kind: 'notSetUp', message };
-}
-
-function readFailure({ status, value }: LocalResponse, model: ModelEntry): ModelFailure {
-  if (status === 404) return failAsNotDownloaded(model);
+function readFailure(
+  engine: Engine,
+  { status, value }: LocalResponse,
+  model: ModelEntry,
+): ModelFailure {
+  if (status === 404) return failAsNotDownloaded(engine, model.providerModelId);
   const detail =
     isRecord(value) && typeof value.error === 'string' ? cleanErrorDetail(value.error) : '';
   if (/context (length|size)/i.test(detail)) {

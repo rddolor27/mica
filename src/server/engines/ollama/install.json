@@ -22,7 +22,8 @@
       "sha256": "20e436143017578687f7f848225cc6c6038126c84149192229c7dff6e4e0f427",
       "licence": "Apache 2.0",
       "licenceUrl": "https://ollama.com/library/granite4.2",
-      "place": "models/blobs/sha256-20e436143017578687f7f848225cc6c6038126c84149192229c7dff6e4e0f427"
+      "place": "models/blobs/sha256-20e436143017578687f7f848225cc6c6038126c84149192229c7dff6e4e0f427",
+      "model": { "name": "granite4.2:3b", "minCardMb": 0, "minFreeCardMb": 0 }
     },
     {
       "id": "model-facts",

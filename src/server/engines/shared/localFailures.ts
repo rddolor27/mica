@@ -2,11 +2,18 @@ import type { Usage } from '../../../shared/events.ts';
 import type { ModelFailure } from '../../model.ts';
 import type { Engine } from '../engine.ts';
 import { wasNothingListening } from './localHttp.ts';
+import { labelModel } from './servedModels.ts';
 
 const FULL_CONTEXT_SHARE = 0.99;
 
 export function failAsNotRunning({ label, howToStart }: Engine): ModelFailure {
   return { ok: false, kind: 'notSetUp', message: `${label} is not running. ${howToStart}` };
+}
+
+export function failAsNotDownloaded(engine: Engine, modelName: string): ModelFailure {
+  const { label } = engine;
+  const message = `${label} does not have ${labelModel(engine, modelName)} yet. Open Settings and download it under ${label}, or choose another model.`;
+  return { ok: false, kind: 'notSetUp', message };
 }
 
 export function describeKeyDemand({ label, howToTurnOffKey }: Engine): string {
@@ -20,7 +27,7 @@ export function failAsAskingForKey(engine: Engine): ModelFailure {
 
 export function describeLostConnection(engine: Engine, error: unknown): ModelFailure {
   if (wasNothingListening(error)) return failAsNotRunning(engine);
-  const message = `${engine.label} closed before it finished its answer. Check that it is running, then try again.`;
+  const message = `${engine.label} closed before it finished its answer. Open Settings to see what happened, then try again.`;
   return { ok: false, kind: 'noConnection', message };
 }
 

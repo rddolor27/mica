@@ -25,7 +25,9 @@ export function createProviders(
     createGeminiProvider(),
     createDeepSeekProvider(),
     ...harnesses.map((harness) => createHarnessProvider(harness, harnessDetector, planLimitBook)),
-    ...engines.map((engine) => engine.createProvider(engine, detector, limits)),
+    ...engines.map((engine) =>
+      detector.waker.startWhenNeeded(engine, engine.createProvider(engine, detector, limits)),
+    ),
     createFakeProvider(fakeScenario),
   ];
   return new Map(providers.map((provider) => [provider.id, provider]));

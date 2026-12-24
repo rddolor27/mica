@@ -279,6 +279,15 @@ function applyGoalChange(
       );
     }
 
+    case 'engine.starting':
+      return withRunState(goal, event.runId, () => ({
+        activity: 'resting',
+        detail: `Starting ${event.data.engineLabel}`,
+      }));
+
+    case 'engine.started':
+      return withRunState(goal, event.runId, (run) => describeModelWait(run, event.data.turn));
+
     case 'search.requested':
       return openModelCall(goal, event.runId, event.time, event.data.maxCostUsd);
 

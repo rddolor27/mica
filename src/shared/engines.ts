@@ -16,7 +16,9 @@ export type EngineState =
   | 'notRunning'
   | 'cannotRunHere';
 
-export type EngineAction = 'install' | 'pause' | 'start' | 'stop' | 'remove';
+export type EngineAction = 'install' | 'pause' | 'stop' | 'remove';
+
+export type ModelAction = 'install' | 'pause' | 'remove';
 
 export type InstallationState =
   | 'notInstalled'
@@ -48,6 +50,28 @@ export type EngineInstallation = {
   folder: string;
 };
 
+export type OfferedModelState = 'notInstalled' | 'installing' | 'paused' | 'installed';
+
+export type OfferedModel = {
+  name: string;
+  label: string;
+  maker: string;
+  strength: string;
+  fileName: string;
+  from: string;
+  licence: string;
+  licenceUrl: string;
+  pageUrl: string;
+  neededCardMb: number;
+  fit: 'fits' | 'tooBig' | 'unknown';
+  state: OfferedModelState;
+  step: string;
+  problem: string;
+  canBeRemoved: boolean;
+  doneBytes: number;
+  totalBytes: number;
+};
+
 export type EngineInfo = {
   id: string;
   label: string;
@@ -55,9 +79,10 @@ export type EngineInfo = {
   strength: string;
   websiteUrl: string;
   isMadeForThisComputer: boolean;
-  startsByItself: boolean;
+  isBuiltIn: boolean;
   state: EngineState;
   stateText: string;
   canBeChecked: boolean;
   installation: EngineInstallation | null;
+  moreModels: OfferedModel[];
 };

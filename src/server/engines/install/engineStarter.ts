@@ -39,7 +39,7 @@ export class EngineStarter {
     this.#starting.delete(folder);
     if (isTaken) {
       const { port } = new URL(address);
-      this.#problems.set(folder, `Another program already uses port ${port}. Close it, then start again.`);
+      this.#problems.set(folder, `Another program already uses port ${port}. Close it, then try again.`);
       return;
     }
     const child = startProgram(program);

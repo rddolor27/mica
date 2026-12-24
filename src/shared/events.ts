@@ -156,6 +156,8 @@ export type EventDataByType = {
   };
   'run.waiting': { message: string };
   'model.requested': { turn: number; maxCostUsd?: number };
+  'engine.starting': { engineLabel: string };
+  'engine.started': { engineLabel: string; turn: number };
   'model.responded': {
     message: AssistantMessage;
     endState: EndState;

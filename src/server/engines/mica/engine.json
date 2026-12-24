@@ -2,10 +2,10 @@
   "label": "Mica Engine",
   "address": "http://127.0.0.1:9941",
   "runsOn": [{ "platform": "win32", "arch": "x64" }],
-  "strength": "Mica's own engine, built on llama.cpp. It starts by itself when an agent needs it, takes the model that fits the free memory of your graphics card, and sleeps after 5 minutes without work.",
+  "strength": "Mica's own engine, built on llama.cpp. By itself it takes the model that fits the free memory of your graphics card. You can also add other models.",
   "needs": "Windows on a normal processor (x64).",
   "howToStart": "Open Settings and press Install next to Mica Engine.",
-  "sleepsAfterMinutes": 5,
+  "isBuiltIn": true,
   "websiteUrl": "https://github.com/ggml-org/llama.cpp/releases",
   "sourceUrl": "https://github.com/ggml-org/llama.cpp/blob/b13683/tools/server/README.md",
   "checkedOn": "2026-12-24"

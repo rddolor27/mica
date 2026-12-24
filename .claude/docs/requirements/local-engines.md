@@ -14,8 +14,8 @@ An engine is a program that runs a model on this computer. The app knows the top
 | 2 | Who finds out what this computer can run? | The app. It reads the system, the processor, the graphics card and its driver | Owner |
 | 3 | What happens with an engine for another kind of computer? | It stays visible but turned off, for example a Mac engine on Windows | Owner |
 | 4 | Who chooses the engine? | The owner, for each role, in Settings | Owner |
-| 5 | Does the app install or start an engine? | Yes, when the owner presses Install and says yes (changed on 24 December 2026). See `install-engines.md` | Owner |
-| 6 | Which models can be chosen? | The ones that a running engine offers. The app asks the engine | Assumed |
+| 5 | Does the app install or start an engine? | Yes. It installs one when the owner presses Install and says yes. An engine that it installed starts by itself when an agent needs it (changed on 25 December 2026). See `install-engines.md` | Owner |
+| 6 | Which models can be chosen? | The ones that a running engine offers, and the ones that Mica installed, also while their engine sleeps | Assumed |
 | 7 | When does the app check? | Each time Settings opens, and before each request to an engine | Assumed |
 | 8 | What if the engine now has another model than the chosen one? | The work pauses with a clear message. The app never uses another model silently | Assumed |
 | 9 | Which real engine comes first? | Ollama with Granite 4.2 3B, installed on 23 December 2026 | Owner |
@@ -42,7 +42,7 @@ Left out: Apple's MLX server, because it doesn't tell its name or its text limit
 Checked on 23 December 2026. Ollama 0.40.25 and the llama.cpp server that comes with it were checked for real. The others were not installed. For Basalt and Strata, a whole idea ran against a pretend engine that follows their source code. For LM Studio, it follows the official documents and user reports.
 
 - [x] Settings shows this computer: system, processor, memory, graphics card and its free memory.
-- [x] Every engine is in one of five states: running, starting, asks for a key, not running, or can't run here with what it needs.
+- [x] Every engine is in one of six states: running, ready, starting, asks for a key, not running, or can't run here with what it needs. "Ready" is an installed engine that starts when it is needed.
 - [x] On this Windows computer, the engines that need a Mac or Linux are turned off.
 - [x] An engine made for this kind of graphics card is marked.
 - [x] When an engine starts, its models can be chosen without a restart of the app.

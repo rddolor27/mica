@@ -1,0 +1,109 @@
+{
+  "models": [
+    {
+      "name": "granite4.2:3b",
+      "label": "Granite 4.2 3B",
+      "maker": "IBM",
+      "strength": "Small and quick. It can miss details in a long idea.",
+      "files": [
+        { "sizeBytes": 417, "sha256": "0946fa72593248201cedb81b487d08408461bb8b5a1a7d4c32ddb23e7a0f66cd" },
+        { "sizeBytes": 2244012160, "sha256": "20e436143017578687f7f848225cc6c6038126c84149192229c7dff6e4e0f427" },
+        { "sizeBytes": 11357, "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd" },
+        { "sizeBytes": 31, "sha256": "02897ca0d6a33881b1581b775af2884e9eed3ea9b7db8141e0dc0ef2e707fd18" }
+      ],
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "pageUrl": "https://ollama.com/library/granite4.2:3b",
+      "neededCardMb": 5000
+    },
+    {
+      "name": "qwen3.5:4b",
+      "label": "Qwen3.5 4B",
+      "maker": "Qwen",
+      "strength": "Small, so it leaves room on the graphics card for other programs.",
+      "files": [
+        { "sizeBytes": 177, "sha256": "788a4d94bc3f431ac0cd067005be4b838a09330427962952420b05d10ecf84db" },
+        { "sizeBytes": 675569120, "sha256": "e56a899b1540860385465756dd308c84417410b94dbc1c380adffd20a921ca60" },
+        { "sizeBytes": 2648593216, "sha256": "a9d0a3e1d8c91732a3812becd31f8d4a8ff57414903f226306069f0437e2ac50" },
+        { "sizeBytes": 13, "sha256": "b507b9c2f6ca642bffcd06665ea7c91f235fd32daeefdf875a0f938db05fb315" },
+        { "sizeBytes": 11343, "sha256": "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32" },
+        { "sizeBytes": 65, "sha256": "9371364b27a52acac9d87f88bd93c9db1174d8d6ec57f6888925cdc1788871ff" }
+      ],
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "pageUrl": "https://ollama.com/library/qwen3.5:4b",
+      "neededCardMb": 5200
+    },
+    {
+      "name": "gemma4:e4b-it-qat",
+      "label": "Gemma 4 E4B",
+      "maker": "Google",
+      "strength": "Google made it for small devices. It can use tools.",
+      "files": [
+        { "sizeBytes": 545, "sha256": "e3b14aa7ca020ed9ee88743916be4c028cc010b775d90487cd05a462f6b041ac" },
+        { "sizeBytes": 991551904, "sha256": "c6398448d84a4836fdedf58f9775979e69ae0cc4dfdf4d697b5597693a555b12" },
+        { "sizeBytes": 5154939136, "sha256": "e8b6a059ba86947a44ace84d6e5679795bc41862c25c30513142588f0e9dba1d" },
+        { "sizeBytes": 10174, "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594" },
+        { "sizeBytes": 42, "sha256": "56380ca2ab89f1f68c283f4d50863c0bcab52ae3f1b9a88e4ab5617b176f71a3" }
+      ],
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://ai.google.dev/gemma/docs/gemma_4_license",
+      "pageUrl": "https://ollama.com/library/gemma4:e4b-it-qat",
+      "neededCardMb": 7700
+    },
+    {
+      "name": "qwen3.5:9b",
+      "label": "Qwen3.5 9B",
+      "maker": "Qwen",
+      "strength": "Bigger than the 4B, so it should understand more.",
+      "files": [
+        { "sizeBytes": 177, "sha256": "08f9698c1116d2ba3d2c1751f6e98919823e13bb28ff5eb7451c7bc9b40907c5" },
+        { "sizeBytes": 921704832, "sha256": "f836f08f921193f4d6b6a6952dba0a6fb116759d26a757bcb395d570d73976ca" },
+        { "sizeBytes": 5629109120, "sha256": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d" },
+        { "sizeBytes": 13, "sha256": "b507b9c2f6ca642bffcd06665ea7c91f235fd32daeefdf875a0f938db05fb315" },
+        { "sizeBytes": 11343, "sha256": "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32" },
+        { "sizeBytes": 65, "sha256": "9371364b27a52acac9d87f88bd93c9db1174d8d6ec57f6888925cdc1788871ff" }
+      ],
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "pageUrl": "https://ollama.com/library/qwen3.5:9b",
+      "neededCardMb": 8300
+    },
+    {
+      "name": "granite4.2:8b",
+      "label": "Granite 4.2 8B",
+      "maker": "IBM",
+      "strength": "IBM names tools and code as its strong points.",
+      "files": [
+        { "sizeBytes": 417, "sha256": "d86276ca46ace9753cefd3aaa5309b99a926479860916e87a873e332f8c79dfc" },
+        { "sizeBytes": 5347917952, "sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311" },
+        { "sizeBytes": 11357, "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd" },
+        { "sizeBytes": 31, "sha256": "02897ca0d6a33881b1581b775af2884e9eed3ea9b7db8141e0dc0ef2e707fd18" }
+      ],
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "pageUrl": "https://ollama.com/library/granite4.2:8b",
+      "neededCardMb": 9200
+    },
+    {
+      "name": "gpt-oss:20b",
+      "label": "gpt-oss 20B",
+      "maker": "OpenAI",
+      "strength": "The biggest one here. OpenAI made it for thinking and tools.",
+      "files": [
+        { "sizeBytes": 139, "sha256": "e103573196b6deeff79ec124b4131b4fad700cee60b584a8f9d689ffed115038" },
+        { "sizeBytes": 13793422816, "sha256": "8ecb5d4ad6172c63f9cbf1a07a04e525985a8a11a6e516da02b674c4010de716" },
+        { "sizeBytes": 7240, "sha256": "fa6710a93d78da62641e192361344be7a8c0a1c3737f139cf89f20ce1626b99c" },
+        { "sizeBytes": 11353, "sha256": "f60356777647e927149cbd4c0ec1314a90caba9400ad205ddc4ce47ed001c2d6" },
+        { "sizeBytes": 18, "sha256": "d8ba2f9a17b3bbdeb5690efaa409b3fcb0b56296a777c7a69c78aa33bbddf182" }
+      ],
+      "licence": "Apache 2.0",
+      "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "pageUrl": "https://ollama.com/library/gpt-oss:20b",
+      "neededCardMb": 15100
+    }
+  ],
+  "memoryRule": "Calculated, not measured: the files, plus the memory for 16,384 tokens at 16 bits, plus 0.5 GB to work, plus 1 GB for Windows and the screen",
+  "sourceUrl": "https://registry.ollama.ai/v2/library",
+  "checkedOn": "2026-12-25"
+}

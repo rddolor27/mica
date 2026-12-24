@@ -1,4 +1,4 @@
-import type { EngineAction, EngineInfo } from '../../shared/engines.ts';
+import type { EngineAction, EngineInfo, ModelAction } from '../../shared/engines.ts';
 import type { ConnectionCheck, Settings, SettingsInfo } from '../../shared/settings.ts';
 import { request } from '../requests.ts';
 
@@ -12,6 +12,9 @@ export const fetchEngines = () => request<EngineInfo[]>('/api/engines');
 
 export const requestEngineAction = (engineId: string, action: EngineAction) =>
   request('/api/engine-action', { engineId, action });
+
+export const requestModelAction = (engineId: string, modelName: string, action: ModelAction) =>
+  request('/api/model-action', { engineId, modelName, action });
 
 export const requestConnectionCheck = (providerId: string) =>
   request<ConnectionCheck>('/api/connection-check', { providerId });

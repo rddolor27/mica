@@ -1,4 +1,5 @@
 {
   "minContextTokens": 16384,
-  "maxOutputTokens": 8192
+  "maxOutputTokens": 8192,
+  "sleepsAfterMinutes": 5
 }
