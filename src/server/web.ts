@@ -15,6 +15,7 @@ import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import { describeSaveProblem, type EventLog } from './eventLog.ts';
+import type { LogoShelf } from './logoShelf.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult, RequirementsFlow, TaskChoice } from './requirementsFlow.ts';
 import { findSchemaProblem, type ObjectSchema } from './schema.ts';
@@ -39,6 +40,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.ts': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
   '.woff2': 'font/woff2',
 };
 
@@ -69,6 +71,7 @@ export type WebParts = {
   flow: RequirementsFlow;
   modelChooser: ModelChooser;
   engineDetector: EngineDetector;
+  logoShelf: LogoShelf;
   settingsEditor: SettingsEditor;
   readTeamInfo(): TeamInfo;
 };
@@ -117,7 +120,7 @@ export function createWebServer(parts: WebParts): Server {
     if (pathname === '/api/engines') {
       return sendJson(response, 200, await parts.engineDetector.checkEngines());
     }
-    const filePath = files.get(pathname);
+    const filePath = files.get(pathname) ?? parts.logoShelf.findFile(pathname);
     if (!filePath) return sendJson(response, 404, { message: 'Not found.' });
     response.writeHead(200, {
       ...SECURITY_HEADERS,

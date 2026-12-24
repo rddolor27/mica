@@ -1,7 +1,8 @@
 import type { ModelEntry } from '../shared/models.ts';
-import type { ProviderNeed, Settings, SettingsInfo } from '../shared/settings.ts';
+import type { ModelChoice, ProviderNeed, Settings, SettingsInfo } from '../shared/settings.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import type { HarnessDetector } from './harnesses/harnessDetector.ts';
+import type { LogoShelf } from './logoShelf.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult } from './requirementsFlow.ts';
 import type { SettingsStore } from './settings.ts';
@@ -13,6 +14,7 @@ export class SettingsEditor {
   readonly #engineDetector: EngineDetector;
   readonly #harnessDetector: HarnessDetector;
   readonly #team: Team;
+  readonly #logoShelf: LogoShelf;
 
   constructor(
     settings: SettingsStore,
@@ -20,12 +22,14 @@ export class SettingsEditor {
     engineDetector: EngineDetector,
     harnessDetector: HarnessDetector,
     team: Team,
+    logoShelf: LogoShelf,
   ) {
     this.#settings = settings;
     this.#modelChooser = modelChooser;
     this.#engineDetector = engineDetector;
     this.#harnessDetector = harnessDetector;
     this.#team = team;
+    this.#logoShelf = logoShelf;
   }
 
   async readInfo(): Promise<SettingsInfo> {
@@ -50,15 +54,28 @@ export class SettingsEditor {
           return {
             id: provider.id,
             label: provider.label,
+            logoAddress: this.#logoShelf.findAddress(provider.id),
             needs: findProviderNeed(models),
             setupProblem,
-            models: setupProblem === null ? models : this.#addChosenModels(models, provider.id),
+            models: (setupProblem === null
+              ? models
+              : this.#addChosenModels(models, provider.id)
+            ).map((model) => this.#addLogo(model)),
           };
         })
         .filter(({ models }) => models.length > 0),
       computer,
       engines,
       harnesses,
+    };
+  }
+
+  #addLogo(model: ModelEntry): ModelChoice {
+    return {
+      ...model,
+      logoAddress: model.runsLocally
+        ? this.#logoShelf.findModelAddress(model.providerModelId)
+        : null,
     };
   }
 

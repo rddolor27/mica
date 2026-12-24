@@ -6,6 +6,7 @@ import type {
   InstallationState,
 } from '../../../shared/engines.ts';
 import type { ModelEntry } from '../../../shared/models.ts';
+import type { LogoShelf } from '../../logoShelf.ts';
 import type { CommandResult } from '../../requirementsFlow.ts';
 import type { Engine, EngineCatalogue, ServedModel } from '../engine.ts';
 import type { EngineKeeper } from '../install/engineKeeper.ts';
@@ -28,12 +29,14 @@ const STARTING: Reading = {
 export class EngineDetector {
   readonly #catalogue: EngineCatalogue;
   readonly #keeper: EngineKeeper;
+  readonly #logoShelf: LogoShelf;
   readonly #readings = new Map<string, Reading>();
   #computer: Computer | null = null;
 
-  constructor(catalogue: EngineCatalogue, keeper: EngineKeeper) {
+  constructor(catalogue: EngineCatalogue, keeper: EngineKeeper, logoShelf: LogoShelf) {
     this.#catalogue = catalogue;
     this.#keeper = keeper;
+    this.#logoShelf = logoShelf;
   }
 
   async detect(): Promise<{ computer: ComputerInfo; engines: EngineInfo[] }> {
@@ -98,6 +101,7 @@ export class EngineDetector {
     return {
       id,
       label,
+      logoAddress: this.#logoShelf.findAddress(id),
       strength,
       websiteUrl,
       isMadeForThisComputer: metNeed !== null && isForSpecialHardware(metNeed),

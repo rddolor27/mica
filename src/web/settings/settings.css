@@ -122,6 +122,9 @@
 }
 
 .settings h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-size: 1rem;
 }
@@ -237,6 +240,13 @@
   clip-path: var(--hexagon);
   color: var(--quiet);
   font: 600 1.0714rem/1 var(--mono);
+}
+
+.connection-logo {
+  width: 40px;
+  height: 44px;
+  padding: 2px;
+  object-fit: contain;
 }
 
 .connection[data-look='ready'] .connection-tile {
@@ -395,8 +405,20 @@
   font-weight: 400;
 }
 
+.model-logo {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.chosen-logo:empty {
+  display: none;
+}
+
 .toggle-models {
   flex: none;
+  margin-left: auto;
   font-weight: 500;
   text-decoration: underline;
   text-decoration-color: var(--quiet);

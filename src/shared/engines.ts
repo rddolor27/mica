@@ -45,6 +45,7 @@ export type EngineInstallation = {
 export type EngineInfo = {
   id: string;
   label: string;
+  logoAddress: string | null;
   strength: string;
   websiteUrl: string;
   isMadeForThisComputer: boolean;

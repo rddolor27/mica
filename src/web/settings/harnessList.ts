@@ -19,9 +19,9 @@ export function createHarnessList(harnesses: HarnessInfo[]): HTMLElement {
 }
 
 function createHarnessRow(harness: HarnessInfo): HTMLElement {
-  const { id, label, state, stateText, strength, websiteUrl } = harness;
+  const { id, label, logoAddress, state, stateText, strength, websiteUrl } = harness;
   return createConnectionRow(
-    { id, label, canBeChecked: state === 'ready' },
+    { id, label, logoAddress, canBeChecked: state === 'ready' },
     STATES[state],
     createElement('p', { textContent: strength }),
     state === 'ready'

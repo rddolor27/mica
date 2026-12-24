@@ -8,6 +8,7 @@ import { EngineKeeper } from './engines/install/engineKeeper.ts';
 import { describeLogProblem, EventLog } from './eventLog.ts';
 import { loadHarnesses } from './harnesses/harnessCatalogue.ts';
 import { HarnessDetector } from './harnesses/harnessDetector.ts';
+import { LogoShelf } from './logoShelf.ts';
 import { loadModelCatalogue } from './modelCatalogue.ts';
 import { ModelChooser } from './modelChooser.ts';
 import { createProviders } from './providers/index.ts';
@@ -41,11 +42,15 @@ export async function startServer(): Promise<RunningServer> {
   );
 
   const settings = new SettingsStore(join(dataFolder, 'settings.json'));
+  const logoShelf = new LogoShelf([
+    join(projectFolder, 'src/web/logos'),
+    join(dataFolder, 'logos'),
+  ]);
   const engineCatalogue = loadEngineCatalogue();
   const engineKeeper = new EngineKeeper(join(dataFolder, 'engines'));
-  const engineDetector = new EngineDetector(engineCatalogue, engineKeeper);
+  const engineDetector = new EngineDetector(engineCatalogue, engineKeeper, logoShelf);
   const harnesses = loadHarnesses();
-  const harnessDetector = new HarnessDetector(harnesses);
+  const harnessDetector = new HarnessDetector(harnesses, logoShelf);
   const modelChooser = new ModelChooser(
     loadModelCatalogue(),
     createProviders(
@@ -84,12 +89,14 @@ export async function startServer(): Promise<RunningServer> {
     flow,
     modelChooser,
     engineDetector,
+    logoShelf,
     settingsEditor: new SettingsEditor(
       settings,
       modelChooser,
       engineDetector,
       harnessDetector,
       team,
+      logoShelf,
     ),
     readTeamInfo,
   });

@@ -164,6 +164,7 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/web/` | The screen: the conversation, the settings, the office and the microphone |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
 | `data/` | Your saved work and settings, and the engines that Mica installed. It stays on this computer and out of git |
+| `src/web/logos/` | The logos that may be public, from `THIRD_PARTY_NOTICES.md`. You can put more in `data/logos/`, only for this computer: an SVG or PNG file with the id of the engine, harness or provider as its name, such as `claude.svg`, or the name of a model family, such as `qwen.svg`. Then start Mica again |
 
 ## Borrowed parts
 

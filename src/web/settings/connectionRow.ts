@@ -7,6 +7,7 @@ import { requestConnectionCheck } from './settingsRequests.ts';
 type Connection = {
   id: string;
   label: string;
+  logoAddress: string | null;
   canBeChecked: boolean;
   buttons?: HTMLButtonElement[];
 };
@@ -14,7 +15,7 @@ type Connection = {
 export type ConnectionState = { look: 'ready' | 'waiting' | 'off'; label: string };
 
 export function createConnectionRow(
-  { id, label, canBeChecked, buttons = [] }: Connection,
+  { id, label, logoAddress, canBeChecked, buttons = [] }: Connection,
   state: ConnectionState,
   ...details: HTMLElement[]
 ): HTMLLIElement {
@@ -22,11 +23,13 @@ export function createConnectionRow(
   return createElement(
     'li',
     { className: 'connection', data: { look: state.look } },
-    createElement('span', {
-      className: 'connection-tile',
-      ariaHidden: 'true',
-      textContent: label.slice(0, 1).toUpperCase(),
-    }),
+    logoAddress
+      ? createElement('img', { className: 'connection-logo', src: logoAddress, alt: '' })
+      : createElement('span', {
+          className: 'connection-tile',
+          ariaHidden: 'true',
+          textContent: label.slice(0, 1).toUpperCase(),
+        }),
     createElement(
       'div',
       { className: 'connection-text' },

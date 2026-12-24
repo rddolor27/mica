@@ -8,6 +8,7 @@ export type HarnessState =
 export type HarnessInfo = {
   id: string;
   label: string;
+  logoAddress: string | null;
   strength: string;
   websiteUrl: string;
   state: HarnessState;

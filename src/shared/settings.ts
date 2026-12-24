@@ -17,12 +17,15 @@ export type RoleModel = { id: StandardRoleId; title: string; modelId: string };
 
 export type ProviderNeed = 'key' | 'signIn' | 'nothing';
 
+export type ModelChoice = ModelEntry & { logoAddress: string | null };
+
 export type ProviderInfo = {
   id: string;
   label: string;
+  logoAddress: string | null;
   needs: ProviderNeed;
   setupProblem: string | null;
-  models: ModelEntry[];
+  models: ModelChoice[];
 };
 
 export type SettingsInfo = {

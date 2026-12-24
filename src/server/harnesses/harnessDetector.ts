@@ -1,5 +1,6 @@
 import type { HarnessInfo, HarnessState } from '../../shared/harnesses.ts';
 import type { ModelEntry } from '../../shared/models.ts';
+import type { LogoShelf } from '../logoShelf.ts';
 import type { Harness, ModelList, OfferedModel, SignIn } from './harness.ts';
 import { findProgram, type Program } from './shared/findProgram.ts';
 import { runProgram } from './shared/runProgram.ts';
@@ -15,11 +16,13 @@ type Reading = {
 
 export class HarnessDetector {
   readonly #harnesses: Harness[];
+  readonly #logoShelf: LogoShelf;
   readonly #readings = new Map<string, Reading>();
   readonly #openChecks = new Map<string, Promise<Reading>>();
 
-  constructor(harnesses: Harness[]) {
+  constructor(harnesses: Harness[], logoShelf: LogoShelf) {
     this.#harnesses = harnesses;
+    this.#logoShelf = logoShelf;
   }
 
   async detect(): Promise<HarnessInfo[]> {
@@ -27,7 +30,8 @@ export class HarnessDetector {
       this.#harnesses.map(async (harness) => {
         const { id, label, strength, websiteUrl } = harness;
         const { state, stateText } = await this.#findReading(harness);
-        return { id, label, strength, websiteUrl, state, stateText };
+        const logoAddress = this.#logoShelf.findAddress(id);
+        return { id, label, logoAddress, strength, websiteUrl, state, stateText };
       }),
     );
   }

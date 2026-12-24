@@ -1,5 +1,4 @@
-import type { ModelEntry } from '../../shared/models.ts';
-import type { ProviderInfo } from '../../shared/settings.ts';
+import type { ModelChoice, ProviderInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import { describeModel, describeReadiness, describeSetupProblem } from './modelText.ts';
 
@@ -13,13 +12,14 @@ export type ModelPicker = {
   focus(): void;
 };
 
-type ModelOption = { model: ModelEntry; provider: ProviderInfo; input: HTMLInputElement };
+type ModelOption = { model: ModelChoice; provider: ProviderInfo; input: HTMLInputElement };
 
 export function createModelPicker(
   need: ModelNeed,
   firstProviders: ProviderInfo[],
 ): ModelPicker {
   const problemId = `model-problem-${need.id}`;
+  const chosenLogo = createElement('span', { className: 'chosen-logo' });
   const chosenLabel = createElement('span', { className: 'model-label' });
   const chosenFacts = createElement('span', { className: 'model-facts' });
   const problem = createElement('p', { id: problemId, className: 'form-problem' });
@@ -30,7 +30,13 @@ export function createModelPicker(
   const list = createElement(
     'details',
     { name: 'model-list' },
-    createElement('summary', {}, createElement('span', {}, chosenLabel, chosenFacts), toggleText),
+    createElement(
+      'summary',
+      {},
+      chosenLogo,
+      createElement('span', {}, chosenLabel, chosenFacts),
+      toggleText,
+    ),
     groups,
   );
   list.addEventListener('toggle', () => {
@@ -84,6 +90,8 @@ export function createModelPicker(
 
   function showChosenModel(): void {
     const chosen = findChosen();
+    const logo = chosen && createLogo(chosen.model.logoAddress ?? chosen.provider.logoAddress);
+    chosenLogo.replaceChildren(...(logo ? [logo] : []));
     chosenLabel.textContent = chosen?.model.label ?? 'No model chosen';
     chosenFacts.textContent = chosen ? describeModel(chosen.model) : '';
     problem.textContent = chosen
@@ -92,7 +100,7 @@ export function createModelPicker(
   }
 }
 
-function createOption(need: ModelNeed, provider: ProviderInfo, model: ModelEntry): ModelOption {
+function createOption(need: ModelNeed, provider: ProviderInfo, model: ModelChoice): ModelOption {
   const isChosen = model.id === need.modelId;
   const input = createElement('input', {
     type: 'radio',
@@ -108,13 +116,14 @@ function createProviderGroup(provider: ProviderInfo, options: ModelOption[]): HT
   return createElement(
     'section',
     { ariaLabel: provider.label },
-    createElement('h4', { textContent: provider.label }),
+    createElement('h4', {}, createLogo(provider.logoAddress), provider.label),
     createElement('p', { className: 'quiet', textContent: describeReadiness(provider) }),
     ...options.map(({ model, input }) =>
       createElement(
         'label',
         { className: 'model-choice' },
         input,
+        createLogo(model.logoAddress),
         createElement(
           'span',
           {},
@@ -125,4 +134,8 @@ function createProviderGroup(provider: ProviderInfo, options: ModelOption[]): HT
       ),
     ),
   );
+}
+
+function createLogo(address: string | null): HTMLElement | false {
+  return address !== null && createElement('img', { className: 'model-logo', src: address, alt: '' });
 }
