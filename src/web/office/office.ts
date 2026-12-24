@@ -1,4 +1,4 @@
-import { nameAgent } from '../../shared/agents.ts';
+import { nameAgent, type AgentId } from '../../shared/agents.ts';
 import {
   listAgentsOnGoal,
   needsOwner,
@@ -6,16 +6,16 @@ import {
   type GoalView,
 } from '../../shared/goalView.ts';
 import type { Project } from '../../shared/projects.ts';
-import { listAgentsOnFloor, listMembers, type TeamInfo } from '../../shared/teamInfo.ts';
+import type { TeamInfo } from '../../shared/teamInfo.ts';
 import { createElement, findElement } from '../dom.ts';
 import { createBuilding, type Building } from './building.ts';
 import { createOfficeMap } from './map.ts';
-import { MIN_BAY_WIDTH, ROOM_HEIGHT } from './roomPlan.ts';
+import { createOfficeZoom } from './officeZoom.ts';
 
-const LARGEST_PIXEL_SIZE = 4;
-const LARGEST_HEIGHT_SHARE = 0.46;
+const MARGIN_IN_VIEW_PX = 24;
+const FLOOR_NAME_HEIGHT_PX = 36;
 
-export type OfficeScene = {
+type OfficeScene = {
   teamInfo: TeamInfo;
   projects: Project[];
   openGoal: GoalView | undefined;
@@ -44,25 +44,27 @@ function openOffice(firstScene: OfficeScene): Office {
     className: 'button office-back',
     textContent: 'Back to the map',
   });
-  const street = createElement(
+  const block = createElement(
     'div',
-    { className: 'office-street' },
+    { className: 'office-block' },
     createElement('div', { className: 'office-pavement' }),
   );
-  findElement('office-place').replaceChildren(backButton, heading);
+  const street = createElement('div', { className: 'office-street' }, block);
+  const zoom = createOfficeZoom(section, street);
+  findElement('office-place').replaceChildren(backButton, heading, zoom.controls);
   view.replaceChildren(alarm, map.element, street);
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let scene = firstScene;
   let building: Building | null = null;
   let isInBuilding = firstScene.startsInBuilding ?? false;
-  let fittedKey = '';
   let shownPlace = '';
+  let shownAlarm = '';
 
   new ResizeObserver(fitAgain).observe(view);
   window.addEventListener('resize', fitAgain);
   reducedMotion.addEventListener('change', () => {
-    fitAgain();
+    building?.setMotion(!reducedMotion.matches);
     building?.settle();
   });
   document.addEventListener('visibilitychange', () => building?.settle());
@@ -84,13 +86,13 @@ function openOffice(firstScene: OfficeScene): Office {
     show(newScene) {
       scene = newScene;
       showView();
-      const alarmText = scene.openGoal ? describeAlarm(scene.openGoal) : '';
-      if (alarm.textContent !== alarmText) alarm.textContent = alarmText;
+      showAlarm();
     },
   };
 
   function leaveBuilding(): void {
     isInBuilding = false;
+    shownPlace = '';
     showView();
     map.element.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
   }
@@ -99,10 +101,10 @@ function openOffice(firstScene: OfficeScene): Office {
     map.element.hidden = isInBuilding;
     street.hidden = !isInBuilding;
     backButton.hidden = !isInBuilding;
+    zoom.controls.hidden = !isInBuilding;
     heading.textContent = isInBuilding ? scene.openProjectName : 'Office map';
     if (!isInBuilding) return map.show(scene.projects, scene.openProjectName);
     showBuilding();
-    fitWhenNeeded();
     showOpenFloor();
   }
 
@@ -111,70 +113,69 @@ function openOffice(firstScene: OfficeScene): Office {
     if (building?.projectName !== openProjectName) {
       building?.element.remove();
       building = createBuilding(openProjectName, scene.startIdea);
-      street.prepend(building.element);
+      building.setMotion(!reducedMotion.matches);
+      block.prepend(building.element);
     }
     const project = projects.find(({ name }) => name === openProjectName);
     building.show(teamInfo, project ?? { name: openProjectName, goalsOldestFirst: [] }, openGoal);
-  }
-
-  function countOpenSeats(): number {
-    const members = listMembers(scene.teamInfo, scene.openProjectName);
-    return listAgentsOnFloor(scene.openGoal, members).length;
-  }
-
-  function fitWhenNeeded(): void {
-    const key = JSON.stringify([
-      scene.openProjectName,
-      countOpenSeats(),
-      building?.listSeatCounts(),
-    ]);
-    if (key === fittedKey) return;
-    fittedKey = key;
-    fitBuilding();
+    zoom.fit(building.measureWidth());
   }
 
   function fitAgain(): void {
     if (view.clientWidth === 0) return;
     if (!isInBuilding) return map.fit();
-    fitBuilding();
     shownPlace = '';
-    showOpenFloor();
-  }
-
-  function fitBuilding(): void {
-    if (street.clientWidth === 0) return;
-    const findWidestPixelSize = (roomWidthPx: number, seatCount: number) =>
-      roomWidthPx / (seatCount * MIN_BAY_WIDTH);
-    const openSeatCount = countOpenSeats();
-    building?.fit(
-      {
-        widthPx: street.clientWidth,
-        findFloorPixelSize: (roomWidthPx, seatCount) =>
-          Math.min(
-            LARGEST_PIXEL_SIZE,
-            (street.clientHeight * LARGEST_HEIGHT_SHARE) / ROOM_HEIGHT,
-            findWidestPixelSize(roomWidthPx, openSeatCount),
-            findWidestPixelSize(roomWidthPx, seatCount),
-          ),
-      },
-      !reducedMotion.matches,
-    );
+    showView();
   }
 
   function showOpenFloor(): void {
-    const place = `${scene.openProjectName}/${scene.openGoal?.id}/${countOpenSeats()}`;
-    if (place === shownPlace) return;
-    shownPlace = place;
+    const place = `${scene.openProjectName}/${scene.openGoal?.id}/${building?.measureWidth()}`;
     const floor = building?.findOpenFloor();
-    if (floor) street.scrollTop = floor.offsetTop - (street.clientHeight - floor.offsetHeight) / 2;
+    if (place === shownPlace || !floor || street.clientHeight === 0) return;
+    shownPlace = place;
+    const freeHeight = Math.max(0, street.clientHeight - floor.offsetHeight);
+    street.scrollTop = floor.offsetTop - freeHeight / 2;
+    street.scrollLeft = (street.scrollWidth - street.clientWidth) / 2;
+    if (scene.openGoal) bringLoudDeskIntoView(scene.openGoal, 'instant');
+  }
+
+  function showAlarm(): void {
+    const { openGoal } = scene;
+    const text = openGoal ? describeLoudAgents(openGoal) : '';
+    if (text === shownAlarm) return;
+    shownAlarm = text;
+    alarm.textContent = text;
+    if (openGoal) bringLoudDeskIntoView(openGoal, reducedMotion.matches ? 'instant' : 'smooth');
+  }
+
+  function bringLoudDeskIntoView(goal: GoalView, behavior: ScrollBehavior): void {
+    const loudAgent = listLoudAgents(goal)[0];
+    const desk = loudAgent && building?.findOpenDesk(loudAgent.id);
+    if (!desk || !isInBuilding) return;
+    const { left, right, top, bottom } = desk.getBoundingClientRect();
+    const view = street.getBoundingClientRect();
+    street.scrollBy({
+      left: measureOverflow(left, right, view.left, view.left + street.clientWidth),
+      top: measureOverflow(top, bottom, view.top + FLOOR_NAME_HEIGHT_PX, view.bottom),
+      behavior,
+    });
   }
 }
 
-function describeAlarm(goal: GoalView): string {
+function measureOverflow(start: number, end: number, viewStart: number, viewEnd: number): number {
+  if (end > viewEnd - MARGIN_IN_VIEW_PX) return end - viewEnd + MARGIN_IN_VIEW_PX;
+  return Math.min(0, start - viewStart - MARGIN_IN_VIEW_PX);
+}
+
+function describeLoudAgents(goal: GoalView): string {
+  return listLoudAgents(goal)
+    .map(({ id, detail }) => `${nameAgent(id)}: ${detail}`)
+    .join('. ');
+}
+
+function listLoudAgents(goal: GoalView): { id: AgentId; detail: string }[] {
   const loudActivity = needsOwner(goal) ? 'needsOwner' : 'problem';
   return listAgentsOnGoal(goal)
-    .map((id) => ({ id, state: readAgentState(goal, id) }))
-    .filter(({ state }) => state.activity === loudActivity)
-    .map(({ id, state }) => `${nameAgent(id)}: ${state.detail}`)
-    .join('. ');
+    .map((id) => ({ id, ...readAgentState(goal, id) }))
+    .filter(({ activity }) => activity === loudActivity);
 }

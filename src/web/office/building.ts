@@ -1,3 +1,4 @@
+import type { AgentId } from '../../shared/agents.ts';
 import type { GoalView } from '../../shared/goalView.ts';
 import type { Project } from '../../shared/projects.ts';
 import { listMembers, type TeamInfo, type TeamMember } from '../../shared/teamInfo.ts';
@@ -5,26 +6,23 @@ import { createElement } from '../dom.ts';
 import { chooseRoofItems } from './buildingLooks.ts';
 import { LOBBY_HEIGHT, ROOF_HEIGHT, drawLobby, drawRoof } from './exteriorArt.ts';
 import { createFloor, type Floor } from './floor.ts';
-import { createBrush, sizeForScreen } from './pixels.ts';
+import { createBrush, sizeForArt } from './pixels.ts';
+import { chooseColumns, measureRoomWidth } from './roomPlan.ts';
+import { chooseTheme } from './themes.ts';
 
 const FREE_FLOOR = 'free';
-const EXTERIOR_PIXEL_SIZE_PX = 3;
-const WALL_PX = 15;
-const ROOF_ITEM_COUNT = 3;
-
-export type BuildingSize = {
-  widthPx: number;
-  findFloorPixelSize(roomWidthPx: number, seatCount: number): number;
-};
+const WALL_WIDTH = 4;
+const ROOF_ITEM_WIDTH = 96;
 
 export type Building = {
   element: HTMLElement;
   projectName: string;
   show(teamInfo: TeamInfo, project: Project, openGoal: GoalView | undefined): void;
-  listSeatCounts(): number[];
-  fit(size: BuildingSize, canMove: boolean): void;
+  measureWidth(): number;
+  setMotion(canMove: boolean): void;
   settle(): void;
-  findOpenFloor(): HTMLElement | null;
+  findOpenFloor(): HTMLElement | undefined;
+  findOpenDesk(agentId: AgentId): HTMLElement | undefined;
 };
 
 export function createBuilding(
@@ -41,49 +39,59 @@ export function createBuilding(
     floorList,
     lobby,
   );
+  element.style.setProperty('--wall-width', String(WALL_WIDTH));
   const roofBrush = createBrush(roof);
   const lobbyBrush = createBrush(lobby);
   const floors = new Map<string, Floor>();
   let freeFloorNumber = 0;
   let shownTeamInfo: TeamInfo | null = null;
   let members: TeamMember[] = [];
+  let openFloorId = FREE_FLOOR;
+  let columns = 0;
+  let canMove = false;
 
   return {
     element,
     projectName,
-    listSeatCounts: () => [...floors.values()].map((floor) => floor.countSeats()),
+    measureWidth: () => measureRoomWidth(columns) + WALL_WIDTH * 2,
     settle: () => floors.forEach((floor) => floor.settle()),
-    findOpenFloor: () => floorList.querySelector<HTMLElement>('[data-open="true"]'),
+    findOpenFloor: () => floors.get(openFloorId)?.element,
+    findOpenDesk: (agentId) => floors.get(openFloorId)?.findDesk(agentId),
 
     show(teamInfo, { goalsOldestFirst }, openGoal) {
       if (teamInfo !== shownTeamInfo) members = listMembers(teamInfo, projectName);
       shownTeamInfo = teamInfo;
+      openFloorId = openGoal?.id ?? FREE_FLOOR;
       for (const [index, goal] of goalsOldestFirst.entries()) {
         const floor = floors.get(goal.id) ?? addFloor(goal.id, index + 1, createGoalPlate(goal.id));
         floor.show(members, goal, goal.id === openGoal?.id);
       }
       showFreeFloor(goalsOldestFirst.length + 1, !openGoal);
+      arrangeFloors();
     },
 
-    fit({ widthPx, findFloorPixelSize }, canMove) {
-      const artWidth = Math.ceil(widthPx / EXTERIOR_PIXEL_SIZE_PX);
-      sizeForScreen(roofBrush, artWidth, ROOF_HEIGHT, EXTERIOR_PIXEL_SIZE_PX);
-      sizeForScreen(lobbyBrush, artWidth, LOBBY_HEIGHT, EXTERIOR_PIXEL_SIZE_PX);
-      drawRoof(roofBrush, artWidth, chooseRoofItems(projectName, ROOF_ITEM_COUNT));
-      drawLobby(lobbyBrush, artWidth);
-
-      const roomWidthPx = widthPx - WALL_PX * 2;
-      element.style.width = `${widthPx}px`;
-      element.style.setProperty('--wall', `${WALL_PX}px`);
-      for (const floor of floors.values()) {
-        const pixelSizePx = findFloorPixelSize(roomWidthPx, floor.countSeats());
-        floor.fit({ widthPx: roomWidthPx, pixelSizePx }, canMove);
-      }
+    setMotion(newCanMove) {
+      canMove = newCanMove;
+      floors.forEach((floor) => floor.setMotion(canMove));
     },
   };
 
+  function arrangeFloors(): void {
+    const allFloors = [...floors.values()];
+    const wantedColumns = chooseColumns(Math.max(...allFloors.map((floor) => floor.countSeats())));
+    for (const floor of allFloors) floor.arrange(wantedColumns);
+    if (wantedColumns === columns) return;
+    columns = wantedColumns;
+    const width = measureRoomWidth(columns) + WALL_WIDTH * 2;
+    sizeForArt(roofBrush, width, ROOF_HEIGHT);
+    sizeForArt(lobbyBrush, width, LOBBY_HEIGHT);
+    drawRoof(roofBrush, width, chooseRoofItems(projectName, Math.floor(width / ROOF_ITEM_WIDTH)));
+    drawLobby(lobbyBrush, width);
+  }
+
   function addFloor(id: string, floorNumber: number, plate: HTMLElement): Floor {
-    const floor = createFloor(floorNumber, plate);
+    const floor = createFloor(floorNumber, plate, chooseTheme(projectName, floorNumber));
+    floor.setMotion(canMove);
     floors.set(id, floor);
     floorList.prepend(floor.element);
     return floor;
@@ -99,7 +107,7 @@ export function createBuilding(
   }
 
   function createGoalPlate(goalId: string): HTMLElement {
-    return createElement('a', { href: `#${goalId}` });
+    return createElement('a', { href: `#${goalId}`, draggable: false });
   }
 
   function createFreePlate(): HTMLElement {

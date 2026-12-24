@@ -1,7 +1,8 @@
 import type { AgentId } from '../../shared/agents.ts';
 import { createElement } from '../dom.ts';
-import { drawFront, findLook } from './characters.ts';
+import { drawFront } from './characters.ts';
 import { ROOM_COLOURS } from './colours.ts';
+import { findLook } from './looks.ts';
 import { createBrush, fill, sizeForScreen } from './pixels.ts';
 
 const PORTRAIT_SIZE = 16;

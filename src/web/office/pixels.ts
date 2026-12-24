@@ -26,6 +26,17 @@ export function sizeForScreen(
   brush.setTransform(screenPixels, 0, 0, screenPixels, 0, 0);
 }
 
+export function sizeForArt({ canvas }: Brush, artWidth: number, artHeight: number): void {
+  canvas.width = artWidth;
+  canvas.height = artHeight;
+  setArtSize(canvas, artWidth, artHeight);
+}
+
+export function setArtSize({ style }: HTMLElement, artWidth: number, artHeight: number): void {
+  style.setProperty('--art-width', String(artWidth));
+  style.setProperty('--art-height', String(artHeight));
+}
+
 export function fill(
   brush: Brush,
   colour: string,

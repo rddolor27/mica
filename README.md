@@ -32,6 +32,10 @@ The office is off at first, and your team works the same without it. To turn it 
 - **Each idea is a floor** with its own team. The oldest idea is on floor 1.
 - **The map shows who needs you.** A sign says "Needs you" or "Had a problem". The lines around a building are green while agents work there.
 - **Click a building to go in.** Click the name of a floor to open that idea, or click an agent to see its model and what it does now. **Back to the map** brings you out again.
+- **Look closer or see more.** Use − and + at the top of the office, hold Ctrl and turn the mouse wheel, or press + and −. Close by, you also see the task of each agent. Click the percent, or press 0, to fit the building again.
+- **Move around** with the mouse wheel, or hold the left mouse button and drag. A big team gets a big room, so there may be more to the left, to the right and below.
+- **The board on the wall is the plan.** Each hexagon is one task: an empty one waits, a blinking one is being worked on or needs you, a dark green one is written, a bright one is accepted, and a red one had a problem.
+- **Agents without work stand up.** They get coffee, look out of the window, talk or sleep on the sofa. That is only for show. When work comes, they go back to their desk at once, and their label always says what is really happening.
 - **Close the map** with the × and open it again with **Office** in the bar at the left. Mica remembers it. You can also make the map larger.
 - **Watch in browser** opens the office alone in your browser. There you can only watch. You answer and approve in Mica.
 

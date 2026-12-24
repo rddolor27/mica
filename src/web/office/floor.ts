@@ -1,30 +1,31 @@
-import type { AgentId } from '../../shared/agents.ts';
+import { nameAgent, type AgentId } from '../../shared/agents.ts';
 import type { GoalView } from '../../shared/goalView.ts';
 import { findMember, listAgentsOnFloor, type TeamMember } from '../../shared/teamInfo.ts';
 import { createElement } from '../dom.ts';
 import { describeStage, findUrgency } from '../stages.ts';
 import { drawAgents } from './agentArt.ts';
 import { COURIER_ID, Cast } from './cast.ts';
-import { ROOM_COLOURS } from './colours.ts';
 import { createDeskLabel, type DeskLabel } from './desks.ts';
-import { createBrush, sizeForScreen } from './pixels.ts';
+import { createBrush, setArtSize } from './pixels.ts';
 import { drawRoom } from './roomArt.ts';
-import { ROOM_HEIGHT, orderSeats, planRoom, type RoomPlan } from './roomPlan.ts';
+import { planRoom, type RoomPlan } from './roomPlan.ts';
+import type { Point } from './routes.ts';
+import { drawTaskBoard, listTaskProgress, type TaskProgress } from './taskBoard.ts';
+import type { Theme } from './themes.ts';
 
-const WIDTH_FOR_SHORT_LABELS = 248;
-const WIDTH_FOR_ACTIVITY = 96;
-
-export type FloorSize = { widthPx: number; pixelSizePx: number };
+const BOARD_BLINK_MS = 600;
 
 export type Floor = {
   element: HTMLElement;
   show(members: TeamMember[], goal: GoalView | undefined, isOpen: boolean): void;
   countSeats(): number;
-  fit(size: FloorSize, canMove: boolean): void;
+  arrange(columns: number): void;
+  setMotion(canMove: boolean): void;
   settle(): void;
+  findDesk(agentId: AgentId): HTMLElement | undefined;
 };
 
-export function createFloor(floorNumber: number, plate: HTMLElement): Floor {
+export function createFloor(floorNumber: number, plate: HTMLElement, theme: Theme): Floor {
   const stage = createElement('span', { className: 'floor-stage' });
   const title = createElement('span', { className: 'floor-title' });
   plate.classList.add('floor-plate');
@@ -35,39 +36,51 @@ export function createFloor(floorNumber: number, plate: HTMLElement): Floor {
   );
   const canvas = createElement('canvas', { className: 'floor-canvas', ariaHidden: 'true' });
   const desks = createElement('ul', { className: 'floor-desks' });
-  const room = createElement('div', { className: 'floor-room' }, canvas, desks);
+  const pointedPlace = createElement('span', { className: 'floor-pointed-place' });
+  const room = createElement('div', { className: 'floor-room' }, canvas, desks, pointedPlace);
   const element = createElement('li', { className: 'floor' }, plate, room);
 
   const brush = createBrush(canvas);
   const emptyRoom = createBrush(createElement('canvas', {}));
-  let seatIds: AgentId[] = [COURIER_ID];
-  let cast = new Cast(seatIds);
-  let labels = new Map<AgentId, DeskLabel>();
-  let plan: RoomPlan = planRoom(0, seatIds);
-  let size: FloorSize = { widthPx: 0, pixelSizePx: 1 };
+  const labels = new Map<AgentId, DeskLabel>();
+  let agentIds: AgentId[] = [];
+  let columns = 0;
+  let plan: RoomPlan | null = null;
+  let cast: Cast | null = null;
+  let tasks: TaskProgress[] = [];
   let canMove = false;
-  let shownParts: unknown[] = [];
+  let shownParts: [TeamMember[], GoalView | undefined, boolean] | null = null;
   let isOnScreen = false;
   let cancelNextFrame = () => {};
 
   new IntersectionObserver((entries) => {
     isOnScreen = entries.at(-1)?.isIntersecting ?? false;
-    if (isOnScreen) {
-      cast.settle(performance.now());
-      buildRoom();
-    } else {
-      canvas.width = 0;
-    }
+    cast?.settle(performance.now());
+    prepareCanvas();
     drawFrame();
   }).observe(element);
 
+  canvas.addEventListener('click', (event) => {
+    const point = findArtPoint(event);
+    const agentId = cast?.findAgentAt(point, performance.now());
+    if (!agentId) return;
+    pointedPlace.style.setProperty('--x', String(point.x));
+    pointedPlace.style.setProperty('--y', String(point.y));
+    labels.get(agentId)?.openCard(pointedPlace);
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    const agentId = cast?.findAgentAt(findArtPoint(event), performance.now());
+    canvas.title = agentId ? nameAgent(agentId) : '';
+  });
+
   return {
     element,
-    countSeats: () => seatIds.length,
+    countSeats: () => agentIds.length,
+    findDesk: (agentId) => labels.get(agentId)?.button,
 
     show(members, goal, isOpen) {
-      const parts = [members, goal, isOpen];
-      if (parts.every((part, index) => part === shownParts[index])) return;
+      const parts: typeof shownParts = [members, goal, isOpen];
+      if (parts.every((part, index) => part === shownParts?.[index])) return;
       shownParts = parts;
 
       const urgency = goal ? findUrgency(goal) : 'quiet';
@@ -78,65 +91,83 @@ export function createFloor(floorNumber: number, plate: HTMLElement): Floor {
       plate.ariaCurrent = String(isOpen);
       element.dataset.lights = isOpen || urgency !== 'quiet' ? 'on' : 'off';
 
-      const wantedSeatIds = orderSeats(listAgentsOnFloor(goal, members), COURIER_ID);
-      if (wantedSeatIds.join() !== seatIds.join()) seatAgents(wantedSeatIds);
-      for (const [id, label] of labels) label.showFacts(findMember(members, id), goal);
-      cast.follow(goal, performance.now());
-      drawFrame();
+      const wantedIds = listAgentsOnFloor(goal, members);
+      if (wantedIds.join() !== agentIds.join()) {
+        agentIds = wantedIds;
+        furnish();
+      }
+      followGoal();
     },
 
-    fit(newSize, newCanMove) {
-      size = newSize;
+    arrange(newColumns) {
+      if (newColumns === columns) return;
+      columns = newColumns;
+      furnish();
+      followGoal();
+    },
+
+    setMotion(newCanMove) {
       canMove = newCanMove;
-      const deskWidthPx = buildRoom();
-      element.classList.toggle('floor-narrow-desks', deskWidthPx < WIDTH_FOR_SHORT_LABELS);
-      element.classList.toggle('floor-tiny-desks', deskWidthPx < WIDTH_FOR_ACTIVITY);
-      element.style.setProperty('--room-height', `${ROOM_HEIGHT * size.pixelSizePx}px`);
-      element.style.setProperty('--bay-width', `${deskWidthPx}px`);
       drawFrame();
     },
 
     settle() {
-      cast.settle(performance.now());
+      cast?.settle(performance.now());
       drawFrame();
     },
   };
 
-  function seatAgents(newSeatIds: AgentId[]): void {
-    seatIds = newSeatIds;
-    cast = new Cast(seatIds);
-    labels = new Map(seatIds.map((id) => [id, createDeskLabel(id)]));
+  function furnish(): void {
+    if (columns === 0 || agentIds.length === 0) return;
+    plan = planRoom(agentIds, COURIER_ID, columns, theme);
+    cast = new Cast(plan, `${floorNumber} ${title.textContent}`);
+    labels.clear();
+    for (const [id, seat] of plan.seats) labels.set(id, createDeskLabel(id, seat));
     desks.replaceChildren(...[...labels.values()].map(({ element: label }) => label));
-    if (size.widthPx > 0) buildRoom();
+    setArtSize(room, plan.width, plan.height);
+    prepareCanvas();
   }
 
-  function buildRoom(): number {
-    plan = planRoom(Math.ceil(size.widthPx / size.pixelSizePx), seatIds);
-    if (isOnScreen) {
-      sizeForScreen(brush, plan.width, ROOM_HEIGHT, size.pixelSizePx);
-      emptyRoom.canvas.width = plan.width;
-      emptyRoom.canvas.height = ROOM_HEIGHT;
-      drawRoom(emptyRoom, plan, ROOM_COLOURS);
+  function followGoal(): void {
+    if (!shownParts || !cast) return;
+    const [members, goal] = shownParts;
+    tasks = listTaskProgress(goal);
+    for (const [id, label] of labels) label.showFacts(findMember(members, id), goal);
+    cast.follow(goal, performance.now());
+    drawFrame();
+  }
+
+  function prepareCanvas(): void {
+    if (!isOnScreen || !plan) {
+      canvas.width = 0;
+      return;
     }
-    return plan.bayWidth * size.pixelSizePx;
+    for (const { canvas: target } of [brush, emptyRoom]) {
+      target.width = plan.width;
+      target.height = plan.height;
+    }
+    drawRoom(emptyRoom, plan, theme);
+  }
+
+  function findArtPoint({ offsetX, offsetY }: MouseEvent): Point {
+    const pixelSizePx = canvas.clientWidth / canvas.width;
+    return { x: offsetX / pixelSizePx, y: offsetY / pixelSizePx };
   }
 
   function drawFrame(): void {
     cancelNextFrame();
     cancelNextFrame = () => {};
-    if (!isOnScreen || document.hidden || plan.width === 0) return;
+    if (!isOnScreen || document.hidden || !plan || !cast) return;
     const nowMs = performance.now();
-    cast.advance(nowMs, plan.bayWidth, canMove);
+    cast.advance(nowMs, canMove);
     brush.drawImage(emptyRoom.canvas, 0, 0);
-    drawAgents(brush, cast.createPictures(nowMs, plan, canMove), ROOM_COLOURS);
+    const isBright = canMove && Math.floor(nowMs / BOARD_BLINK_MS) % 2 === 1;
+    drawTaskBoard(brush, plan.boardLeft, tasks, theme.colours, isBright);
+    drawAgents(brush, cast.createPictures(nowMs, canMove), plan.standingDecor, theme.colours);
     for (const [id, label] of labels) label.showLabel(cast.readShownState(id));
     const delayMs = cast.findNextFrameDelayMs(nowMs, canMove);
-    if (cast.isWalking()) {
-      const frame = requestAnimationFrame(drawFrame);
-      cancelNextFrame = () => cancelAnimationFrame(frame);
-    } else if (delayMs !== null) {
-      const timer = setTimeout(drawFrame, delayMs);
-      cancelNextFrame = () => clearTimeout(timer);
-    }
+    if (delayMs === null) return;
+    const timer = setTimeout(drawFrame, delayMs);
+    cancelNextFrame = () => clearTimeout(timer);
   }
 }

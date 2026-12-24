@@ -4,7 +4,7 @@ import { drawFramedBox, drawSprite, fill, type Brush, type Sprite } from './pixe
 
 export type Beat = (beatMs: number, beatCount: number) => number;
 
-const SCREEN_TOP = 10;
+const SCREEN_TOP = 38;
 const SCREEN_WIDTH = 21;
 const SCREEN_HEIGHT = 13;
 
@@ -107,7 +107,7 @@ const BIG_Z: Sprite = ['zzzzz', '...z.', '..z..', '.z...', 'zzzzz'];
 
 const ARROW_RIGHT: Sprite = ['...x..', '...xx.', 'xxxxxx', '...xx.', '...x..'];
 
-export function drawWallScreen(
+export function drawGlassScreen(
   brush: Brush,
   centre: number,
   colours: RoomColours,
@@ -115,10 +115,26 @@ export function drawWallScreen(
   beat: Beat,
   handoverDirection: number,
 ): void {
-  const left = centre - 31;
-  drawFramedBox(brush, colours.outline, colours.metalDark, left - 2, SCREEN_TOP - 2, 25, 17);
-  fill(brush, colours.metalLight, left - 1, SCREEN_TOP - 1, 23, 1);
-  fill(brush, colours.screenOn, left, SCREEN_TOP, SCREEN_WIDTH, SCREEN_HEIGHT);
+  const left = centre - 33;
+  fill(brush, colours.outline, left + 9, SCREEN_TOP + SCREEN_HEIGHT, 3, 12);
+  fill(brush, colours.metal, left + 10, SCREEN_TOP + SCREEN_HEIGHT, 1, 12);
+  fill(brush, SIGNAL.goodShade, left + 2, SCREEN_TOP - 5, SCREEN_WIDTH + 1, 1);
+  fill(brush, SIGNAL.goodShade, left + SCREEN_WIDTH + 2, SCREEN_TOP - 5, 1, 10);
+  fill(brush, SIGNAL.good, left, SCREEN_TOP - 3, SCREEN_WIDTH + 1, 1);
+  fill(brush, SIGNAL.good, left + SCREEN_WIDTH, SCREEN_TOP - 3, 1, 12);
+  fill(brush, colours.outline, left - 2, SCREEN_TOP - 1, SCREEN_WIDTH + 2, SCREEN_HEIGHT + 2);
+  fill(brush, colours.screenOn, left - 1, SCREEN_TOP, SCREEN_WIDTH, SCREEN_HEIGHT);
+  drawScreenPicture(brush, left - 1, colours, activity, beat, handoverDirection);
+}
+
+function drawScreenPicture(
+  brush: Brush,
+  left: number,
+  colours: RoomColours,
+  activity: Activity,
+  beat: Beat,
+  handoverDirection: number,
+): void {
   switch (activity) {
     case 'resting':
       return drawDarkScreen(brush, left, colours);

@@ -1,76 +1,16 @@
-import {
-  type AgentId,
-  findAgentNumber,
-  findRoleId,
-  isOwnAgent,
-} from '../../shared/agents.ts';
-import type { StandardRoleId } from '../../shared/events.ts';
-import { pick, turnIntoNumber } from './choices.ts';
 import { SIGNAL, type RoomColours } from './colours.ts';
+import type { Look } from './looks.ts';
 import { drawFramedBox, drawSprite, fill, type Brush, type Sprite } from './pixels.ts';
-
-type BodyPart = 'o' | 'h' | 'H' | 's' | 'S' | 'c' | 'C' | 'a' | 't' | 'p';
-
-export type Look = {
-  head: Sprite;
-  colours: Record<BodyPart, string>;
-  hasGlasses: boolean;
-};
+import type { Heading } from './routes.ts';
 
 export type Eyes = 'ahead' | 'down' | 'up' | 'left' | 'right' | 'closed' | 'happy' | 'wide';
 export type Mouth = 'smile' | 'flat' | 'open' | 'worried';
-export type WalkLeg = 'carrying' | 'giving' | 'returning';
+export type Face = { eyes: Eyes; mouth: Mouth };
 
 const EYE_COLOUR = '#1c1420';
 const MOUTH_COLOUR = '#5b2426';
 const GLASSES_COLOUR = '#0f1513';
-
-const SHORT_HAIR: Sprite = [
-  '....oooooooo....',
-  '...ohHHHHhhho...',
-  '..ohHHHHHhhhho..',
-  '..ohHHhhhhhhho..',
-  '..ohhhhssshhho..',
-  '..ohhsssssssho..',
-  '..ohssssssssho..',
-  '..osssssssssso..',
-  '..osssssssssso..',
-  '..oSssssssssSo..',
-  '...oSssssssSo...',
-  '....oooooooo....',
-];
-
-const LONG_BOB: Sprite = [
-  '....oooooooo....',
-  '..oohHHHhhhhoo..',
-  '..ohHHHhhhhhho..',
-  '.ohHHhhhhhhhhho.',
-  '.ohhhhhhhhhhhho.',
-  '.ohhhhhsshhhhho.',
-  '.ohhsssssssshho.',
-  '.ohhsssssssshho.',
-  '.ohhsssssssshho.',
-  '.ohhSssssssShho.',
-  '.ohhhSssssShhho.',
-  '.ohhhoooooohhho.',
-  '..ohhoccccohho..',
-  '...ooo....ooo...',
-];
-
-const SPIKY_HAIR: Sprite = [
-  '....oo..oo......',
-  '...ohhoohhooo...',
-  '..ohHhhhhhhhho..',
-  '..ohHHhhhhhhho..',
-  '..ohhhhhhhhhho..',
-  '..ohhshhsshsho..',
-  '..ohssssssssho..',
-  '..osssssssssso..',
-  '..osssssssssso..',
-  '..oSssssssssSo..',
-  '...oSssssssSo...',
-  '....oooooooo....',
-];
+const HEADPHONES_COLOUR = '#e4ebe8';
 
 const TORSO: Sprite = [
   '....ooossooo....',
@@ -144,22 +84,7 @@ const FOLDED_ARMS: Sprite = [
   '...oooossoooo...',
 ];
 
-const WALKING_HEAD: Sprite = [
-  '....oooooooo....',
-  '...ohHHHHhhho...',
-  '..ohHHHHHhhhho..',
-  '..ohHHhhhhhhho..',
-  '..ohhhhhhsssso..',
-  '..ohhhhsssssso..',
-  '..ohhhssssseso..',
-  '..ohhhssssseso..',
-  '..ohhhssssssso..',
-  '...ohSsssssso...',
-  '....oSssssso....',
-  '.....oooooo.....',
-];
-
-const WALKING_TORSO: Sprite = [
+const SIDE_TORSO: Sprite = [
   '....oossoo......',
   '....occcaao.....',
   '...occcccato....',
@@ -170,7 +95,7 @@ const WALKING_TORSO: Sprite = [
   '...oCCCCCCCo....',
 ];
 
-const LEGS_TOGETHER: Sprite = [
+const SIDE_LEGS_TOGETHER: Sprite = [
   '....oppppo......',
   '....oppppo......',
   '....oppppo......',
@@ -179,7 +104,7 @@ const LEGS_TOGETHER: Sprite = [
   '....oooooo......',
 ];
 
-const LEGS_APART: Sprite = [
+const SIDE_LEGS_APART: Sprite = [
   '....oppppo......',
   '...oppppppo.....',
   '..oppo.oppo.....',
@@ -188,171 +113,77 @@ const LEGS_APART: Sprite = [
   '.oooo...ooooo...',
 ];
 
+const FRONT_LEGS: Sprite = [
+  '..oppppooppppo..',
+  '..oppppooppppo..',
+  '..oppppooppppo..',
+  '..ooooo..ooooo..',
+];
+
+const FRONT_LEGS_STEPPING: Sprite = [
+  '..oppppooppppo..',
+  '..oppppooppppo..',
+  '..ooooo.oppppo..',
+  '.........ooooo..',
+];
+
 const CARRYING_ARM: Sprite = ['occooooo.', 'occcccaso', '.ooooooo.'];
 
 const SWINGING_ARM: Sprite = ['occo', 'occo', 'occo', 'oaao', 'osso', '.oo.'];
 
-const ORCHESTRATOR_LOOK: Look = {
-  head: SHORT_HAIR,
-  colours: {
-    o: '#0f1513',
-    h: '#c3cad6',
-    H: '#eef1f6',
-    s: '#9a6440',
-    S: '#7f4f31',
-    c: '#4a5a54',
-    C: '#37453f',
-    a: '#eef3f0',
-    t: '#3ddc91',
-    p: '#262f2c',
-  },
-  hasGlasses: false,
-};
-
-const ANALYST_LOOK: Look = {
-  head: LONG_BOB,
-  colours: {
-    o: '#1c1412',
-    h: '#a8502f',
-    H: '#cc7647',
-    s: '#f7cda8',
-    S: '#e2ab84',
-    c: '#2f9a70',
-    C: '#207352',
-    a: '#f8f1dd',
-    t: '#45b688',
-    p: '#33403c',
-  },
-  hasGlasses: false,
-};
-
-const WRITER_LOOK: Look = {
-  head: LONG_BOB,
-  colours: {
-    o: '#10110f',
-    h: '#2b2724',
-    H: '#4d443e',
-    s: '#c98d5e',
-    S: '#ab7248',
-    c: '#a9bdb4',
-    C: '#85998f',
-    a: '#f3f7f5',
-    t: '#207352',
-    p: '#38433f',
-  },
-  hasGlasses: true,
-};
-
-const SECOND_WRITER_LOOK: Look = {
-  ...WRITER_LOOK,
-  head: SHORT_HAIR,
-  colours: { ...WRITER_LOOK.colours, h: '#7a4a24', H: '#a56b38', s: '#f3c9a2', S: '#dba67c' },
-  hasGlasses: false,
-};
-
-const THIRD_WRITER_LOOK: Look = {
-  ...WRITER_LOOK,
-  head: SPIKY_HAIR,
-  colours: { ...WRITER_LOOK.colours, h: '#d8b04a', H: '#f3d684', s: '#8a5636', S: '#6f4329' },
-  hasGlasses: false,
-};
-
-const QA_LOOK: Look = {
-  head: SPIKY_HAIR,
-  colours: {
-    o: '#0f1513',
-    h: '#33403c',
-    H: '#5a6a64',
-    s: '#eab98c',
-    S: '#cf9868',
-    c: '#f0f4f2',
-    C: '#c2cdc8',
-    a: '#2f9a70',
-    t: '#2f9a70',
-    p: '#4a5753',
-  },
-  hasGlasses: true,
-};
-
-const SECOND_QA_LOOK: Look = {
-  ...QA_LOOK,
-  head: LONG_BOB,
-  colours: { ...QA_LOOK.colours, h: '#4a3226', H: '#70503d', s: '#b57a4e', S: '#96613b' },
-};
-
-const LOOKS: Record<StandardRoleId, [Look, ...Look[]]> = {
-  orchestrator: [ORCHESTRATOR_LOOK],
-  'business-analyst': [ANALYST_LOOK],
-  writer: [WRITER_LOOK, SECOND_WRITER_LOOK, THIRD_WRITER_LOOK],
-  qa: [QA_LOOK, SECOND_QA_LOOK],
-};
-
-const OWN_HEADS = [SHORT_HAIR, LONG_BOB, SPIKY_HAIR];
-
-const OWN_HAIR = [
-  { h: '#2b2724', H: '#4d443e' },
-  { h: '#6b3f26', H: '#8c5838' },
-  { h: '#a8502f', H: '#cc7647' },
-  { h: '#d2a857', H: '#eccd86' },
-  { h: '#8f9893', H: '#b9c7c1' },
-];
-
-const OWN_SKIN = [
-  { s: '#f7cda8', S: '#e2ab84' },
-  { s: '#e3ad80', S: '#c68f63' },
-  { s: '#c98d5e', S: '#ab7248' },
-  { s: '#9a6440', S: '#7f4f31' },
-  { s: '#6f4530', S: '#583523' },
-];
-
-const OWN_CLOTHES = [
-  { c: '#3ddc91', C: '#239c63', a: '#e4ebe8', t: '#0f1513', p: '#262f2c' },
-  { c: '#e4ebe8', C: '#a9b5b0', a: '#3ddc91', t: '#207352', p: '#33403c' },
-  { c: '#1f6145', C: '#174a35', a: '#e4ebe8', t: '#93cdb8', p: '#414c48' },
-  { c: '#6d7a76', C: '#55625d', a: '#f3f7f5', t: '#3ddc91', p: '#1f2825' },
-  { c: '#93cdb8', C: '#6fa995', a: '#1f2825', t: '#1f6145', p: '#38433f' },
-  { c: '#262f2c', C: '#1b2321', a: '#93cdb8', t: '#3ddc91', p: '#55625d' },
-  { c: '#4f8a76', C: '#3a6b5b', a: '#eef3f0', t: '#e4ebe8', p: '#262f2c' },
-];
-
-export function findLook(agentId: AgentId): Look {
-  const roleId = findRoleId(agentId);
-  if (isOwnAgent(roleId)) return createOwnLook(agentId);
-  const looks = LOOKS[roleId];
-  return looks[(findAgentNumber(agentId) - 1) % looks.length] ?? looks[0];
-}
-
-function createOwnLook(agentId: AgentId): Look {
-  const choose = <T>(kind: string, items: readonly T[]) =>
-    pick(items, turnIntoNumber(`${kind} ${agentId}`));
-  return {
-    head: choose('head', OWN_HEADS),
-    colours: {
-      o: '#0f1513',
-      ...choose('hair', OWN_HAIR),
-      ...choose('skin', OWN_SKIN),
-      ...choose('clothes', OWN_CLOTHES),
-    },
-    hasGlasses: choose('glasses', [true, false, false]),
-  };
-}
-
 const HEAD_HEIGHT = 11;
+const FRONT_LEGS_TOP = 23;
+const SIDE_LEGS_TOP = 20;
 const SHOULDER_DEPTH = 16;
 const LEFT_EYE = -3;
 const RIGHT_EYE = 2;
 const EYE_TOP = 6;
+
+export const STANDING_HEIGHT = 27;
 
 export function drawFront(
   brush: Brush,
   look: Look,
   centre: number,
   top: number,
-  face: { eyes: Eyes; mouth: Mouth },
+  face: Face,
 ): void {
   drawSprite(brush, TORSO, look.colours, centre - 8, top + HEAD_HEIGHT);
-  drawSprite(brush, look.head, look.colours, centre - 8, top);
+  drawSprite(brush, look.head.front, look.colours, centre - 8, top - look.head.rise);
   drawFace(brush, look, centre, top, face);
+  if (look.extra === 'headphones') drawHeadphones(brush, centre, top);
+}
+
+export function drawFrontLegs(
+  brush: Brush,
+  look: Look,
+  centre: number,
+  top: number,
+  stepIndex = 0,
+): void {
+  const isStepping = stepIndex % 2 === 1;
+  drawSprite(
+    brush,
+    isStepping ? FRONT_LEGS_STEPPING : FRONT_LEGS,
+    look.colours,
+    centre - 8,
+    top + FRONT_LEGS_TOP,
+    stepIndex % 4 === 3,
+  );
+}
+
+export function drawBack(
+  brush: Brush,
+  look: Look,
+  centre: number,
+  top: number,
+  headShift = 0,
+): void {
+  const { colours, head } = look;
+  const headColours = head.isBald ? colours : findBackOfHeadColours(look);
+  drawSprite(brush, TORSO, findBackOfBodyColours(look), centre - 8, top + HEAD_HEIGHT);
+  drawSprite(brush, head.front, headColours, centre - 8 + headShift, top - head.rise);
+  if (look.extra === 'headphones') drawHeadphones(brush, centre + headShift, top);
 }
 
 export function drawFoldedArms(brush: Brush, look: Look, centre: number, top: number): void {
@@ -409,46 +240,85 @@ export function drawHandsOnHead(brush: Brush, look: Look, centre: number, headTo
   drawSprite(brush, HAND_ON_HEAD, look.colours, centre + 5, headTop + 6, true);
 }
 
-export function drawWalking(
+export function drawHeldMug(
+  brush: Brush,
+  look: Look,
+  centre: number,
+  headTop: number,
+  isDrinking: boolean,
+  { outline, paper, paperShade }: RoomColours,
+): void {
+  const mugTop = headTop + (isDrinking ? 8 : HEAD_HEIGHT + 4);
+  const mugLeft = isDrinking ? centre - 1 : centre + 2;
+  if (isDrinking) drawForearm(brush, look, centre + 3, mugTop + 5, 3);
+  drawFramedBox(brush, outline, paper, mugLeft, mugTop, 6, 6);
+  fill(brush, paperShade, mugLeft + 3, mugTop + 1, 2, 4);
+  if (!isDrinking) drawForearm(brush, look, centre + 6, mugTop + 3, 3);
+}
+
+export function drawSide(
   brush: Brush,
   look: Look,
   centre: number,
   top: number,
-  walk: { facesLeft: boolean; stepIndex: number; leg: WalkLeg },
+  side: { facesLeft: boolean; stepIndex: number; arm: 'swinging' | 'reaching' | 'carrying' },
   roomColours: RoomColours,
 ): void {
-  const isStriding = walk.stepIndex % 2 === 1;
-  const bodyTop = isStriding ? top : top + 1;
+  const { facesLeft, stepIndex, arm } = side;
+  const isStriding = stepIndex % 2 === 1;
+  const bodyTop = top + (isStriding ? 3 : 2);
   const left = centre - 8;
   drawSprite(
     brush,
-    isStriding ? LEGS_APART : LEGS_TOGETHER,
+    isStriding ? SIDE_LEGS_APART : SIDE_LEGS_TOGETHER,
     look.colours,
-    walk.facesLeft ? left + 1 : left,
-    top + 20,
-    walk.facesLeft,
+    facesLeft ? left + 1 : left,
+    top + SIDE_LEGS_TOP + 1,
+    facesLeft,
   );
-  drawSprite(brush, WALKING_TORSO, look.colours, left, bodyTop + HEAD_HEIGHT, walk.facesLeft);
-  const headColours = { ...look.colours, e: EYE_COLOUR };
-  drawSprite(brush, WALKING_HEAD, headColours, left, bodyTop, walk.facesLeft);
-  if (walk.leg === 'returning') {
+  drawSprite(brush, SIDE_TORSO, look.colours, left, bodyTop + HEAD_HEIGHT, facesLeft);
+  drawSideHead(brush, look, left, bodyTop, facesLeft);
+  if (arm === 'swinging') {
     const swing = isStriding ? 1 : 0;
-    const armLeft = walk.facesLeft ? centre - 1 - swing : centre - 3 + swing;
-    drawSprite(brush, SWINGING_ARM, look.colours, armLeft, bodyTop + 13, walk.facesLeft);
+    const armLeft = facesLeft ? centre - 1 - swing : centre - 3 + swing;
+    drawSprite(brush, SWINGING_ARM, look.colours, armLeft, bodyTop + 13, facesLeft);
     return;
   }
-  if (walk.leg === 'carrying') {
-    const paperLeft = walk.facesLeft ? centre - 15 : centre + 5;
+  if (arm === 'carrying') {
+    const paperLeft = facesLeft ? centre - 15 : centre + 5;
     drawHeldPaper(brush, look, paperLeft, bodyTop + 9, roomColours);
   }
   drawSprite(
     brush,
     CARRYING_ARM,
     look.colours,
-    walk.facesLeft ? centre - 8 : centre - 1,
+    facesLeft ? centre - 8 : centre - 1,
     bodyTop + 14,
-    walk.facesLeft,
+    facesLeft,
   );
+}
+
+export function drawWalking(
+  brush: Brush,
+  look: Look,
+  centre: number,
+  feet: number,
+  walk: { heading: Heading; stepIndex: number; holdsPaper: boolean },
+  roomColours: RoomColours,
+): void {
+  const { heading, stepIndex, holdsPaper } = walk;
+  const top = feet - STANDING_HEIGHT;
+  if (heading === 'left' || heading === 'right') {
+    const facesLeft = heading === 'left';
+    const arm = holdsPaper ? 'carrying' : 'swinging';
+    drawSide(brush, look, centre, top, { facesLeft, stepIndex, arm }, roomColours);
+    return;
+  }
+  const bob = stepIndex % 2;
+  drawFrontLegs(brush, look, centre, top, stepIndex);
+  if (heading === 'up') return drawBack(brush, look, centre, top - bob);
+  drawFront(brush, look, centre, top - bob, { eyes: 'ahead', mouth: 'smile' });
+  if (holdsPaper) drawHeldPaper(brush, look, centre - 5, top + HEAD_HEIGHT + 2 - bob, roomColours);
 }
 
 export function drawOfferedPaper(
@@ -475,14 +345,49 @@ function drawHeldPaper(
   fill(brush, ink, left + 2, top + 4, 6, 1);
 }
 
+function drawSideHead(
+  brush: Brush,
+  look: Look,
+  left: number,
+  top: number,
+  facesLeft: boolean,
+): void {
+  const { head, colours, extra } = look;
+  drawSprite(brush, head.side, { ...colours, e: EYE_COLOUR }, left, top - head.rise, facesLeft);
+  const placeAt = (column: number, width: number) =>
+    facesLeft ? left + 16 - column - width : left + column;
+  if (extra === 'glasses') {
+    fill(brush, GLASSES_COLOUR, placeAt(9, 4), top + 5, 4, 1);
+    fill(brush, GLASSES_COLOUR, placeAt(9, 4), top + 8, 4, 1);
+    fill(brush, GLASSES_COLOUR, placeAt(6, 4), top + 6, 4, 1);
+  }
+  if (extra === 'beard') fill(brush, colours.h, placeAt(8, 5), top + 9, 5, 2);
+  if (extra === 'headphones') {
+    fill(brush, HEADPHONES_COLOUR, placeAt(6, 1), top, 1, 5);
+    drawFramedBox(brush, GLASSES_COLOUR, HEADPHONES_COLOUR, placeAt(5, 4), top + 4, 4, 5);
+  }
+}
+
+function findBackOfHeadColours({ colours }: Look): Look['colours'] {
+  return { ...colours, s: colours.h, S: colours.h };
+}
+
+function findBackOfBodyColours({ colours }: Look): Look['colours'] {
+  return { ...colours, a: colours.c, t: colours.c, s: colours.S };
+}
+
 function drawFace(
   brush: Brush,
   look: Look,
   centre: number,
   top: number,
-  { eyes, mouth }: { eyes: Eyes; mouth: Mouth },
+  { eyes, mouth }: Face,
 ): void {
-  if (look.hasGlasses) drawGlasses(brush, centre, top);
+  if (look.extra === 'glasses') drawGlasses(brush, centre, top);
+  if (look.extra === 'beard') {
+    fill(brush, look.colours.h, centre - 4, top + 8, 8, 3);
+    fill(brush, look.colours.s, centre - 2, top + 8, 4, 1);
+  }
   for (const eye of [LEFT_EYE, RIGHT_EYE]) drawEye(brush, look, centre + eye, top + EYE_TOP, eyes);
   drawMouth(brush, centre, top + 9, mouth);
 }
@@ -533,5 +438,14 @@ function drawGlasses(brush: Brush, centre: number, top: number): void {
     fill(brush, GLASSES_COLOUR, left + 1, top + 4, 3, 5);
     fill(brush, GLASSES_COLOUR, left, top + 5, 5, 3);
     fill(brush, '#e8f6ff', left + 1, top + 5, 3, 3);
+  }
+}
+
+function drawHeadphones(brush: Brush, centre: number, top: number): void {
+  fill(brush, HEADPHONES_COLOUR, centre - 4, top - 1, 8, 1);
+  fill(brush, HEADPHONES_COLOUR, centre - 6, top, 2, 2);
+  fill(brush, HEADPHONES_COLOUR, centre + 4, top, 2, 2);
+  for (const left of [centre - 8, centre + 5]) {
+    drawFramedBox(brush, GLASSES_COLOUR, HEADPHONES_COLOUR, left, top + 4, 3, 5);
   }
 }
