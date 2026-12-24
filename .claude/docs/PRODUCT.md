@@ -13,7 +13,7 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | # | Decision | What it means for the build |
 |---|---|---|
 | 1 | We build our own app. We borrow ideas and MIT-licensed parts from T3 Code, Paperclip and Pixel Agents | No fork. Every borrowed part follows the borrow-code skill. See `.claude/docs/REFERENCES.md` |
-| 2 | The owner is the overseer. A main orchestrator delegates to business roles | Claude or another strong model leads. The orchestrator's model is a setting |
+| 2 | The owner is the overseer. A main orchestrator delegates to business roles | Claude, an OpenAI model or any other can lead. The owner sets it easily, on the main screen. See `.claude/docs/requirements/choose-lead.md` |
 | 3 | An office view shows agents working | It is a view of real events, never a decoration that can disagree with them |
 | 4 | Business work comes first: research, requirements, reports, planning | Roles, tools and prompts for documents and research come before coding tools |
 | 5 | Cloud models lead; local models do simple jobs | Summaries, drafts, sorting and extraction can run locally. Orchestration doesn't |

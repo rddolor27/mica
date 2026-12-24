@@ -1,5 +1,7 @@
 import type { SettingsInfo } from '../../shared/settings.ts';
 import { createElement, findElement } from '../dom.ts';
+import type { Reply } from '../requests.ts';
+import { prepareLeadPicker } from './leadPicker.ts';
 import { createSettingsForm, type SectionId } from './settingsForm.ts';
 import { fetchSettings } from './settingsRequests.ts';
 
@@ -14,6 +16,7 @@ export function prepareSettings(
     className: 'button',
     textContent: 'Close',
   });
+  const showLeadModels = prepareLeadPicker(updatePage);
   let canClose = () => true;
   const closeSettings = () => {
     if (!canClose()) return;
@@ -26,10 +29,10 @@ export function prepareSettings(
   });
   findElement('open-settings').addEventListener('click', () => openSettings());
   findElement('open-own-agents').addEventListener('click', () => openSettings('agents'));
-  void markSettingsProblem();
+  void readSettings();
 
   async function openSettings(sectionId?: SectionId): Promise<void> {
-    const reply = await fetchSettings();
+    const reply = await readSettings();
     if (reply.ok) {
       const form = createSettingsForm(
         reply.value,
@@ -50,14 +53,21 @@ export function prepareSettings(
   }
 
   async function updatePage(): Promise<void> {
-    await Promise.all([refreshTeam(), markSettingsProblem()]);
+    await Promise.all([refreshTeam(), readSettings()]);
+  }
+
+  async function readSettings(): Promise<Reply<SettingsInfo>> {
+    const reply = await fetchSettings();
+    if (reply.ok) {
+      markSettingsProblem(reply.value);
+      showLeadModels(reply.value);
+    }
+    return reply;
   }
 }
 
-async function markSettingsProblem(): Promise<void> {
-  const reply = await fetchSettings();
-  if (!reply.ok) return;
-  const needsFix = reply.value.fileProblem !== null || findBrokenSection(reply.value) !== null;
+function markSettingsProblem(info: SettingsInfo): void {
+  const needsFix = info.fileProblem !== null || findBrokenSection(info) !== null;
   const button = findElement('open-settings');
   button.dataset.needsFix = String(needsFix);
   button.title = needsFix ? 'Fix a problem in Settings' : 'Settings';

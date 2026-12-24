@@ -90,6 +90,10 @@ An engine is a program that runs a model on your own computer, for free. Open **
 
 The app never installs or starts an engine. It asks only engines on this computer.
 
+## Choose who leads
+
+The lead is the orchestrator: it plans the work and hands it out. Choose its model at the left side of the main screen, under **Team**. The list has every model that is ready, from Claude, OpenAI, this computer or another provider. Your choice is saved at once and starts with the next task. The other agents keep their models.
+
 ## Create your own agents
 
 Press the plus next to **Team**, or open **Settings**, then **Your agents**. Press **New agent** and fill in the form:

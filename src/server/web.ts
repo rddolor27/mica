@@ -166,6 +166,13 @@ const newGoalSchema: ObjectSchema = {
   additionalProperties: false,
 };
 
+const leadModelSchema: ObjectSchema = {
+  type: 'object',
+  properties: { modelId: { type: 'string', minLength: 1 } },
+  required: ['modelId'],
+  additionalProperties: false,
+};
+
 const connectionCheckSchema: ObjectSchema = {
   type: 'object',
   properties: { providerId: { type: 'string', minLength: 1 } },
@@ -273,6 +280,16 @@ function createAppCommands({
     [
       '/api/settings',
       { schema: settingsSchema, run: (body) => toWebReply(settingsEditor.save(body as Settings)) },
+    ],
+    [
+      '/api/lead-model',
+      {
+        schema: leadModelSchema,
+        run(body) {
+          const { modelId } = body as { modelId: string };
+          return toWebReply(settingsEditor.saveLeadModel(modelId));
+        },
+      },
     ],
     [
       '/api/connection-check',

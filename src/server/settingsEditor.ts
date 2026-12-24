@@ -79,8 +79,24 @@ export class SettingsEditor {
     ].find((modelId) => !this.#modelChooser.hasModel(modelId));
     return unknownModelId === undefined
       ? this.#settings.save(settings)
-      : { ok: false, message: `The model list has no "${unknownModelId}".` };
+      : refuseUnknownModel(unknownModelId);
   }
+
+  saveLeadModel(modelId: string): CommandResult {
+    if (this.#settings.findFileProblem() !== null) {
+      return { ok: false, message: 'The settings file has a problem. Open Settings to fix it first.' };
+    }
+    if (!this.#modelChooser.hasModel(modelId)) return refuseUnknownModel(modelId);
+    const settings = this.#settings.read();
+    return this.#settings.save({
+      ...settings,
+      roleModels: { ...settings.roleModels, orchestrator: modelId },
+    });
+  }
+}
+
+function refuseUnknownModel(modelId: string): CommandResult {
+  return { ok: false, message: `The model list has no "${modelId}".` };
 }
 
 function findProviderNeed(models: ModelEntry[]): ProviderNeed {

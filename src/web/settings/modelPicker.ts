@@ -1,7 +1,7 @@
 import type { ModelEntry } from '../../shared/models.ts';
 import type { ProviderInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
-import { describeModel, describeReadiness } from './modelText.ts';
+import { describeModel, describeReadiness, describeSetupProblem } from './modelText.ts';
 
 export type ModelNeed = { id: string; title: string; modelId: string };
 
@@ -74,10 +74,6 @@ export function createModelPicker(need: ModelNeed, providers: ProviderInfo[]): M
       ? describeSetupProblem(chosen.provider)
       : `The model "${need.modelId}" is not in the list anymore. Choose another one.`;
   }
-}
-
-function describeSetupProblem(provider: ProviderInfo): string {
-  return provider.setupProblem === null ? '' : describeReadiness(provider);
 }
 
 function createOption(need: ModelNeed, provider: ProviderInfo, model: ModelEntry): ModelOption {

@@ -61,6 +61,10 @@ export function describeReadiness({ needs, setupProblem }: ProviderInfo): string
     : setupProblem;
 }
 
+export function describeSetupProblem(provider: ProviderInfo): string {
+  return provider.setupProblem === null ? '' : describeReadiness(provider);
+}
+
 export function describeCheckCost(costUsd: number, usesPlan: boolean): string {
   if (usesPlan) return 'It used a little of your plan.';
   if (costUsd === 0) return 'It cost nothing.';
