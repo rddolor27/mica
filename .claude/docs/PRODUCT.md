@@ -8,7 +8,7 @@ Mica is a harness that can run every engine, or the one the owner chooses. The o
 
 The agents are a company that the owner oversees. The owner gives a goal. A main orchestrator breaks it into tasks and hands them to roles such as business analyst and QA. The office shows each agent working, so the owner can see what is happening at a glance.
 
-## Decided (22 to 24 December 2026)
+## Decided (22 to 25 December 2026)
 
 | # | Decision | What it means for the build |
 |---|---|---|
@@ -32,6 +32,8 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 18 | Mica can download the engines when the owner asks for it | Each download needs the owner's yes. See `.claude/docs/requirements/install-engines.md` |
 | 19 | Mica has its own engine, on top of llama.cpp | It picks the model, starts by itself and stops without work. The other engines stay. See `.claude/docs/requirements/mica-engine.md` |
 | 20 | Mica's own harness can do what normal harnesses do | One agent works in a folder that the owner chooses, next to the team. What it may do alone and what it asks first are assumed until the owner confirms them. See `.claude/docs/requirements/folder-work.md` |
+| 21 | Mica is open source. The owner doesn't want to earn money with it | The README lists everything that Mica uses, with makers and licences. The app doesn't show that list. A new part goes on it in the same change |
+| 22 | NOCA, the open computer agent from NVIDIA, is part of Mica by default | Who installs Mica gets NOCA too. How it works in Mica is proposed, not decided. See `.claude/docs/requirements/noca.md` |
 
 ## The first job: idea to requirements
 
@@ -59,3 +61,4 @@ It needs three roles: orchestrator, business analyst and QA. The orchestrator pa
 |---|---|---|
 | 1 | What are the spending limits per day and per goal? | The app uses $2 for one goal and $5 for one day until the owner chooses. Both can be changed in Settings |
 | 2 | Which provider gets the first API key? The owner has none yet | Claude, OpenAI, Gemini and DeepSeek are built, but none was used with a real key. The first key decides which one we check first |
+| 3 | Which licence does Mica get? MIT is suggested | Without a licence file, nobody else may legally use or change the code, even when they can read it |

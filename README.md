@@ -184,6 +184,85 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `data/` | Your saved work and settings, and the engines that Mica installed. It stays on this computer and out of git |
 | `src/web/logos/` | The logos that may be public, from `THIRD_PARTY_NOTICES.md`. You can put more in `data/logos/`, only for this computer: an SVG or PNG file with the id of the engine, harness or provider as its name, such as `claude.svg`, or the name of a model family, such as `qwen.svg`. Then start Mica again |
 
-## Borrowed parts
+## Open source
 
-The font is [Geist](https://github.com/vercel/geist-font). Its licence is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Mica is open source, and it is not made to earn money. It uses the work of many other people. Here is all of it, checked on 25 December 2026. The licence texts of the parts inside Mica are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). All names and logos belong to their owners, who did not make or approve Mica.
+
+**Inside Mica**
+
+| Part | What for | Made by | Licence |
+|---|---|---|---|
+| [Geist and Geist Mono](https://github.com/vercel/geist-font) | The letters on the screen | The Geist Project Authors, Vercel | OFL 1.1 |
+| [Logo of llama.cpp](https://github.com/ggml-org/llama-brand) | Shows which engine is meant | The ggml authors | CC BY-NC 4.0 |
+| [Logo of LM Studio](https://lmstudio.ai/brand) | Shows which engine is meant | LM Studio | Their brand rules |
+| [Logo of Basalt](https://github.com/jesdga95/basalt) | Shows which engine is meant | Jesús Gulfo | MIT |
+| [Logo of Strata](https://github.com/Niko1221/Strata) | Shows which engine is meant | Niko1221 and the Strata contributors | MIT |
+| [Logo of Splash](https://github.com/incoai/splash) | Shows which engine is meant | incoai | Apache 2.0 |
+
+**What Mica is built on**
+
+| Part | What for | Made by | Licence |
+|---|---|---|---|
+| [Node.js](https://github.com/nodejs/node) | Runs the app | Node.js contributors | MIT |
+| [SQLite](https://www.sqlite.org/copyright.html) | Saves your work. It comes with Node.js | The SQLite authors | Public domain |
+| [Tauri](https://github.com/tauri-apps/tauri) | Makes the window | The Tauri contributors | MIT or Apache 2.0 |
+| [Rust](https://github.com/rust-lang/rust) | Builds the window | The Rust contributors | MIT or Apache 2.0 |
+| [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) | Shows the page in the window. It comes with Windows | Microsoft | Not open source |
+
+**What Mica downloads when you press Install**
+
+| Part | What for | Made by | Licence |
+|---|---|---|---|
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | Mica Engine and llama.cpp | The ggml authors | MIT |
+| [Granite 4.2 3B](https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF) | The small model of Mica Engine, llama.cpp and Ollama | IBM | Apache 2.0 |
+| [Granite 4.2 8B](https://huggingface.co/ibm-granite/granite-4.2-8b-GGUF) | The bigger model of Mica Engine | IBM | Apache 2.0 |
+| [Ollama](https://github.com/ollama/ollama) | An engine | Ollama | MIT |
+| [Basalt](https://github.com/jesdga95/basalt) | An engine | Jesús Gulfo | MIT |
+| [Gemma 4 26B](https://huggingface.co/jesdga/Gemma-4-Basalt) | The model of Basalt | Google, prepared by Jesús Gulfo | Apache 2.0 |
+| [cuBLAS](https://docs.nvidia.com/cuda/eula/index.html) | Basalt needs it | NVIDIA | NVIDIA's own terms, not open source |
+| [uv](https://github.com/astral-sh/uv) | Gets Python for Basalt | Astral | MIT or Apache 2.0 |
+| [Strata](https://github.com/Niko1221/Strata) | An engine | Niko1221 and the Strata contributors | MIT |
+| [LM Studio](https://lmstudio.ai/app-terms) | An engine | LM Studio | Their own terms, not open source |
+
+**What Mica works with, when you have it**
+
+| Part | What for | Made by | Licence |
+|---|---|---|---|
+| [Claude Code](https://github.com/anthropics/claude-code) | A harness, with your Claude plan | Anthropic | Not open source |
+| [Codex](https://github.com/openai/codex) | A harness, with your ChatGPT plan | OpenAI | Apache 2.0 |
+| [Splash](https://github.com/incoai/splash) | An engine for newer Macs | incoai | Apache 2.0 |
+| [vLLM](https://github.com/vllm-project/vllm) and [vLLM Metal](https://github.com/vllm-project/vllm-metal) | An engine for Linux and Macs | The vLLM project | Apache 2.0 |
+
+The cloud models of Anthropic, OpenAI, Google and DeepSeek are services with their own terms.
+
+**Where ideas came from.** Their code is not in Mica.
+
+| Project | What Mica learned | Made by | Licence |
+|---|---|---|---|
+| [T3 Code](https://github.com/pingdotgg/t3code) | One server that owns all the work, and approvals | T3 Tools Inc. | MIT |
+| [Paperclip](https://github.com/paperclipai/paperclip) | Agents as a company with roles, tasks and budgets | Paperclip AI | MIT |
+| [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) | An office where you see the agents work | Pablo De Lucca | MIT |
+| [OpenCode](https://github.com/anomalyco/opencode) | One harness for many models | opencode | MIT |
+| [Basalt](https://github.com/jesdga95/basalt) | The look: small labels and hexagons | Jesús Gulfo | MIT |
+| [Obsidian](https://obsidian.md) | The layout with folders, tabs and panes | Obsidian | Not open source |
+| [LM Studio](https://lmstudio.ai) | The text box in the middle, and settings with switches | LM Studio | Not open source |
+
+<details>
+<summary><b>The 227 Rust packages of the window</b></summary>
+
+Tauri and the window use these packages, or need them while the window is built. Each one is on [crates.io](https://crates.io) under its name, and `desktop/Cargo.lock` has the versions.
+
+- **MIT or Apache 2.0:** anyhow, autocfg, base64, bit-set, bit-vec, bitflags, block-buffer, camino, cargo_toml, cargo-platform, cc, cfg-if, const-oid, cookie, cpufeatures, crc32fast, crossbeam-channel, crossbeam-utils, crypto-common, ctor, deranged, digest, dirs, dirs-sys, displaydoc, dtoa, dyn-clone, equivalent, erased-serde, fastrand, fdeflate, find-msvc-tools, flate2, fnv, form_urlencoded, getrandom (2 versions), glob, hashbrown (2 versions), heck, html5ever, http, hybrid-array, ident_case, idna, idna_adapter, indexmap (2 versions), itoa, json-patch, jsonptr, keyboard-types, libc, lock_api, log, markup5ever, mime, muda, num-conv, parking_lot, parking_lot_core, percent-encoding, pin-project-lite, png, powerfmt, proc-macro2, quote, regex, regex-automata, regex-syntax, rustc_version, rustc-hash, scopeguard, semver, serde, serde_core, serde_derive, serde_derive_internals, serde_json, serde_repr, serde_spanned, serde_with, serde_with_macros, serde-untagged, serialize-to-javascript, serialize-to-javascript-impl, servo_arc, sha2, shlex, siphasher, smallvec, socket2, stable_deref_trait, string_cache, string_cache_codegen, syn (2 versions), tauri, tauri-build, tauri-codegen, tauri-macros, tauri-plugin, tauri-plugin-single-instance, tauri-plugin-window-state, tauri-runtime, tauri-runtime-wry, tauri-utils, tendril, thiserror, thiserror-impl, time, time-core, time-macros, toml, toml_datetime, toml_parser, toml_writer, tray-icon, typeid, typenum, unicode-segmentation, url, utf_types, utf8_iter, uuid, version_check, web_atoms, web-time, window-vibrancy, windows, windows-collections, windows-core, windows-future, windows-implement, windows-interface, windows-link (2 versions), windows-numerics, windows-result, windows-strings, windows-sys (2 versions), windows-threading, windows-version, wry
+- **MIT:** bytes, cargo_metadata, cfb, darling, darling_core, darling_macro, derive_more, derive_more-impl, dom_query, embed-resource, ico, infer, mio, new_debug_unreachable, phf, phf_codegen, phf_generator, phf_macros, phf_shared, plist, precomputed-hash, quick-xml, schemars, schemars_derive, simd-adler32, strsim, synstructure, tauri-winres, tokio, tracing, tracing-attributes, tracing-core, urlpattern, vswhom, vswhom-sys, webview2-com, webview2-com-macros, webview2-com-sys, winnow, winreg, zmij
+- **Unicode 3.0:** icu_collections, icu_locale_core, icu_normalizer, icu_normalizer_data, icu_properties, icu_properties_data, icu_provider, litemap, potential_utf, tinystr, writeable, yoke, yoke-derive, zerofrom, zerofrom-derive, zerotrie, zerovec, zerovec-derive
+- **Unlicense or MIT:** aho-corasick, byteorder, memchr, same-file, walkdir, winapi-util
+- **MPL 2.0:** cssparser, cssparser-macros, dtoa-short, option-ext, selectors
+- **MIT, Apache 2.0 or Zlib:** miniz_oxide (2 versions), raw-window-handle, static_vcruntime
+- **Zlib:** foldhash, zlib-rs
+- **0BSD, MIT or Apache 2.0:** adler2
+- **Apache 2.0:** tao
+- **Apache 2.0 and MIT:** dpi
+- **CC0 1.0, MIT-0 or Apache 2.0:** dunce
+- **MIT or Apache 2.0, and Unicode 3.0:** unicode-ident
+
+</details>

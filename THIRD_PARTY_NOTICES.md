@@ -1,6 +1,6 @@
 # Third-party notices
 
-Mica contains these parts from other projects. Each part keeps its own licence.
+Mica contains these parts from other projects. Each part keeps its own licence. The [README](README.md#open-source) also lists what Mica is built on, downloads, works with and learned from.
 
 ## Geist and Geist Mono: the fonts
 
