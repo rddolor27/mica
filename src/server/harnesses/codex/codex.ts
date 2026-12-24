@@ -15,8 +15,8 @@ import {
   parseJson,
 } from '../../providers/shared/answerParts.ts';
 import { failAsServerError } from '../../providers/shared/chatFormat.ts';
-import type { HarnessConnection, HarnessFacts, SignIn } from '../harness.ts';
-import { failAsNotSignedIn } from '../shared/harnessFailures.ts';
+import type { HarnessConnection, HarnessFacts, OfferedModel, SignIn } from '../harness.ts';
+import { failAsNotSetUp, failAsNotSignedIn } from '../shared/harnessFailures.ts';
 import type { ProgramRequest, ProgramResult } from '../shared/runProgram.ts';
 import { citeFoundPages, writeSearchInstructions } from '../shared/searchText.ts';
 import {
@@ -29,9 +29,11 @@ import { dropEmptyFields, toStrictForm } from './strictForm.ts';
 
 const ANSWER_FORM_FILE = 'answer-form.json';
 const SEARCH_EFFORT = 'low';
+const RECOMMENDED_MODEL = 'recommended';
 const SIGNED_IN_WITH_PLAN = /logged in using chatgpt/i;
 const NOT_SIGNED_IN = /not logged in/i;
 const PLAN_LIMIT = /hit your (usage limit|spend cap)/i;
+const MODEL_NOT_OFFERED = /model is not supported when using codex/i;
 const HARMLESS_ITEMS = ['agent_message', 'reasoning', 'error'];
 const TOOLS_WITHOUT_ACCESS = ['exec', 'wait'];
 
@@ -63,6 +65,18 @@ const OWN_TOOLS_OFF = [
   ...setValue('project_doc_max_bytes', 0),
 ];
 
+const MODEL_LIST_CALL_ID = 2;
+
+const MODEL_LIST_CALLS = [
+  {
+    id: 1,
+    method: 'initialize',
+    params: { clientInfo: { name: 'local_app', title: 'Local app', version: '1' } },
+  },
+  { method: 'initialized' },
+  { id: MODEL_LIST_CALL_ID, method: 'model/list', params: { limit: 100 } },
+];
+
 type FinishedTurn = { ok: true; answer: string; items: JsonRecord[]; usage: Usage };
 
 export const codex: HarnessConnection = {
@@ -70,8 +84,37 @@ export const codex: HarnessConnection = {
   readSignIn,
   describeTurn,
   readReply,
+  modelList: {
+    request: {
+      arguments: ['app-server'],
+      input: MODEL_LIST_CALLS.map((call) => `${JSON.stringify(call)}\n`).join(''),
+      isAnswered: (output) => findModelListAnswer(output) !== undefined,
+    },
+    readModels: readOfferedModels,
+    nameModel,
+  },
   webSearch: { describeSearch, readReply: readSearchReply },
 };
+
+function findModelListAnswer(output: string): JsonRecord | undefined {
+  return readJsonLines(output).find(({ id }) => id === MODEL_LIST_CALL_ID);
+}
+
+function readOfferedModels({ output }: ProgramResult): OfferedModel[] {
+  const list = findModelListAnswer(output)?.result;
+  const rows = isRecord(list) && isRecordList(list.data) ? list.data : [];
+  return rows.flatMap(({ model, description, hidden, isDefault }) =>
+    typeof model === 'string' && model !== '' && hidden !== true
+      ? [{ name: model, description: String(description ?? ''), isRecommended: isDefault === true }]
+      : [],
+  );
+}
+
+function nameModel(name: string): string {
+  return name
+    .replace(/^gpt-/, 'GPT-')
+    .replace(/-([a-z])/g, (_, letter: string) => ` ${letter.toUpperCase()}`);
+}
 
 function setValue(name: string, value: string | number): string[] {
   return ['--config', `${name}=${JSON.stringify(value)}`];
@@ -84,12 +127,12 @@ function readSignIn({ exitCode, output, errorOutput }: ProgramResult): SignIn {
   return SIGNED_IN_WITH_PLAN.test(text) ? 'withPlan' : 'paidPerUse';
 }
 
-function describeTurn({ instructions, messages, tools }: ModelRequest): ProgramRequest {
+function describeTurn({ model, instructions, messages, tools }: ModelRequest): ProgramRequest {
   const answerForm = JSON.stringify(toStrictForm(createAnswerForm(tools)));
   const hasTools = tools.length > 0;
   return {
     arguments: [
-      ...describeCall(writeInstructions(instructions, tools)),
+      ...describeCall(model.providerModelId, writeInstructions(instructions, tools)),
       '--web-search',
       'disabled',
       ...(hasTools ? ['--output-schema', ANSWER_FORM_FILE] : []),
@@ -101,10 +144,10 @@ function describeTurn({ instructions, messages, tools }: ModelRequest): ProgramR
 }
 
 function describeSearch(request: WebSearchRequest): ProgramRequest {
-  const { instructions, question, maxSearches } = request;
+  const { model, instructions, question, maxSearches } = request;
   return {
     arguments: [
-      ...describeCall(writeSearchInstructions(instructions, maxSearches)),
+      ...describeCall(model.providerModelId, writeSearchInstructions(instructions, maxSearches)),
       '--web-search',
       'live',
       '--effort',
@@ -115,10 +158,11 @@ function describeSearch(request: WebSearchRequest): ProgramRequest {
   };
 }
 
-function describeCall(instructions: string): string[] {
+function describeCall(modelName: string, instructions: string): string[] {
   return [
     'exec',
     '--json',
+    ...(modelName === RECOMMENDED_MODEL ? [] : [`--model=${modelName}`]),
     ...OWN_SETTINGS_OFF,
     ...OWN_TOOLS_OFF,
     ...setValue('developer_instructions', instructions),
@@ -160,7 +204,7 @@ function readFinishedTurn(
   facts: HarnessFacts,
   allowedItems: string[],
 ): FinishedTurn | ModelFailure {
-  const events = output.trim().split('\n').map(parseJson).filter(isRecord);
+  const events = readJsonLines(output);
   const items = events.map(({ item }) => item).filter(isRecord);
   const usedTool = items.find(
     ({ type, tool }) =>
@@ -176,6 +220,10 @@ function readFinishedTurn(
   const answer = items.findLast(({ type }) => type === 'agent_message')?.text;
   if (!usage || typeof answer !== 'string') return readFailure(events, errorOutput, facts);
   return { ok: true, answer, items, usage };
+}
+
+function readJsonLines(output: string): JsonRecord[] {
+  return output.trim().split('\n').map(parseJson).filter(isRecord);
 }
 
 function readUsage(usage: unknown): Usage | null {
@@ -202,6 +250,9 @@ function readFailure(
 ): ModelFailure {
   const detail = cleanErrorDetail(events.map(readErrorText).findLast(Boolean) ?? errorOutput.trim());
   if (NOT_SIGNED_IN.test(detail)) return failAsNotSignedIn(facts);
+  if (MODEL_NOT_OFFERED.test(detail)) {
+    return failAsNotSetUp(`${detail} Choose another model in Settings.`);
+  }
   const message = `${facts.label} did not finish its answer. ${detail}`.trim();
   return { ok: false, kind: PLAN_LIMIT.test(detail) ? 'rateLimited' : 'serverError', message };
 }

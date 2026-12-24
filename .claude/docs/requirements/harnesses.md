@@ -17,6 +17,9 @@ The owner already pays for a Claude plan and uses Claude Code. Mica's agents can
 | 5 | What may the program do? | Only answer. Its own tools, settings and memory are off. Mica's tools, steps, approvals and event log stay in charge | Assumed |
 | 6 | How does it count for the spending limits? | It doesn't. Its cost is $0 in Mica, and it counts for the limits of the owner's plan. The limits on steps, time and searches still work | Assumed |
 | 7 | What if it is signed in with an account that pays for each use? | Mica refuses it, because it can't count that money | Assumed |
+| 8 | Which models of Codex can the owner choose? | All that OpenAI offers, with their versions, not only one "Codex" | Owner |
+| 9 | Where does that list come from? | From Codex itself, for the account that is signed in. No model name is written in the code, so new versions show up without a change in Mica | Assumed |
+| 10 | What about models that the owner's plan doesn't have? | They are not in the list. Settings shows which ones the plan has | Assumed |
 
 ## Which harnesses
 
@@ -44,6 +47,10 @@ What their makers say, read on 24 December 2026:
 - [x] When the plan is used up, or nobody is signed in, the work pauses and says why.
 - [x] No API key, login or email address reaches the program's input, the event log or the screen.
 - [x] Codex does the same with a real account, web search included.
+- [x] The lead list and Settings show each Codex model that the plan has, with its version, and one choice that follows OpenAI's recommendation.
+- [x] The chosen version does the work. Two agents can use two different versions in one idea.
+- [x] When OpenAI refuses a model for this account, the work pauses, says why, and asks for another model.
+- [x] When Codex doesn't give its list, the recommended choice still works, and Settings says what happened.
 
 ## Out of scope
 
@@ -51,6 +58,8 @@ Letting a harness work with its own tools, such as changing files or running com
 
 ## Follow-ups for the owner
 
+- Some ChatGPT plans have only the Luna models. OpenAI then refuses the others, such as GPT-6.2 Sol (tried on 24 December 2026). Its [price page](https://learn.chatgpt.com/docs/pricing) lists Sol and Astra for Plus and the bigger plans.
+- Claude Code has no command that lists its models. Mica offers Haiku, Sonnet and Opus, which follow the newest version that the installed Claude Code knows. Fixed versions could be added by name.
 - OpenCode, Grok Build and Copilot need a real run on this computer. Each one must be installed and signed in first.
 - Mica is a public project. Using your own plan on your own computer is your choice. If Mica is ever offered to other people as a product, Anthropic asks for API keys instead: see its [legal page](https://code.claude.com/docs/en/legal-and-compliance).
 - The first lines of `.claude/CLAUDE.md` still say that Mica uses API keys for cloud models.

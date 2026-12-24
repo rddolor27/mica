@@ -1,10 +1,11 @@
 {
   "label": "Codex",
   "command": "codex",
-  "strength": "OpenAI's own agent program. Your agents can use OpenAI's models with the ChatGPT plan that you already have.",
+  "strength": "OpenAI's own agent program. Your agents can use OpenAI's models with the ChatGPT plan that you already have. Your plan decides which models you get.",
   "howToInstall": "Install it from its official page.",
   "howToSignIn": "To sign in, open a terminal, type \"codex login\" and choose to sign in with ChatGPT. Then open Settings again.",
   "websiteUrl": "https://github.com/openai/codex",
   "sourceUrl": "https://learn.chatgpt.com/docs/non-interactive-mode",
-  "checkedOn": "2026-12-24"
+  "checkedOn": "2026-12-24",
+  "modelLimits": { "contextTokens": 200000, "maxOutputTokens": 32000 }
 }

@@ -31,6 +31,7 @@ export type ProgramRequest = {
   arguments: string[];
   input: string;
   files?: Record<string, string>;
+  isAnswered?(output: string): boolean;
 };
 
 type ProgramCall = ProgramRequest & { signal: AbortSignal };
@@ -60,7 +61,10 @@ function runInFolder(program: Program, call: ProgramCall, folder: string): Promi
     const stop = () => stopWithItsChildren(child);
     let output = '';
     let errorOutput = '';
-    child.stdout.setEncoding('utf8').on('data', (text) => (output += text));
+    child.stdout.setEncoding('utf8').on('data', (text) => {
+      output += text;
+      if (call.isAnswered?.(output)) child.stdin.end();
+    });
     child.stderr.setEncoding('utf8').on('data', (text) => (errorOutput += text));
     child.stdin.on('error', leaveReasonToExitCode);
     child.on('error', reject);
@@ -71,7 +75,8 @@ function runInFolder(program: Program, call: ProgramCall, folder: string): Promi
     });
     call.signal.addEventListener('abort', stop);
     if (call.signal.aborted) stop();
-    child.stdin.end(call.input);
+    child.stdin.write(call.input);
+    if (!call.isAnswered) child.stdin.end();
   });
 }
 

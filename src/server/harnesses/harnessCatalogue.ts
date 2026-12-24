@@ -20,6 +20,12 @@ const factsSchema: JsonSchema = {
     websiteUrl: text,
     sourceUrl: text,
     checkedOn: text,
+    modelLimits: {
+      type: 'object',
+      properties: { contextTokens: { type: 'integer' }, maxOutputTokens: { type: 'integer' } },
+      required: ['contextTokens', 'maxOutputTokens'],
+      additionalProperties: false,
+    },
   },
   required: [
     'label',

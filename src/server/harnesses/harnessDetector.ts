@@ -1,11 +1,17 @@
 import type { HarnessInfo, HarnessState } from '../../shared/harnesses.ts';
-import type { Harness, SignIn } from './harness.ts';
+import type { ModelEntry } from '../../shared/models.ts';
+import type { Harness, ModelList, OfferedModel, SignIn } from './harness.ts';
 import { findProgram, type Program } from './shared/findProgram.ts';
 import { runProgram } from './shared/runProgram.ts';
 
 const CHECK_TIME_LIMIT_MS = 8000;
 
-type Reading = { state: HarnessState; stateText: string; program: Program | null };
+type Reading = {
+  state: HarnessState;
+  stateText: string;
+  program: Program | null;
+  offeredModels: OfferedModel[];
+};
 
 export class HarnessDetector {
   readonly #harnesses: Harness[];
@@ -31,6 +37,32 @@ export class HarnessDetector {
     return reading?.state === 'ready' ? null : (reading?.stateText ?? 'Not checked yet.');
   }
 
+  listUsableModels(harnessId: string): ModelEntry[] {
+    const models = this.#readings.get(harnessId)?.offeredModels ?? [];
+    return models.flatMap(({ name }) => this.findModel(`${harnessId}/${name}`) ?? []);
+  }
+
+  findModel(modelId: string): ModelEntry | null {
+    const harness = this.#harnesses.find(({ id }) => modelId.startsWith(`${id}/`));
+    if (!harness?.modelList || !harness.modelLimits) return null;
+    const modelName = modelId.slice(harness.id.length + 1);
+    const offeredModel = this.#readings
+      .get(harness.id)
+      ?.offeredModels.find(({ name }) => name === modelName);
+    return {
+      id: modelId,
+      label: `${harness.modelList.nameModel(modelName)} in ${harness.label}`,
+      providerId: harness.id,
+      providerModelId: modelName,
+      runsLocally: false,
+      usesPlan: true,
+      ...harness.modelLimits,
+      pricing: null,
+      webSearch: harness.webSearch ? { usdPerSearch: 0, reservedInputTokens: 0 } : null,
+      note: offeredModel?.description ?? '',
+    };
+  }
+
   async findReadyProgram(harness: Harness): Promise<Program | null> {
     const reading = await this.#findReading(harness);
     return reading.state === 'ready' ? reading.program : null;
@@ -53,11 +85,43 @@ export class HarnessDetector {
   async #check(harness: Harness): Promise<Reading> {
     const program = findProgram(harness.command);
     const reading = program
-      ? { ...describeSignIn(harness, await readSignIn(harness, program)), program }
+      ? await checkProgram(harness, program)
       : describeMissingProgram(harness);
     this.#readings.set(harness.id, reading);
     return reading;
   }
+}
+
+async function checkProgram(harness: Harness, program: Program): Promise<Reading> {
+  const { state, stateText } = describeSignIn(harness, await readSignIn(harness, program));
+  if (state !== 'ready' || !harness.modelList) {
+    return { state, stateText, program, offeredModels: [] };
+  }
+  const offeredModels = await readOfferedModels(harness.modelList, program);
+  const modelsText = describeOfferedModels(harness.modelList, offeredModels);
+  return { state, stateText: `${stateText} ${modelsText}`, program, offeredModels };
+}
+
+async function readOfferedModels(
+  { request, readModels }: ModelList,
+  program: Program,
+): Promise<OfferedModel[]> {
+  try {
+    const signal = AbortSignal.timeout(CHECK_TIME_LIMIT_MS);
+    return readModels(await runProgram(program, { ...request, signal }));
+  } catch {
+    return [];
+  }
+}
+
+function describeOfferedModels({ nameModel }: ModelList, models: OfferedModel[]): string {
+  if (models.length === 0) {
+    return 'It did not say which models your plan has, so you can only choose the recommended one.';
+  }
+  const names = models.map(({ name, isRecommended }) =>
+    isRecommended ? `${nameModel(name)} (recommended)` : nameModel(name),
+  );
+  return `Your plan has: ${names.join(', ')}.`;
 }
 
 async function readSignIn(harness: Harness, program: Program): Promise<SignIn> {
@@ -104,5 +168,6 @@ function describeMissingProgram({ howToInstall, howToSignIn }: Harness): Reading
     state: 'notInstalled',
     stateText: `It is not on this computer. ${howToInstall} ${howToSignIn}`,
     program: null,
+    offeredModels: [],
   };
 }

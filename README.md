@@ -75,6 +75,7 @@ If you use Claude Code or Codex, your agents can work through it. You need no AP
 2. Open **Settings**, then **Harnesses**. When it says "Ready", press **Check**. This sends one very short message.
 3. Under **Team**, choose its models, then save. Each agent of your own can use them too.
 
+- **Codex shows the models of your own ChatGPT plan,** each with its version, such as GPT-6 Luna or GPT-6.2 Sol. OpenAI decides which plan gets which model. "Codex (recommended)" moves to a newer version by itself. After you change your plan, start Mica again.
 - **It counts for the limits of your plan,** not for the spending limits in Mica. Several agents at once use a plan quickly. When the plan is used up, the work pauses and tells you. Press Continue later.
 - **The program only answers.** Its own tools, such as changing files or running commands, are off. Your approvals, the plan and QA work the same.
 - **Mica never sees your login.** It only asks the program if you are signed in. An account that pays for each use is not accepted, because Mica can't count that money.

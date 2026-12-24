@@ -1,7 +1,7 @@
 [
   {
     "id": "codex-recommended",
-    "label": "Codex",
+    "label": "Codex (recommended)",
     "providerId": "codex",
     "providerModelId": "recommended",
     "runsLocally": false,
@@ -9,6 +9,6 @@
     "contextTokens": 200000,
     "maxOutputTokens": 32000,
     "webSearch": { "usdPerSearch": 0, "reservedInputTokens": 0 },
-    "note": "Codex chooses the model that OpenAI recommends for your plan."
+    "note": "OpenAI chooses it for your plan, and moves it to a newer version by itself."
   }
 ]

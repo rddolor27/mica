@@ -53,7 +53,7 @@ export async function startServer(): Promise<RunningServer> {
       harnesses,
       harnessDetector,
     ),
-    engineDetector,
+    [engineDetector, harnessDetector],
     settings,
   );
   const rolesFolder = join(projectFolder, 'roles');
