@@ -26,6 +26,14 @@
   margin-top: 4px;
 }
 
+.usage-plans {
+  margin-top: 20px;
+}
+
+.usage-plans h3 {
+  font-size: 1rem;
+}
+
 .usage-choice {
   display: flex;
   flex-wrap: wrap;

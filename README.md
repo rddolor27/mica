@@ -167,6 +167,7 @@ The line at the bottom shows the tokens of today. Click it, or press **Usage** a
 - **Choose the time:** today, 7 days, 30 days or all. Work from before this page existed is counted too, but for Claude Code those older numbers are too low.
 - **Read the summary.** It says in a few sentences who used the most and how it compares with the time before. Mica makes it from the numbers, without a model. **Copy summary** copies it with the lists.
 - **See where the tokens went:** by model, by agent or by idea.
+- **See how much of your plan is used.** For Claude Code and Codex, the top of the page shows each limit, how much is used and when it starts again. Codex is asked when you open the page, at most once a minute, and this uses no tokens. Claude Code says it only together with an answer, and often without the percent.
 - **"Read again from cache"** is text that the model already knew from an earlier step. It is much cheaper than new text.
 - **Answers that failed or were stopped** have no number, because the provider sends none. The page says how many there were.
 

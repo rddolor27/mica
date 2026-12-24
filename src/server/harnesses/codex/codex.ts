@@ -1,4 +1,5 @@
 import type { Usage } from '../../../shared/events.ts';
+import type { PlanWindowState } from '../../../shared/planLimits.ts';
 import type {
   ModelFailure,
   ModelReply,
@@ -18,6 +19,7 @@ import { failAsServerError } from '../../providers/shared/chatFormat.ts';
 import type { HarnessConnection, HarnessFacts, OfferedModel, SignIn } from '../harness.ts';
 import { failAsNotSetUp, failAsNotSignedIn } from '../shared/harnessFailures.ts';
 import type { ProgramResult } from '../../programs.ts';
+import { isPositiveNumber, readRoundedPercent, readUnixTime } from '../shared/planNumbers.ts';
 import type { ProgramRequest } from '../shared/runProgram.ts';
 import { citeFoundPages, writeSearchInstructions } from '../shared/searchText.ts';
 import {
@@ -67,16 +69,15 @@ const OWN_TOOLS_OFF = [
   ...setValue('project_doc_max_bytes', 0),
 ];
 
-const MODEL_LIST_CALL_ID = 2;
+const SERVER_QUESTION_ID = 2;
 
-const MODEL_LIST_CALLS = [
+const SERVER_GREETING = [
   {
     id: 1,
     method: 'initialize',
     params: { clientInfo: { name: 'local_app', title: 'Local app', version: '1' } },
   },
   { method: 'initialized' },
-  { id: MODEL_LIST_CALL_ID, method: 'model/list', params: { limit: 100 } },
 ];
 
 type FinishedTurn = { ok: true; answer: string; items: JsonRecord[]; usage: Usage };
@@ -87,23 +88,46 @@ export const codex: HarnessConnection = {
   describeTurn,
   readReply,
   modelList: {
-    request: {
-      arguments: ['app-server'],
-      input: MODEL_LIST_CALLS.map((call) => `${JSON.stringify(call)}\n`).join(''),
-      isAnswered: (output) => findModelListAnswer(output) !== undefined,
-    },
+    request: askServer('model/list', { limit: 100 }),
     readModels: readOfferedModels,
     nameModel,
+  },
+  planLimits: {
+    request: askServer('account/rateLimits/read', { excludeResetCreditDetails: true }),
+    readWindows: readPlanWindows,
   },
   webSearch: { describeSearch, readReply: readSearchReply },
 };
 
-function findModelListAnswer(output: string): JsonRecord | undefined {
-  return readJsonLines(output).find(({ id }) => id === MODEL_LIST_CALL_ID);
+function askServer(method: string, params: JsonRecord): ProgramRequest {
+  const calls = [...SERVER_GREETING, { id: SERVER_QUESTION_ID, method, params }];
+  return {
+    arguments: ['app-server'],
+    input: calls.map((call) => `${JSON.stringify(call)}\n`).join(''),
+    isAnswered: (output) => findServerAnswer(output) !== undefined,
+  };
+}
+
+function findServerAnswer(output: string): JsonRecord | undefined {
+  return readJsonLines(output).find(({ id }) => id === SERVER_QUESTION_ID);
+}
+
+function readPlanWindows({ output }: ProgramResult): PlanWindowState[] {
+  const answer = findServerAnswer(output)?.result;
+  const limits = isRecord(answer) && isRecord(answer.rateLimits) ? answer.rateLimits : {};
+  return [limits.primary, limits.secondary].filter(isRecord).map((window) => {
+    const usedPercent = readRoundedPercent(window.usedPercent);
+    return {
+      lengthMinutes: isPositiveNumber(window.windowDurationMins) ? window.windowDurationMins : null,
+      usedPercent,
+      isUsedUp: usedPercent === null ? null : usedPercent >= 100,
+      startsAgainAt: readUnixTime(window.resetsAt),
+    };
+  });
 }
 
 function readOfferedModels({ output }: ProgramResult): OfferedModel[] {
-  const list = findModelListAnswer(output)?.result;
+  const list = findServerAnswer(output)?.result;
   const rows = isRecord(list) && isRecordList(list.data) ? list.data : [];
   return rows.flatMap(({ model, description, hidden, isDefault }) =>
     typeof model === 'string' && model !== '' && hidden !== true

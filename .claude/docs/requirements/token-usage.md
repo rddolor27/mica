@@ -45,6 +45,4 @@ A limit on tokens, a file to download, and the short messages of the Check butto
 
 ## Follow-ups for the owner
 
-- Show how much of the Claude or ChatGPT plan is left. Both programs have an official way to ask, without reading login files (checked on 25 December 2026):
-  - Codex: `codex app-server`, the question `account/rateLimits/read`. It is marked as experimental.
-  - Claude Code: `rate_limit_event` in its live output, which doesn't always say the percentage. From version 2.1.273 on, `/usage` gives the full numbers.
+- How much of the Claude or ChatGPT plan is used has its own page: [plan-usage.md](plan-usage.md).

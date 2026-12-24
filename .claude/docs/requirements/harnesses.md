@@ -58,7 +58,7 @@ What their makers say, read on 24 December 2026:
 
 ## Out of scope
 
-Letting a harness work with its own tools, such as changing files or running commands. A sign-in button in Mica. Showing how much of the plan is left.
+Letting a harness work with its own tools, such as changing files or running commands. A sign-in button in Mica.
 
 ## Follow-ups for the owner
 

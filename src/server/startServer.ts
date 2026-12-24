@@ -8,6 +8,7 @@ import { EngineKeeper } from './engines/install/engineKeeper.ts';
 import { describeLogProblem, EventLog } from './eventLog.ts';
 import { loadHarnesses } from './harnesses/harnessCatalogue.ts';
 import { HarnessDetector } from './harnesses/harnessDetector.ts';
+import { PlanLimitBook } from './harnesses/planLimitBook.ts';
 import { LogoShelf } from './logoShelf.ts';
 import { loadModelCatalogue } from './modelCatalogue.ts';
 import { ModelChooser } from './modelChooser.ts';
@@ -51,6 +52,7 @@ export async function startServer(): Promise<RunningServer> {
   const engineDetector = new EngineDetector(engineCatalogue, engineKeeper, logoShelf);
   const harnesses = loadHarnesses();
   const harnessDetector = new HarnessDetector(harnesses, logoShelf);
+  const planLimitBook = new PlanLimitBook(harnesses, harnessDetector);
   const modelChooser = new ModelChooser(
     loadModelCatalogue(),
     createProviders(
@@ -59,6 +61,7 @@ export async function startServer(): Promise<RunningServer> {
       engineDetector,
       harnesses,
       harnessDetector,
+      planLimitBook,
     ),
     [engineDetector, harnessDetector],
     settings,
@@ -89,6 +92,7 @@ export async function startServer(): Promise<RunningServer> {
     flow,
     modelChooser,
     engineDetector,
+    planLimitBook,
     logoShelf,
     settingsEditor: new SettingsEditor(
       settings,

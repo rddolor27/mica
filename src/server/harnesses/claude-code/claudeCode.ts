@@ -1,4 +1,5 @@
 import type { Usage } from '../../../shared/events.ts';
+import type { PlanWindowState } from '../../../shared/planLimits.ts';
 import type {
   ModelErrorKind,
   ModelFailure,
@@ -21,6 +22,7 @@ import { isAtLeast } from '../../versions.ts';
 import type { HarnessConnection, HarnessFacts, OfferedModel, SignIn } from '../harness.ts';
 import { failAsNotSignedIn } from '../shared/harnessFailures.ts';
 import type { ProgramResult } from '../../programs.ts';
+import { readRoundedPercent, readUnixTime } from '../shared/planNumbers.ts';
 import type { ProgramRequest } from '../shared/runProgram.ts';
 import { citeFoundPages, writeSearchInstructions } from '../shared/searchText.ts';
 import {
@@ -46,6 +48,11 @@ const ONE_FIELD = { minProperties: 1, maxProperties: 1 };
 const NOT_SIGNED_IN = /not logged in|\/login/i;
 const PROGRAM_VERSION = /\d+(\.\d+)+/;
 
+const PLAN_WINDOW_MINUTES = new Map<unknown, number>([
+  ['five_hour', 300],
+  ['seven_day', 10_080],
+]);
+
 const ERROR_KINDS = new Map<unknown, ModelErrorKind>([
   [400, 'badRequest'],
   [404, 'badRequest'],
@@ -65,6 +72,7 @@ export const claudeCode: HarnessConnection = {
     readModels: listModelVersions,
     nameModel,
   },
+  planLimits: { readWindows: readPlanWindows },
   webSearch: { describeSearch, readReply: readSearchReply },
 };
 
@@ -102,8 +110,6 @@ function describeTurn({ model, instructions, messages, tools }: ModelRequest): P
   return {
     arguments: [
       ...describeCall(model.providerModelId, EFFORT),
-      '--output-format',
-      'json',
       '--tools',
       '',
       ...(tools.length > 0 ? ['--json-schema', JSON.stringify(answerForm)] : []),
@@ -118,9 +124,6 @@ function describeSearch(request: WebSearchRequest): ProgramRequest {
   return {
     arguments: [
       ...describeCall(model.providerModelId, SEARCH_EFFORT),
-      '--output-format',
-      'stream-json',
-      '--verbose',
       '--tools',
       SEARCH_TOOL,
       '--allowedTools',
@@ -140,12 +143,15 @@ function describeCall(modelName: string, effort: string): string[] {
     effort,
     '--system-prompt-file',
     INSTRUCTIONS_FILE,
+    '--output-format',
+    'stream-json',
+    '--verbose',
     ...OWN_SETTINGS_OFF,
   ];
 }
 
 function readReply(result: ProgramResult, facts: HarnessFacts): ModelReply {
-  const finished = readFinishedTurn(parseJson(result.output), result, facts);
+  const finished = readFinishedTurn(readEvents(result), result, facts);
   if (!finished.ok) return finished;
   const { turn } = finished;
   const usage = readTurnUsage(turn);
@@ -162,8 +168,8 @@ function readReply(result: ProgramResult, facts: HarnessFacts): ModelReply {
 }
 
 function readSearchReply(result: ProgramResult, facts: HarnessFacts): WebSearchReply {
-  const events = result.output.trim().split('\n').map(parseJson).filter(isRecord);
-  const finished = readFinishedTurn(events.at(-1), result, facts);
+  const events = readEvents(result);
+  const finished = readFinishedTurn(events, result, facts);
   if (!finished.ok) return finished;
   const usage = readTurnUsage(finished.turn);
   if (!usage) return failAsUnreadable(facts, result);
@@ -211,12 +217,37 @@ function listFoundPages({ results }: JsonRecord): JsonRecord[] {
   return pageLists.flatMap(({ content }) => (isRecordList(content) ? content : []));
 }
 
+function readEvents({ output }: ProgramResult): JsonRecord[] {
+  return output.trim().split('\n').map(parseJson).filter(isRecord);
+}
+
+function readPlanWindows(result: ProgramResult): PlanWindowState[] {
+  const newestByMinutes = new Map(
+    readEvents(result).flatMap(({ rate_limit_info: limit }): [number, PlanWindowState][] => {
+      const lengthMinutes = isRecord(limit) && PLAN_WINDOW_MINUTES.get(limit.rateLimitType);
+      return lengthMinutes ? [[lengthMinutes, readPlanWindow(limit, lengthMinutes)]] : [];
+    }),
+  );
+  return [...newestByMinutes.values()];
+}
+
+function readPlanWindow(limit: JsonRecord, lengthMinutes: number): PlanWindowState {
+  const { status, utilization, resetsAt } = limit;
+  return {
+    lengthMinutes,
+    usedPercent: typeof utilization === 'number' ? readRoundedPercent(utilization * 100) : null,
+    isUsedUp: typeof status === 'string' ? status === 'rejected' : null,
+    startsAgainAt: readUnixTime(resetsAt),
+  };
+}
+
 function readFinishedTurn(
-  turn: unknown,
+  events: JsonRecord[],
   result: ProgramResult,
   facts: HarnessFacts,
 ): FinishedTurn | ModelFailure {
-  if (!isRecord(turn) || turn.type !== 'result') return failAsUnreadable(facts, result);
+  const turn = events.findLast(({ type }) => type === 'result');
+  if (!turn) return failAsUnreadable(facts, result);
   if (turn.subtype === 'success' && turn.is_error === false) return { ok: true, turn };
   const detail = cleanErrorDetail(String(turn.result ?? describeEnd(turn.subtype)));
   if (NOT_SIGNED_IN.test(detail)) return failAsNotSignedIn(facts);

@@ -8,6 +8,7 @@ import {
 } from '../../shared/tokenUsage.ts';
 import { copyText, createElement, findElement } from '../dom.ts';
 import { createDayChart } from './dayChart.ts';
+import { createPlanLimitList } from './planLimitList.ts';
 import {
   BY_MODEL,
   chooseRecords,
@@ -56,6 +57,7 @@ export function prepareUsage(openGoal: (goalId: string) => void): void {
   function openUsage(): void {
     if (workspace.inert) return;
     page.show();
+    page.loadPlanLimits();
     dialog.show();
     workspace.inert = true;
     dialog.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
@@ -71,6 +73,7 @@ function createUsagePage(closeUsage: () => void, openIdea: (goalId: string) => v
   let period = LAST_7_DAYS;
   let grouping = BY_MODEL;
   let shownKey = '';
+  const planLimits = createPlanLimitList();
   const summary = createElement('p', { className: 'usage-summary' });
   const total = createElement('strong', {});
   const tiles = {
@@ -134,6 +137,7 @@ function createUsagePage(closeUsage: () => void, openIdea: (goalId: string) => v
       { className: 'usage-content' },
       createElement('h2', { textContent: 'Token usage' }),
       createElement('p', { className: 'quiet', textContent: INTRODUCTION }),
+      planLimits.element,
       createChoice('Time', PERIODS, period, (chosen) => {
         period = chosen;
         show();
@@ -143,7 +147,7 @@ function createUsagePage(closeUsage: () => void, openIdea: (goalId: string) => v
     ),
     createElement('div', { className: 'usage-actions' }, copyResult, copyButton, closeButton),
   );
-  return { element, show };
+  return { element, show, loadPlanLimits: planLimits.load };
 
   function show(): void {
     const today = new Date();

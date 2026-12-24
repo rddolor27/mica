@@ -15,6 +15,7 @@ import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import { describeSaveProblem, type EventLog } from './eventLog.ts';
+import type { PlanLimitBook } from './harnesses/planLimitBook.ts';
 import type { LogoShelf } from './logoShelf.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult, RequirementsFlow, TaskChoice } from './requirementsFlow.ts';
@@ -72,6 +73,7 @@ export type WebParts = {
   flow: RequirementsFlow;
   modelChooser: ModelChooser;
   engineDetector: EngineDetector;
+  planLimitBook: PlanLimitBook;
   logoShelf: LogoShelf;
   settingsEditor: SettingsEditor;
   readTeamInfo(): TeamInfo;
@@ -120,6 +122,9 @@ export function createWebServer(parts: WebParts): Server {
     }
     if (pathname === '/api/engines') {
       return sendJson(response, 200, await parts.engineDetector.checkEngines());
+    }
+    if (pathname === '/api/plan-limits') {
+      return sendJson(response, 200, await parts.planLimitBook.readLimits());
     }
     const filePath = files.get(pathname) ?? parts.logoShelf.findFile(pathname);
     if (!filePath) return sendJson(response, 404, { message: 'Not found.' });

@@ -1,3 +1,4 @@
+import type { PlanWindowState } from '../../shared/planLimits.ts';
 import type { ModelReply, ModelRequest, WebSearchReply, WebSearchRequest } from '../model.ts';
 import type { ProgramResult } from '../programs.ts';
 import type { ProgramRequest } from './shared/runProgram.ts';
@@ -35,12 +36,18 @@ export type ModelList = {
   nameModel(name: string): string;
 };
 
+export type PlanLimitSource = {
+  request?: ProgramRequest;
+  readWindows(result: ProgramResult): PlanWindowState[];
+};
+
 export type HarnessConnection = {
   signInCheck: string[];
   readSignIn(result: ProgramResult): SignIn;
   describeTurn(request: ModelRequest): ProgramRequest;
   readReply(result: ProgramResult, facts: HarnessFacts): ModelReply;
   modelList?: ModelList;
+  planLimits?: PlanLimitSource;
   webSearch?: {
     describeSearch(request: WebSearchRequest): ProgramRequest;
     readReply(result: ProgramResult, facts: HarnessFacts): WebSearchReply;

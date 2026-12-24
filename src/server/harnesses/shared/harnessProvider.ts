@@ -1,6 +1,7 @@
 import type { ModelFailure, ModelProvider } from '../../model.ts';
 import type { Harness, HarnessFacts } from '../harness.ts';
 import type { HarnessDetector } from '../harnessDetector.ts';
+import type { PlanLimitBook } from '../planLimitBook.ts';
 import { failAsNotSetUp } from './harnessFailures.ts';
 import type { ProgramResult } from '../../programs.ts';
 import { type ProgramRequest, runProgram } from './runProgram.ts';
@@ -11,7 +12,11 @@ function waitForStop(signal: AbortSignal): Promise<never> {
   });
 }
 
-export function createHarnessProvider(harness: Harness, detector: HarnessDetector): ModelProvider {
+export function createHarnessProvider(
+  harness: Harness,
+  detector: HarnessDetector,
+  planLimitBook: PlanLimitBook,
+): ModelProvider {
   const { id, label, webSearch } = harness;
   return {
     id,
@@ -34,7 +39,10 @@ export function createHarnessProvider(harness: Harness, detector: HarnessDetecto
     const program = await Promise.race([detector.findReadyProgram(harness), waitForStop(signal)]);
     if (!program) return failAsNotSetUp(`${label}: ${detector.findSetupProblem(id)}`);
     const reply = await runProgram(program, { ...request, signal }).then(
-      (result) => readReply(result, harness),
+      (result) => {
+        planLimitBook.noteAnswer(harness, result);
+        return readReply(result, harness);
+      },
       describeFailedStart,
     );
     if (!reply.ok && reply.kind === 'notSetUp') detector.forgetReading(id);
