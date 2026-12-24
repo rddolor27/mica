@@ -1,4 +1,6 @@
-import type { RoleId } from './events.ts';
+import type { AuthorId, OwnAgentId, RoleId, StandardRoleId } from './events.ts';
+
+const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 
 export type AgentId = RoleId | `${RoleId}-${number}`;
 
@@ -11,19 +13,37 @@ export const ONE_OF_EACH: AgentCounts = {
   qa: 1,
 };
 
-const ROLE_TITLES: Record<RoleId, string> = {
+const OWN_AGENT_MARK = 'own:';
+
+const ROLE_TITLES: Record<StandardRoleId, string> = {
   orchestrator: 'Orchestrator',
   'business-analyst': 'Business analyst',
   writer: 'Writer',
   qa: 'QA',
 };
 
-const NAMES_IN_SENTENCE: Record<RoleId, string> = {
+const NAMES_IN_SENTENCE: Record<StandardRoleId, string> = {
   orchestrator: 'the orchestrator',
   'business-analyst': 'the business analyst',
   writer: 'the writer',
   qa: 'QA',
 };
+
+export const STANDARD_TITLES = Object.values(ROLE_TITLES);
+
+export function isOwnAgent(id: string): id is OwnAgentId {
+  return id.startsWith(OWN_AGENT_MARK);
+}
+
+export function createOwnAgentId(name: string): OwnAgentId {
+  return `${OWN_AGENT_MARK}${name}`;
+}
+
+export function listAuthors(counts: AgentCounts): AgentId[] {
+  const roleIds = Object.keys(counts) as RoleId[];
+  const authors = roleIds.filter((id): id is AuthorId => id === 'writer' || isOwnAgent(id));
+  return authors.flatMap((author) => listAgentIds(author, counts[author] ?? 0));
+}
 
 export function listAgentIds(roleId: RoleId, count: number): AgentId[] {
   return Array.from({ length: count }, (_, index) =>
@@ -41,18 +61,29 @@ export function findAgentNumber(agentId: AgentId): number {
 
 export function nameAgent(agentId: AgentId): string {
   const number = findAgentNumber(agentId);
-  const title = ROLE_TITLES[findRoleId(agentId)];
+  const title = nameRole(findRoleId(agentId));
   return number === 1 ? title : `${title} ${number}`;
 }
 
-export function describeAgentCounts({ writer, qa }: AgentCounts): string {
-  const writers = writer === 1 ? '1 writer' : `${writer} writers`;
-  const checkers = qa === 1 ? '1 QA agent' : `${qa} QA agents`;
-  return `${writers} and ${checkers}`;
+export function nameRole(roleId: RoleId): string {
+  return isOwnAgent(roleId) ? roleId.slice(OWN_AGENT_MARK.length) : ROLE_TITLES[roleId];
+}
+
+export function describeAgentCounts(counts: AgentCounts): string {
+  const { writer, qa } = counts;
+  const ownAgents = listAuthors(counts).filter(isOwnAgent).map(nameAgent);
+  const joining = [
+    ...(writer > 0 ? [writer === 1 ? '1 writer' : `${writer} writers`] : []),
+    ...ownAgents,
+    ...(qa > 0 ? [qa === 1 ? '1 QA agent' : `${qa} QA agents`] : []),
+  ];
+  return joining.length > 0 ? listFormat.format(joining) : 'No agent';
 }
 
 export function nameAgentInSentence(agentId: AgentId): string {
   const number = findAgentNumber(agentId);
-  const name = NAMES_IN_SENTENCE[findRoleId(agentId)];
+  const roleId = findRoleId(agentId);
+  if (isOwnAgent(roleId)) return nameAgent(agentId);
+  const name = NAMES_IN_SENTENCE[roleId];
   return number === 1 ? name : `${name.replace(/^the /, '')} ${number}`;
 }

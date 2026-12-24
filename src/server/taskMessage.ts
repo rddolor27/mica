@@ -68,15 +68,14 @@ function listDocumentInputs(
   taskKind: TaskKind,
   planTaskId: string,
 ): (string | false | null)[] {
-  const { task, document, findings, isAccepted, openCorrection, ownerWords } = findWorkTask(
-    work,
-    planTaskId,
-  );
+  const workTask = findWorkTask(work, planTaskId);
+  const { task, document, webFindings, findings, isAccepted, openCorrection, ownerWords } = workTask;
   const { id, title, result, doneWhen, covers, waitsFor } = task;
   return [
     wrapData('page', goal.page),
     ...waitsFor.map((earlierId) => describeEarlierTask(findWorkTask(work, earlierId))),
     wrapData('task', { id, title, result, doneWhen, covers }),
+    webFindings.length > 0 && describeWebFindings(webFindings),
     document && wrapData('document', document),
     ownerWords.length > 0 && wrap('owner_words', ownerWords.join('\n\n')),
     taskKind === 'fixDocument' &&

@@ -1,7 +1,7 @@
-import { findAgentNumber, findRoleId, nameAgent } from '../shared/agents.ts';
-import { listAgentsInOffice, readAgentState, type GoalView } from '../shared/goalView.ts';
+import { findAgentNumber, nameAgent } from '../shared/agents.ts';
+import { readAgentState, type GoalView } from '../shared/goalView.ts';
 import type { Project } from '../shared/projects.ts';
-import type { TeamInfo } from '../shared/teamInfo.ts';
+import { findMember, listAgentsOnFloor, type TeamMember } from '../shared/teamInfo.ts';
 import { createElement, findElement } from './dom.ts';
 import { describeStage, findActivityUrgency, findUrgency } from './stages.ts';
 
@@ -60,10 +60,10 @@ function createGoalItem(goal: GoalView, isSelected: boolean): HTMLElement {
   return createElement('li', {}, link);
 }
 
-export function showTeam(teamInfo: TeamInfo, goal: GoalView | undefined): void {
-  const agents = listAgentsInOffice(goal).map((agentId) => {
+export function showTeam(members: TeamMember[], goal: GoalView | undefined): void {
+  const agents = listAgentsOnFloor(goal, members).map((agentId) => {
     const state = readAgentState(goal, agentId);
-    const member = teamInfo.members.find(({ id }) => id === findRoleId(agentId));
+    const member = findMember(members, agentId);
     return createElement(
       'li',
       {},

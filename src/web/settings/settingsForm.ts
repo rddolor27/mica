@@ -3,8 +3,10 @@ import { createElement } from '../dom.ts';
 import { createComputerFacts, createEngineList } from './engineList.ts';
 import { createLimitField } from './limitField.ts';
 import { createModelPicker } from './modelPicker.ts';
+import { createOwnAgentList } from './ownAgentList.ts';
 import { createProviderList } from './providerList.ts';
 import { saveSettings } from './settingsRequests.ts';
+import { createSwitchRow } from './switchRow.ts';
 
 const MODELS_TEXT =
   'The team uses a new model from its next task. A task that has already started keeps its model.';
@@ -16,30 +18,37 @@ const ENGINES_TEXT =
 const CONNECTIONS_TEXT =
   'A check sends one very short message to the cheapest model. With a cloud model it may cost a tiny amount. That amount is not in your spending totals.';
 
+const AGENTS_TEXT =
+  'Give an agent a role, and the orchestrator gives it the tasks that fit. Each task ends in a document, and QA checks it.';
+
 const OFFICE_TEXT =
   'The office is a map where you can watch your team. Every project is a building, and every idea is a floor.';
 
-export type SectionId = 'engines' | 'cloud' | 'team' | 'limits' | 'office';
+export type SectionId = 'engines' | 'cloud' | 'team' | 'agents' | 'limits' | 'office';
 
 export type SettingsForm = { element: HTMLElement; canClose(): boolean };
 
 export function createSettingsForm(
   info: SettingsInfo,
+  projectNames: string[],
   firstSectionId: SectionId,
   closeButton: HTMLButtonElement,
   afterSave: () => Promise<void>,
 ): SettingsForm {
   const engineIds = info.engines.map(({ id }) => id);
   const otherProviders = info.providers.filter(({ id }) => !engineIds.includes(id));
-  const pickers = info.roles.map((role) => createModelPicker(role, info.providers));
+  const pickers = info.roles.map((role) => ({
+    roleId: role.id,
+    ...createModelPicker(role, info.providers),
+  }));
+  const ownAgents = createOwnAgentList(info, projectNames, showNotice);
   const goalLimit = createLimitField('goal-limit', 'For one idea', info.limits.perGoalUsd);
   const dayLimit = createLimitField('day-limit', 'For one day, all ideas', info.limits.perDayUsd);
-  const officeSwitch = createElement('input', {
-    type: 'checkbox',
-    role: 'switch',
-    className: 'switch',
-    checked: info.showsOffice,
-  });
+  const officeSwitch = createSwitchRow(
+    'Show the office',
+    'Your team works the same without it.',
+    info.showsOffice,
+  );
   const fileProblem = info.fileProblem === null ? null : createFileProblem(info.fileProblem);
   const result = createElement('p', { className: 'save-result', role: 'status' });
   const saveButton = createElement('button', {
@@ -65,13 +74,14 @@ export function createSettingsForm(
       ...pickers.map(({ element }) => element),
       createHint(PRICE_TEXT),
     ),
+    createSection('agents', 'Your agents', AGENTS_TEXT, ownAgents.element),
     createSection(
       'limits',
       'Spending limits',
       LIMITS_TEXT,
       createElement('div', { className: 'limits' }, goalLimit.element, dayLimit.element),
     ),
-    createSection('office', 'Office', OFFICE_TEXT, createOfficeChoice(officeSwitch)),
+    createSection('office', 'Office', OFFICE_TEXT, officeSwitch.element),
   ];
   const content = createElement(
     'div',
@@ -102,7 +112,8 @@ export function createSettingsForm(
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (saveButton.ariaDisabled === 'true') return;
-    const [firstWrongField] = [...pickers, goalLimit, dayLimit].filter((field) => !field.check());
+    const fields = [...pickers, ownAgents, goalLimit, dayLimit];
+    const [firstWrongField] = fields.filter((field) => !field.check());
     if (firstWrongField) {
       showSection(firstWrongField.element.closest('section'));
       firstWrongField.focus();
@@ -139,9 +150,15 @@ export function createSettingsForm(
   function readSettings(): Settings {
     return {
       roleModels: Object.fromEntries(pickers.map((picker) => [picker.roleId, picker.readModelId()])),
+      ownAgents: ownAgents.readAgents(),
       limits: { perGoalUsd: goalLimit.readAmountUsd(), perDayUsd: dayLimit.readAmountUsd() },
-      showsOffice: officeSwitch.checked,
+      showsOffice: officeSwitch.input.checked,
     };
+  }
+
+  function showNotice(text: string): void {
+    hasWarned = false;
+    showResult('none', text);
   }
 
   function showResult(outcome: 'none' | 'saved' | 'problem', text: string): void {
@@ -174,23 +191,6 @@ function createSection(
       ...content,
     ),
   };
-}
-
-function createOfficeChoice(officeSwitch: HTMLInputElement): HTMLElement {
-  return createElement(
-    'label',
-    { className: 'switch-row' },
-    createElement(
-      'span',
-      {},
-      'Show the office',
-      createElement('span', {
-        className: 'quiet',
-        textContent: 'Your team works the same without it.',
-      }),
-    ),
-    officeSwitch,
-  );
 }
 
 function createHint(text: string): HTMLElement {

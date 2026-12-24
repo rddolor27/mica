@@ -1,6 +1,6 @@
 import type { GoalView } from '../../shared/goalView.ts';
 import type { Project } from '../../shared/projects.ts';
-import type { TeamInfo } from '../../shared/teamInfo.ts';
+import { listMembers, type TeamInfo, type TeamMember } from '../../shared/teamInfo.ts';
 import { createElement } from '../dom.ts';
 import { chooseRoofItems } from './buildingLooks.ts';
 import { LOBBY_HEIGHT, ROOF_HEIGHT, drawLobby, drawRoof } from './exteriorArt.ts';
@@ -45,6 +45,8 @@ export function createBuilding(
   const lobbyBrush = createBrush(lobby);
   const floors = new Map<string, Floor>();
   let freeFloorNumber = 0;
+  let shownTeamInfo: TeamInfo | null = null;
+  let members: TeamMember[] = [];
 
   return {
     element,
@@ -54,11 +56,13 @@ export function createBuilding(
     findOpenFloor: () => floorList.querySelector<HTMLElement>('[data-open="true"]'),
 
     show(teamInfo, { goalsOldestFirst }, openGoal) {
+      if (teamInfo !== shownTeamInfo) members = listMembers(teamInfo, projectName);
+      shownTeamInfo = teamInfo;
       for (const [index, goal] of goalsOldestFirst.entries()) {
         const floor = floors.get(goal.id) ?? addFloor(goal.id, index + 1, createGoalPlate(goal.id));
-        floor.show(teamInfo, goal, goal.id === openGoal?.id);
+        floor.show(members, goal, goal.id === openGoal?.id);
       }
-      showFreeFloor(teamInfo, goalsOldestFirst.length + 1, !openGoal);
+      showFreeFloor(goalsOldestFirst.length + 1, !openGoal);
     },
 
     fit({ widthPx, findFloorPixelSize }, canMove) {
@@ -85,13 +89,13 @@ export function createBuilding(
     return floor;
   }
 
-  function showFreeFloor(teamInfo: TeamInfo, floorNumber: number, isOpen: boolean): void {
+  function showFreeFloor(floorNumber: number, isOpen: boolean): void {
     if (floorNumber !== freeFloorNumber) {
       floors.get(FREE_FLOOR)?.element.remove();
       freeFloorNumber = floorNumber;
       addFloor(FREE_FLOOR, floorNumber, createFreePlate());
     }
-    floors.get(FREE_FLOOR)?.show(teamInfo, undefined, isOpen);
+    floors.get(FREE_FLOOR)?.show(members, undefined, isOpen);
   }
 
   function createGoalPlate(goalId: string): HTMLElement {

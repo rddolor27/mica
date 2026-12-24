@@ -1,21 +1,23 @@
-import { type AgentCounts, describeAgentCounts } from '../shared/agents.ts';
+import { describeAgentCounts, isOwnAgent, nameRole } from '../shared/agents.ts';
 import type { Plan, PlanTask, TaskDoer } from '../shared/events.ts';
+import { countMostAtOnce, type TeamMember } from '../shared/teamInfo.ts';
 import { countAgentsNeeded, type WorkTask } from '../shared/work.ts';
 import { createElement } from './dom.ts';
 
-const DOER_CHOICES: { doer: TaskDoer; label: string }[] = [
-  { doer: 'writer', label: 'The Writer' },
-  { doer: 'owner', label: 'I do it myself' },
-  { doer: 'nobody', label: 'Leave it out' },
-];
+type DoerChoice = { doer: TaskDoer; label: string };
 
 export type DoerFields = {
   elements: HTMLElement[];
   readDoers(): Record<string, TaskDoer>;
 };
 
-export function createDoerFields(plan: Plan, mostAtOnce: AgentCounts): DoerFields {
-  const fields = plan.tasks.filter((task) => !findPlannedDoer(task)).map(createDoerField);
+export function createDoerFields(plan: Plan, members: TeamMember[]): DoerFields {
+  const choices = listDoerChoices(members);
+  const findPlannedDoer = ({ worker }: PlanTask) =>
+    choices.find(({ doer }) => doer === worker)?.doer ?? null;
+  const fields = plan.tasks
+    .filter((task) => !findPlannedDoer(task))
+    .map((task) => createDoerField(task, choices));
   const teamSize = createElement('p', { role: 'status' });
   const readDoers = () => {
     const doers: Record<string, TaskDoer> = {};
@@ -27,7 +29,7 @@ export function createDoerFields(plan: Plan, mostAtOnce: AgentCounts): DoerField
     return doers;
   };
   const showTeamSize = () => {
-    const agentCounts = countAgentsNeeded(plan, readDoers(), mostAtOnce);
+    const agentCounts = countAgentsNeeded(plan, readDoers(), countMostAtOnce(members));
     teamSize.textContent = `${describeAgentCounts(agentCounts)} will join. The number depends on how many tasks can be done side by side.`;
   };
   for (const { element } of fields) element.addEventListener('change', showTeamSize);
@@ -53,16 +55,25 @@ export function nameDocument({ task, document }: WorkTask): string {
   return `${task.id}: ${document?.title ?? task.title}`;
 }
 
-function findPlannedDoer({ worker }: PlanTask): TaskDoer | null {
-  return worker === 'writer' || worker === 'owner' ? worker : null;
+function listDoerChoices(members: TeamMember[]): DoerChoice[] {
+  const ownAgentIds = members.map(({ id }) => id).filter(isOwnAgent);
+  return [
+    ...ownAgentIds.map((id) => ({ doer: id, label: nameRole(id) })),
+    { doer: 'writer', label: 'The Writer' },
+    { doer: 'owner', label: 'I do it myself' },
+    { doer: 'nobody', label: 'Leave it out' },
+  ];
 }
 
-function createDoerField(task: PlanTask): {
+function createDoerField(
+  task: PlanTask,
+  doerChoices: DoerChoice[],
+): {
   taskId: string;
   element: HTMLElement;
   readDoer(): TaskDoer | null;
 } {
-  const choices = DOER_CHOICES.map(({ doer, label }) => ({
+  const choices = doerChoices.map(({ doer, label }) => ({
     doer,
     label,
     input: createElement('input', {
@@ -94,7 +105,10 @@ function createDoerField(task: PlanTask): {
 }
 
 function describeMissingWorker({ worker, newRoleName }: PlanTask): string {
-  return worker === 'newRole'
-    ? `The plan wants a new role here: ${newRoleName}. The team does not have it.`
+  if (worker === 'newRole') {
+    return `The plan wants a new role here: ${newRoleName}. The team does not have it. You can create it with the plus next to Team, and then choose it here.`;
+  }
+  return isOwnAgent(worker)
+    ? `The plan gives this to ${nameRole(worker)}, and that agent is not on the team anymore.`
     : 'The agent in the plan does not write documents.';
 }

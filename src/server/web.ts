@@ -213,7 +213,7 @@ const workSchema: ObjectSchema = {
         type: 'object',
         properties: {
           planTaskId: taskId,
-          doer: { type: 'string', enum: ['writer', 'owner', 'nobody'] },
+          doer: { type: 'string', minLength: 1, maxLength: 60 },
         },
         required: ['planTaskId', 'doer'],
         additionalProperties: false,

@@ -1,12 +1,12 @@
 import { nameAgent } from '../../shared/agents.ts';
 import {
-  listAgentsInOffice,
+  listAgentsOnGoal,
   needsOwner,
   readAgentState,
   type GoalView,
 } from '../../shared/goalView.ts';
 import type { Project } from '../../shared/projects.ts';
-import type { TeamInfo } from '../../shared/teamInfo.ts';
+import { listAgentsOnFloor, listMembers, type TeamInfo } from '../../shared/teamInfo.ts';
 import { createElement, findElement } from '../dom.ts';
 import { createBuilding, type Building } from './building.ts';
 import { createOfficeMap } from './map.ts';
@@ -117,10 +117,15 @@ function openOffice(firstScene: OfficeScene): Office {
     building.show(teamInfo, project ?? { name: openProjectName, goalsOldestFirst: [] }, openGoal);
   }
 
+  function countOpenSeats(): number {
+    const members = listMembers(scene.teamInfo, scene.openProjectName);
+    return listAgentsOnFloor(scene.openGoal, members).length;
+  }
+
   function fitWhenNeeded(): void {
     const key = JSON.stringify([
       scene.openProjectName,
-      listAgentsInOffice(scene.openGoal).length,
+      countOpenSeats(),
       building?.listSeatCounts(),
     ]);
     if (key === fittedKey) return;
@@ -140,7 +145,7 @@ function openOffice(firstScene: OfficeScene): Office {
     if (street.clientWidth === 0) return;
     const findWidestPixelSize = (roomWidthPx: number, seatCount: number) =>
       roomWidthPx / (seatCount * MIN_BAY_WIDTH);
-    const openSeatCount = listAgentsInOffice(scene.openGoal).length;
+    const openSeatCount = countOpenSeats();
     building?.fit(
       {
         widthPx: street.clientWidth,
@@ -157,8 +162,7 @@ function openOffice(firstScene: OfficeScene): Office {
   }
 
   function showOpenFloor(): void {
-    const seatCount = listAgentsInOffice(scene.openGoal).length;
-    const place = `${scene.openProjectName}/${scene.openGoal?.id}/${seatCount}`;
+    const place = `${scene.openProjectName}/${scene.openGoal?.id}/${countOpenSeats()}`;
     if (place === shownPlace) return;
     shownPlace = place;
     const floor = building?.findOpenFloor();
@@ -168,7 +172,7 @@ function openOffice(firstScene: OfficeScene): Office {
 
 function describeAlarm(goal: GoalView): string {
   const loudActivity = needsOwner(goal) ? 'needsOwner' : 'problem';
-  return listAgentsInOffice(goal)
+  return listAgentsOnGoal(goal)
     .map((id) => ({ id, state: readAgentState(goal, id) }))
     .filter(({ state }) => state.activity === loudActivity)
     .map(({ id, state }) => `${nameAgent(id)}: ${state.detail}`)

@@ -1,23 +1,22 @@
-import type { RoleId } from '../shared/events.ts';
 import type { ModelEntry } from '../shared/models.ts';
 import type { Settings, SettingsInfo } from '../shared/settings.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult } from './requirementsFlow.ts';
 import type { SettingsStore } from './settings.ts';
-import type { LoadedRole } from './team.ts';
+import type { Team } from './team.ts';
 
 export class SettingsEditor {
   readonly #settings: SettingsStore;
   readonly #modelChooser: ModelChooser;
   readonly #engineDetector: EngineDetector;
-  readonly #team: Map<RoleId, LoadedRole>;
+  readonly #team: Team;
 
   constructor(
     settings: SettingsStore,
     modelChooser: ModelChooser,
     engineDetector: EngineDetector,
-    team: Map<RoleId, LoadedRole>,
+    team: Team,
   ) {
     this.#settings = settings;
     this.#modelChooser = modelChooser;
@@ -29,11 +28,12 @@ export class SettingsEditor {
     const { computer, engines } = await this.#engineDetector.detect();
     return {
       fileProblem: this.#settings.findFileProblem(),
-      roles: [...this.#team.values()].map((role) => ({
+      roles: this.#team.listStandardRoles().map((role) => ({
         id: role.id,
         title: role.title,
         modelId: this.#modelChooser.readRoleModelId(role),
       })),
+      ownAgents: this.#settings.read().ownAgents,
       limits: this.#settings.read().limits,
       showsOffice: this.#settings.read().showsOffice,
       providers: this.#modelChooser
@@ -55,7 +55,8 @@ export class SettingsEditor {
   }
 
   #addChosenModels(models: ModelEntry[], providerId: string): ModelEntry[] {
-    const chosenModels = [...this.#team.values()].flatMap(
+    const ownRoles = this.#team.listOwnRoles().map(({ role }) => role);
+    const chosenModels = [...this.#team.listStandardRoles(), ...ownRoles].flatMap(
       (role) => this.#modelChooser.findRoleModel(role)?.model ?? [],
     );
     const ofProvider = chosenModels.filter((model) => model.providerId === providerId);
@@ -63,9 +64,11 @@ export class SettingsEditor {
   }
 
   save(settings: Settings): CommandResult {
-    const unknownModelId = Object.values(settings.roleModels).find(
-      (modelId) => !this.#modelChooser.hasModel(modelId),
-    );
+    const { roleModels, ownAgents } = settings;
+    const unknownModelId = [
+      ...Object.values(roleModels),
+      ...ownAgents.map(({ modelId }) => modelId),
+    ].find((modelId) => !this.#modelChooser.hasModel(modelId));
     return unknownModelId === undefined
       ? this.#settings.save(settings)
       : { ok: false, message: `The model list has no "${unknownModelId}".` };

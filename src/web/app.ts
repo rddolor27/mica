@@ -1,4 +1,5 @@
 import { groupByProject } from '../shared/projects.ts';
+import { listMembers } from '../shared/teamInfo.ts';
 import { showActionArea } from './actionArea.ts';
 import { showConversation } from './conversation.ts';
 import { findElement } from './dom.ts';
@@ -32,7 +33,7 @@ prepareSettings(async () => {
   teamInfo = await fetchTeamInfo();
   showEverything();
   followOfficeSetting(teamInfo.showsOffice);
-});
+}, listProjectNames);
 prepareTalkTabs();
 findElement('new-idea').addEventListener('click', () => startIdea(lastOpenProject));
 window.addEventListener('hashchange', showEverything);
@@ -52,6 +53,10 @@ function startIdea(projectName: string | undefined): void {
   document.getElementById('idea')?.focus();
 }
 
+function listProjectNames(): string[] {
+  return groupByProject(goals.values()).map(({ name }) => name);
+}
+
 function showEverything(): void {
   const goal = goals.get(location.hash.slice(1));
   const oldestFirst = [...goals.values()];
@@ -61,23 +66,24 @@ function showEverything(): void {
   if (goal) lastOpenProject = goal.project;
   showGoalList(projects, goal?.id ?? null);
   findElement('fake-notice').hidden = !teamInfo.usesFakeModel;
-  showTeam(teamInfo, goal);
   showStatusLine(teamInfo.limits, goal, oldestFirst);
   showTalkHeader(goal);
   showPagePanel(goal);
   showActionArea(goal, {
-    mostAtOnce: teamInfo.mostAtOnce,
-    projectNames: projects.map(({ name }) => name),
+    members: listMembers(teamInfo, goal?.project ?? ''),
+    projectNames: listProjectNames(),
     openGoal,
     showChosenProject: showEverything,
   });
   showConversation(goal);
+  const openProjectName = goal?.project ?? (readChosenProject() || 'New project');
+  showTeam(listMembers(teamInfo, openProjectName), goal);
   if (!isOfficeOpen()) return;
   showOffice({
     teamInfo,
     projects,
     openGoal: goal,
-    openProjectName: goal?.project ?? (readChosenProject() || 'New project'),
+    openProjectName,
     startIdea,
   });
 }

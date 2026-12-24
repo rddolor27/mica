@@ -1,15 +1,8 @@
+import { nameRole } from '../shared/agents.ts';
 import type { Plan, PlanTask } from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
 import { createElement } from './dom.ts';
 import { createList, createSection } from './pageParts.ts';
-
-const WORKER_NAMES: Record<PlanTask['worker'], string> = {
-  'business-analyst': 'Business analyst',
-  qa: 'QA',
-  writer: 'Writer',
-  owner: 'You',
-  newRole: 'New role',
-};
 
 export function isPlanApproved({ stage, work }: GoalView): boolean {
   return stage === 'planned' || work !== null;
@@ -40,7 +33,6 @@ export function createPlanPanel(goal: GoalView, plan: Plan): HTMLElement[] {
 }
 
 function createPlanTask(task: PlanTask): HTMLElement {
-  const worker = WORKER_NAMES[task.worker];
   return createElement(
     'li',
     { data: { worker: task.worker } },
@@ -50,11 +42,16 @@ function createPlanTask(task: PlanTask): HTMLElement {
       createElement('span', { className: 'requirement-id', textContent: task.id }),
       task.title,
     ),
-    createFact('Who: ', task.worker === 'newRole' ? `${worker}: ${task.newRoleName}` : worker),
+    createFact('Who: ', nameWorker(task)),
     createFact('Result: ', task.result),
     createFact('Done when: ', task.doneWhen),
     createElement('p', { className: 'support', textContent: describeOrder(task) }),
   );
+}
+
+function nameWorker({ worker, newRoleName }: PlanTask): string {
+  if (worker === 'owner') return 'You';
+  return worker === 'newRole' ? `New role: ${newRoleName}` : nameRole(worker);
 }
 
 function createFact(label: string, text: string): HTMLElement {

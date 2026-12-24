@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
+import { isOwnAgent } from '../../../shared/agents.ts';
 import type {
   Answer,
   Finding,
+  OwnAgentId,
   Plan,
   PlanTask,
   Question,
@@ -22,7 +24,8 @@ import type {
 
 const REPLY_DELAY_MS = 1200;
 const MAX_SENTENCES = 12;
-const MAX_TASKS_SIDE_BY_SIDE = 4;
+const USUAL_TASKS_SIDE_BY_SIDE = 4;
+const MAX_TASKS_SIDE_BY_SIDE = 12;
 const NO_USAGE = { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
 const PRETEND_SOURCE = { title: 'Example page', url: 'https://example.com/' };
 const UNCHECKABLE = 'It works well.';
@@ -75,7 +78,7 @@ const scenarios: Record<string, Scenario> = {
   },
   inventsQuote: inventQuoteOnce,
   inventsSource: (request) =>
-    findCalledTools(request).includes('search_web') && !hasFailedCall(request)
+    hasTried(request, 'search_web') && !hasFailedCall(request)
       ? callTool('save_requirements', writePage(request, `${PRETEND_SOURCE.url}invented`))
       : answerFromTemplate(request),
   searchesTooOften: (request) =>
@@ -171,15 +174,21 @@ function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {
 
 function answerFromTemplate(request: ModelRequest): ModelReply {
   if (offers(request, 'save_plan')) return callTool('save_plan', makePlan(request));
-  if (offers(request, 'save_document')) return callTool('save_document', writeDocument(request));
+  if (offers(request, 'save_document')) {
+    const canSearch = offers(request, 'search_web') && !hasTried(request, 'search_web');
+    return canSearch && readBlocks(request.messages, 'web_findings').length === 0
+      ? callTool('search_web', PRETEND_QUESTION)
+      : callTool('save_document', writeDocument(request));
+  }
   if (offers(request, 'report_check')) {
     return isAboutDocument(request) ? checkDocument(request) : checkPage(request);
   }
   if (offers(request, 'change_requirements')) return changePage(request);
   const hasShared = request.messages.some((message) => message.role === 'toolResults');
   if (offers(request, 'share_understanding') && !hasShared) return shareUnderstanding(request);
-  const hasSearched = findCalledTools(request).includes('search_web');
-  if (offers(request, 'search_web') && !hasSearched) return callTool('search_web', PRETEND_QUESTION);
+  if (offers(request, 'search_web') && !hasTried(request, 'search_web')) {
+    return callTool('search_web', PRETEND_QUESTION);
+  }
   const hasFinding = readBlocks(request.messages, 'web_findings').length > 0;
   return callTool(
     'save_requirements',
@@ -294,9 +303,9 @@ function makePlan(request: ModelRequest): FakePlan {
   const corrections = readBlocks(request.messages, 'correction').flatMap(splitIntoSentences);
   return {
     summary:
-      'This is the fake model. It made one task for each of your first requirements, then a decision and a summary. A real model plans the work that your idea needs.',
+      'This is the fake model. It made one task for each of your first requirements and gave them to your own agents first. Then come a decision and a summary. A real model plans the work that your idea needs.',
     tasks: [
-      ...(savedTasks ?? createFixedTasks(requirementIds)),
+      ...(savedTasks ?? createFixedTasks(requirementIds, readOwnAgentIds(request.messages))),
       ...corrections.map((correction) => ({
         title: capitalize(correction),
         worker: 'owner' as const,
@@ -311,12 +320,16 @@ function makePlan(request: ModelRequest): FakePlan {
   };
 }
 
-function createFixedTasks(requirementIds: string[]): FakePlan['tasks'] {
+function createFixedTasks(
+  requirementIds: string[],
+  ownAgentIds: OwnAgentId[],
+): FakePlan['tasks'] {
+  const taskCount = Math.max(USUAL_TASKS_SIDE_BY_SIDE, ownAgentIds.length);
   const firstTasks: FakePlan['tasks'] = requirementIds
-    .slice(0, MAX_TASKS_SIDE_BY_SIDE)
-    .map((requirementId) => ({
+    .slice(0, Math.min(MAX_TASKS_SIDE_BY_SIDE, taskCount))
+    .map((requirementId, index) => ({
       title: `Describe how ${requirementId} works.`,
-      worker: 'writer',
+      worker: ownAgentIds[index] ?? 'writer',
       newRoleName: '',
       result: `A short description of ${requirementId}.`,
       doneWhen: `A reader can explain ${requirementId} after reading it once.`,
@@ -368,6 +381,9 @@ function writeDocument(request: ModelRequest): TaskDocument {
         heading: 'Your change',
         text: correction,
       })),
+      ...(readBlocks(request.messages, 'web_findings').length > 0
+        ? [{ heading: 'Sources', text: `[1] ${PRETEND_SOURCE.title}: ${PRETEND_SOURCE.url}` }]
+        : []),
     ],
     openPoints: ['The fake model knows no facts.'],
   };
@@ -453,9 +469,10 @@ function hasFailedCall(request: ModelRequest): boolean {
   );
 }
 
-function findCalledTools(request: ModelRequest): string[] {
-  return request.messages.flatMap((message) =>
-    message.role === 'assistant' ? message.toolCalls.map(({ name }) => name) : [],
+function hasTried(request: ModelRequest, toolName: string): boolean {
+  return request.messages.some(
+    (message) =>
+      message.role === 'assistant' && message.toolCalls.some(({ name }) => name === toolName),
   );
 }
 
@@ -495,6 +512,12 @@ function readAnswers(messages: Message[]): Answer[] {
       answer: answer === '(no answer)' ? '' : answer,
     })),
   );
+}
+
+function readOwnAgentIds(messages: Message[]): OwnAgentId[] {
+  return readBlocks(messages, 'team')
+    .flatMap((team) => team.split('\n').map((line) => line.split(': ')[0] ?? ''))
+    .filter(isOwnAgent);
 }
 
 function readPage(messages: Message[]): RequirementsPage {

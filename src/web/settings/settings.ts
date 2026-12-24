@@ -1,9 +1,12 @@
 import type { SettingsInfo } from '../../shared/settings.ts';
 import { createElement, findElement } from '../dom.ts';
-import { createSettingsForm } from './settingsForm.ts';
+import { createSettingsForm, type SectionId } from './settingsForm.ts';
 import { fetchSettings } from './settingsRequests.ts';
 
-export function prepareSettings(refreshTeam: () => Promise<void>): void {
+export function prepareSettings(
+  refreshTeam: () => Promise<void>,
+  listProjectNames: () => string[],
+): void {
   const dialog = findElement<HTMLDialogElement>('settings');
   const workspace = findElement('workspace');
   const closeButton = createElement('button', {
@@ -21,12 +24,17 @@ export function prepareSettings(refreshTeam: () => Promise<void>): void {
   window.addEventListener('keydown', ({ key }) => {
     if (key === 'Escape' && dialog.open) closeSettings();
   });
-  findElement('open-settings').addEventListener('click', async () => {
+  findElement('open-settings').addEventListener('click', () => openSettings());
+  findElement('open-own-agents').addEventListener('click', () => openSettings('agents'));
+  void markSettingsProblem();
+
+  async function openSettings(sectionId?: SectionId): Promise<void> {
     const reply = await fetchSettings();
     if (reply.ok) {
       const form = createSettingsForm(
         reply.value,
-        hasModelProblem(reply.value) ? 'team' : 'engines',
+        listProjectNames(),
+        sectionId ?? findBrokenSection(reply.value) ?? 'engines',
         closeButton,
         updatePage,
       );
@@ -39,8 +47,7 @@ export function prepareSettings(refreshTeam: () => Promise<void>): void {
     dialog.show();
     workspace.inert = true;
     dialog.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
-  });
-  void markSettingsProblem();
+  }
 
   async function updatePage(): Promise<void> {
     await Promise.all([refreshTeam(), markSettingsProblem()]);
@@ -50,17 +57,19 @@ export function prepareSettings(refreshTeam: () => Promise<void>): void {
 async function markSettingsProblem(): Promise<void> {
   const reply = await fetchSettings();
   if (!reply.ok) return;
-  const needsFix = reply.value.fileProblem !== null || hasModelProblem(reply.value);
+  const needsFix = reply.value.fileProblem !== null || findBrokenSection(reply.value) !== null;
   const button = findElement('open-settings');
   button.dataset.needsFix = String(needsFix);
   button.title = needsFix ? 'Fix a problem in Settings' : 'Settings';
 }
 
-function hasModelProblem({ roles, providers }: SettingsInfo): boolean {
+function findBrokenSection({ roles, ownAgents, providers }: SettingsInfo): SectionId | null {
   const usableModelIds = providers
     .filter(({ setupProblem }) => setupProblem === null)
     .flatMap(({ models }) => models.map(({ id }) => id));
-  return roles.some(({ modelId }) => !usableModelIds.includes(modelId));
+  const lacksModel = ({ modelId }: { modelId: string }) => !usableModelIds.includes(modelId);
+  if (roles.some(lacksModel)) return 'team';
+  return ownAgents.some(lacksModel) ? 'agents' : null;
 }
 
 function createLoadProblem(message: string, closeButton: HTMLButtonElement): HTMLElement {

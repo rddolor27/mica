@@ -75,6 +75,11 @@ export class ModelChooser {
     return this.hasModel(modelId) ? this.findModel(modelId) : null;
   }
 
+  countMostAtOnce(role: LoadedRole): number {
+    const chosen = this.findRoleModel(role);
+    return chosen && doesOneJobAtATime(chosen) ? 1 : role.maxAtOnce;
+  }
+
   findModel(modelId: string): ChosenModel {
     const model = this.#findEntry(modelId);
     if (!model) throw new Error(`The model list has no "${modelId}". Choose another one in Settings.`);

@@ -2,6 +2,7 @@ import {
   type AgentCounts,
   type AgentId,
   listAgentIds,
+  listAuthors,
   nameAgentInSentence,
   ONE_OF_EACH,
 } from './agents.ts';
@@ -46,8 +47,13 @@ export type ConversationItem =
   | { kind: 'ownerText'; text: string }
   | { kind: 'understanding'; understanding: Understanding }
   | { kind: 'ownerAnswers'; answers: Answer[]; comment: string }
-  | { kind: 'webSearched'; finding: WebFinding; problem: string | null }
-  | { kind: 'webSearchFailed'; question: string; message: string }
+  | {
+      kind: 'webSearched';
+      searcherId: AgentId;
+      finding: WebFinding;
+      problem: string | null;
+    }
+  | { kind: 'webSearchFailed'; searcherId: AgentId; question: string; message: string }
   | { kind: 'pageSaved'; version: number; requirementCount: number; changes: PageChanges | null }
   | { kind: 'pageChecked'; version: number; findings: Finding[] }
   | { kind: 'pageKept'; reason: string }
@@ -251,12 +257,15 @@ function applyGoalChange(
     case 'search.answered': {
       const { finding, problem, costUsd } = event.data;
       const isUsable = !problem && finding.sources.length > 0;
+      const searcherId = findSearcherId(goal, event.runId);
       return closeModelCall(
         {
-          ...goal,
+          ...(isUsable ? keepWebFinding(goal, event.runId, finding) : goal),
           modelCallCount: goal.modelCallCount + 1,
-          webFindings: isUsable ? [...goal.webFindings, finding] : goal.webFindings,
-          conversation: [...goal.conversation, { kind: 'webSearched', finding, problem }],
+          conversation: [
+            ...goal.conversation,
+            { kind: 'webSearched', searcherId, finding, problem },
+          ],
         },
         event.runId,
         { costUsd, unconfirmedCostUsd: 0 },
@@ -265,10 +274,14 @@ function applyGoalChange(
 
     case 'search.failed': {
       const { question, message, unconfirmedCostUsd } = event.data;
+      const searcherId = findSearcherId(goal, event.runId);
       return closeModelCall(
         {
           ...goal,
-          conversation: [...goal.conversation, { kind: 'webSearchFailed', question, message }],
+          conversation: [
+            ...goal.conversation,
+            { kind: 'webSearchFailed', searcherId, question, message },
+          ],
         },
         event.runId,
         { costUsd: 0, unconfirmedCostUsd },
@@ -366,10 +379,7 @@ function applyGoalChange(
 
     case 'work.started': {
       const { doers, agentCounts } = event.data;
-      const agentIds = [
-        ...listAgentIds('writer', agentCounts.writer),
-        ...listAgentIds('qa', agentCounts.qa),
-      ];
+      const agentIds = [...listAuthors(agentCounts), ...listAgentIds('qa', agentCounts.qa)];
       return {
         ...goal,
         stage: 'working',
@@ -516,10 +526,9 @@ export function findOpenCorrection(goal: GoalView): string | null {
   return goal.openCorrection ?? goal.openPlanCorrection ?? correctedTask?.openCorrection ?? null;
 }
 
-export function listAgentsInOffice(goal: GoalView | undefined): AgentId[] {
-  if (!goal?.work) return ['orchestrator', 'business-analyst', 'qa'];
-  const { writer, qa } = goal.agentCounts;
-  return ['orchestrator', ...listAgentIds('writer', writer), ...listAgentIds('qa', qa)];
+export function listAgentsOnGoal({ work, agentCounts }: GoalView): AgentId[] {
+  if (!work) return ['orchestrator', 'business-analyst', 'qa'];
+  return ['orchestrator', ...listAuthors(agentCounts), ...listAgentIds('qa', agentCounts.qa)];
 }
 
 export function readAgentState(goal: GoalView | undefined, agentId: AgentId): AgentState {
@@ -606,6 +615,22 @@ function createGoalView(
 
 function findRun(goal: GoalView, runId: string | null): OpenRun | undefined {
   return goal.openRuns.find((run) => run.runId === runId);
+}
+
+function findSearcherId(goal: GoalView, runId: string | null): AgentId {
+  return findRun(goal, runId)?.agentId ?? 'business-analyst';
+}
+
+function keepWebFinding(goal: GoalView, runId: string | null, finding: WebFinding): GoalView {
+  const planTaskId = findRun(goal, runId)?.planTaskId;
+  if (!planTaskId) return { ...goal, webFindings: [...goal.webFindings, finding] };
+  return {
+    ...goal,
+    work: changeWorkTask(goal.work, planTaskId, (task) => ({
+      ...task,
+      webFindings: [...task.webFindings, finding],
+    })),
+  };
 }
 
 function changeOpenCall(

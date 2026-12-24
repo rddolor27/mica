@@ -1,4 +1,6 @@
-import type { RoleId } from '../../shared/events.ts';
+import { isOwnAgent } from '../../shared/agents.ts';
+import type { RoleId, StandardRoleId } from '../../shared/events.ts';
+import { pick, turnIntoNumber } from './choices.ts';
 import { SIGNAL, type RoomColours } from './colours.ts';
 import { drawFramedBox, drawSprite, fill, type Brush, type Sprite } from './pixels.ts';
 
@@ -54,7 +56,7 @@ const RUBBER_DUCK: Sprite = [
   '..oooo...',
 ];
 
-const DESK_ITEMS: Record<RoleId, Sprite> = {
+const DESK_ITEMS: Record<StandardRoleId, Sprite> = {
   orchestrator: DESK_BELL,
   'business-analyst': PENCIL_CUP,
   writer: PENCIL_CUP,
@@ -94,7 +96,10 @@ export function drawDesk(brush: Brush, centre: number, colours: RoomColours): vo
 }
 
 export function drawDeskItem(brush: Brush, roleId: RoleId, centre: number): void {
-  drawSprite(brush, DESK_ITEMS[roleId], DESK_ITEM_COLOURS, centre + 13, DESK_TOP - 4);
+  const item = isOwnAgent(roleId)
+    ? pick(Object.values(DESK_ITEMS), turnIntoNumber(roleId))
+    : DESK_ITEMS[roleId];
+  drawSprite(brush, item, DESK_ITEM_COLOURS, centre + 13, DESK_TOP - 4);
 }
 
 export function drawClosedLaptop(brush: Brush, centre: number, colours: RoomColours): void {

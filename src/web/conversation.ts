@@ -62,14 +62,15 @@ function createConversationItem(item: ConversationItem): HTMLElement {
 
     case 'webSearched':
       return item.problem === null && item.finding.sources.length > 0
-        ? createWebFinding(item.finding)
+        ? createWebFinding(item.searcherId, item.finding)
         : createFailedSearch(
+            item.searcherId,
             item.finding.question,
             item.problem ?? 'No source on the web answered this.',
           );
 
     case 'webSearchFailed':
-      return createFailedSearch(item.question, item.message);
+      return createFailedSearch(item.searcherId, item.question, item.message);
 
     case 'pageSaved':
       return createNote(
@@ -159,13 +160,16 @@ function createProblemMessage(agentId: AgentId, findings: Finding[], where: stri
   );
 }
 
-function createWebFinding({ question, text, sources }: WebFinding): HTMLElement {
+function createWebFinding(
+  searcherId: AgentId,
+  { question, text, sources }: WebFinding,
+): HTMLElement {
   const textWithLinks = text.split(/\[(\d+)\]/).map((part, index) => {
     const source = index % 2 === 1 ? sources[Number(part) - 1] : null;
     return source ? createWebLink(source.url, `[${part}]`, source.title) : part;
   });
   return createAgentMessage(
-    'business-analyst',
+    searcherId,
     createElement('h2', { textContent: 'I looked this up on the web' }),
     createElement('p', { className: 'quiet', textContent: question }),
     createElement('p', {}, ...textWithLinks),
@@ -193,8 +197,8 @@ function describePageChanges(changes: PageChanges | null): string {
     .join('');
 }
 
-function createFailedSearch(question: string, reason: string): HTMLElement {
-  return createNote('Business analyst', `I could not find "${question}" on the web. ${reason}`);
+function createFailedSearch(searcherId: AgentId, question: string, reason: string): HTMLElement {
+  return createNote(nameAgent(searcherId), `I could not find "${question}" on the web. ${reason}`);
 }
 
 function createOwnerMessage(...content: (HTMLElement | false)[]): HTMLElement {

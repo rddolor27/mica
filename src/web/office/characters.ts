@@ -1,5 +1,11 @@
-import { type AgentId, findAgentNumber, findRoleId } from '../../shared/agents.ts';
-import type { RoleId } from '../../shared/events.ts';
+import {
+  type AgentId,
+  findAgentNumber,
+  findRoleId,
+  isOwnAgent,
+} from '../../shared/agents.ts';
+import type { StandardRoleId } from '../../shared/events.ts';
+import { pick, turnIntoNumber } from './choices.ts';
 import { SIGNAL, type RoomColours } from './colours.ts';
 import { drawFramedBox, drawSprite, fill, type Brush, type Sprite } from './pixels.ts';
 
@@ -274,16 +280,61 @@ const SECOND_QA_LOOK: Look = {
   colours: { ...QA_LOOK.colours, h: '#4a3226', H: '#70503d', s: '#b57a4e', S: '#96613b' },
 };
 
-const LOOKS: Record<RoleId, [Look, ...Look[]]> = {
+const LOOKS: Record<StandardRoleId, [Look, ...Look[]]> = {
   orchestrator: [ORCHESTRATOR_LOOK],
   'business-analyst': [ANALYST_LOOK],
   writer: [WRITER_LOOK, SECOND_WRITER_LOOK, THIRD_WRITER_LOOK],
   qa: [QA_LOOK, SECOND_QA_LOOK],
 };
 
+const OWN_HEADS = [SHORT_HAIR, LONG_BOB, SPIKY_HAIR];
+
+const OWN_HAIR = [
+  { h: '#2b2724', H: '#4d443e' },
+  { h: '#6b3f26', H: '#8c5838' },
+  { h: '#a8502f', H: '#cc7647' },
+  { h: '#d2a857', H: '#eccd86' },
+  { h: '#8f9893', H: '#b9c7c1' },
+];
+
+const OWN_SKIN = [
+  { s: '#f7cda8', S: '#e2ab84' },
+  { s: '#e3ad80', S: '#c68f63' },
+  { s: '#c98d5e', S: '#ab7248' },
+  { s: '#9a6440', S: '#7f4f31' },
+  { s: '#6f4530', S: '#583523' },
+];
+
+const OWN_CLOTHES = [
+  { c: '#3ddc91', C: '#239c63', a: '#e4ebe8', t: '#0f1513', p: '#262f2c' },
+  { c: '#e4ebe8', C: '#a9b5b0', a: '#3ddc91', t: '#207352', p: '#33403c' },
+  { c: '#1f6145', C: '#174a35', a: '#e4ebe8', t: '#93cdb8', p: '#414c48' },
+  { c: '#6d7a76', C: '#55625d', a: '#f3f7f5', t: '#3ddc91', p: '#1f2825' },
+  { c: '#93cdb8', C: '#6fa995', a: '#1f2825', t: '#1f6145', p: '#38433f' },
+  { c: '#262f2c', C: '#1b2321', a: '#93cdb8', t: '#3ddc91', p: '#55625d' },
+  { c: '#4f8a76', C: '#3a6b5b', a: '#eef3f0', t: '#e4ebe8', p: '#262f2c' },
+];
+
 export function findLook(agentId: AgentId): Look {
-  const looks = LOOKS[findRoleId(agentId)];
+  const roleId = findRoleId(agentId);
+  if (isOwnAgent(roleId)) return createOwnLook(agentId);
+  const looks = LOOKS[roleId];
   return looks[(findAgentNumber(agentId) - 1) % looks.length] ?? looks[0];
+}
+
+function createOwnLook(agentId: AgentId): Look {
+  const choose = <T>(kind: string, items: readonly T[]) =>
+    pick(items, turnIntoNumber(`${kind} ${agentId}`));
+  return {
+    head: choose('head', OWN_HEADS),
+    colours: {
+      o: '#0f1513',
+      ...choose('hair', OWN_HAIR),
+      ...choose('skin', OWN_SKIN),
+      ...choose('clothes', OWN_CLOTHES),
+    },
+    hasGlasses: choose('glasses', [true, false, false]),
+  };
 }
 
 const HEAD_HEIGHT = 11;

@@ -1,11 +1,11 @@
-import type { RoleId } from '../../shared/events.ts';
 import type { ModelEntry } from '../../shared/models.ts';
-import type { ProviderInfo, RoleModel } from '../../shared/settings.ts';
+import type { ProviderInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import { describeModel, describeReadiness } from './modelText.ts';
 
+export type ModelNeed = { id: string; title: string; modelId: string };
+
 export type ModelPicker = {
-  roleId: RoleId;
   element: HTMLElement;
   readModelId(): string;
   check(): boolean;
@@ -14,13 +14,13 @@ export type ModelPicker = {
 
 type ModelOption = { model: ModelEntry; provider: ProviderInfo; input: HTMLInputElement };
 
-export function createModelPicker(role: RoleModel, providers: ProviderInfo[]): ModelPicker {
-  const problemId = `model-problem-${role.id}`;
+export function createModelPicker(need: ModelNeed, providers: ProviderInfo[]): ModelPicker {
+  const problemId = `model-problem-${need.id}`;
   const chosenLabel = createElement('span', { className: 'model-label' });
   const chosenFacts = createElement('span', { className: 'model-facts' });
   const problem = createElement('p', { id: problemId, className: 'form-problem' });
   const options = providers.flatMap((provider) =>
-    provider.models.map((model) => createOption(role, provider, model)),
+    provider.models.map((model) => createOption(need, provider, model)),
   );
   const toggleText = createElement('span', { className: 'toggle-models', textContent: 'Change' });
   const list = createElement(
@@ -44,7 +44,7 @@ export function createModelPicker(role: RoleModel, providers: ProviderInfo[]): M
   const element = createElement(
     'fieldset',
     { className: 'model-picker' },
-    createElement('legend', { textContent: role.title }),
+    createElement('legend', { textContent: need.title }),
     list,
     problem,
   );
@@ -53,7 +53,6 @@ export function createModelPicker(role: RoleModel, providers: ProviderInfo[]): M
   showChosenModel();
 
   return {
-    roleId: role.id,
     element,
     readModelId: () => findChosen()?.model.id ?? '',
     check: () => findChosen() !== undefined,
@@ -73,7 +72,7 @@ export function createModelPicker(role: RoleModel, providers: ProviderInfo[]): M
     chosenFacts.textContent = chosen ? describeModel(chosen.model) : '';
     problem.textContent = chosen
       ? describeSetupProblem(chosen.provider)
-      : `The model "${role.modelId}" is not in the list anymore. Choose another one.`;
+      : `The model "${need.modelId}" is not in the list anymore. Choose another one.`;
   }
 }
 
@@ -81,11 +80,11 @@ function describeSetupProblem(provider: ProviderInfo): string {
   return provider.setupProblem === null ? '' : describeReadiness(provider);
 }
 
-function createOption(role: RoleModel, provider: ProviderInfo, model: ModelEntry): ModelOption {
-  const isChosen = model.id === role.modelId;
+function createOption(need: ModelNeed, provider: ProviderInfo, model: ModelEntry): ModelOption {
+  const isChosen = model.id === need.modelId;
   const input = createElement('input', {
     type: 'radio',
-    name: `model-${role.id}`,
+    name: `model-${need.id}`,
     value: model.id,
     checked: isChosen,
     disabled: provider.setupProblem !== null && !isChosen,

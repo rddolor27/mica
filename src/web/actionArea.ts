@@ -1,4 +1,4 @@
-import { type AgentCounts, nameAgent } from '../shared/agents.ts';
+import { nameAgent } from '../shared/agents.ts';
 import type { Answer, ApprovalSubject, Plan, Question } from '../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../shared/events.ts';
 import {
@@ -9,7 +9,8 @@ import {
   readAgentState,
   type GoalView,
 } from '../shared/goalView.ts';
-import { findWorkTask, type WorkTask } from '../shared/work.ts';
+import type { TeamMember } from '../shared/teamInfo.ts';
+import { findWorkTask, isAuthor, type WorkTask } from '../shared/work.ts';
 import {
   answerApproval,
   answerQuestions,
@@ -37,38 +38,41 @@ const APPROVAL_TEXTS: Record<ApprovalSubject, { question: string; readFirst: str
 };
 
 export type ActionAreaParts = {
-  mostAtOnce: AgentCounts;
+  members: TeamMember[];
   projectNames: string[];
   openGoal(goalId: string): void;
   showChosenProject(): void;
 };
 
 let shownKey = '';
+let shownDraftKey = '';
 let shownGoalId: string | undefined;
 let microphone: Microphone | null = null;
 
 export function showActionArea(
   goal: GoalView | undefined,
-  { mostAtOnce, projectNames, openGoal, showChosenProject }: ActionAreaParts,
+  { members, projectNames, openGoal, showChosenProject }: ActionAreaParts,
 ): void {
-  const key = goal ? createKey(goal, mostAtOnce) : 'new idea';
+  const draftKey = goal ? createDraftKey(goal) : 'new idea';
+  const key = goal?.stage === 'planned' ? `${draftKey}/${describeTeam(members)}` : draftKey;
   const container = findElement('action-area');
   if (key !== shownKey) {
     container.dataset.stage = goal?.stage ?? 'newIdea';
     if (!microphone?.keepUnfinishedWords()) microphone?.endListening();
     microphone = null;
-    keepDraft(shownKey, container);
+    keepDraft(shownDraftKey, container);
     const hadFocus = container.contains(document.activeElement);
     const isReadingTheEnd = isInView(container);
     container.replaceChildren(
       ...(goal
-        ? createActions(goal, mostAtOnce)
+        ? createActions(goal, members)
         : [createNewIdeaForm(projectNames, openGoal, showChosenProject)]),
     );
-    restoreDraft(key, container);
+    restoreDraft(draftKey, container);
     if (hadFocus) container.focus({ preventScroll: true });
     if (isReadingTheEnd || shownGoalId !== goal?.id) container.scrollIntoView({ block: 'end' });
     shownKey = key;
+    shownDraftKey = draftKey;
     shownGoalId = goal?.id;
   }
   const status = document.getElementById('work-status');
@@ -76,19 +80,22 @@ export function showActionArea(
   if (status && status.textContent !== statusText) status.textContent = statusText;
 }
 
-function createKey(goal: GoalView, mostAtOnce: AgentCounts): string {
+function createDraftKey(goal: GoalView): string {
   return [
     goal.id,
     goal.stage,
     goal.pendingQuestions?.callId,
     findOpenApproval(goal)?.version,
     goal.waitingTaskId,
-    goal.stage === 'planned' && Object.values(mostAtOnce),
     goal.stage === 'paused' && goal.conversation.length,
   ].join('/');
 }
 
-function createActions(goal: GoalView, mostAtOnce: AgentCounts): HTMLElement[] {
+function describeTeam(members: TeamMember[]): string {
+  return members.map(({ id, mostAtOnce }) => `${id}:${mostAtOnce}`).join();
+}
+
+function createActions(goal: GoalView, members: TeamMember[]): HTMLElement[] {
   switch (goal.stage) {
     case 'working':
       return [createWorkingBar(goal)];
@@ -108,7 +115,7 @@ function createActions(goal: GoalView, mostAtOnce: AgentCounts): HTMLElement[] {
     case 'approved':
       return [createPlanStarter(goal)];
     case 'planned':
-      return goal.plan ? [createWorkStarter(goal, goal.plan, mostAtOnce)] : [];
+      return goal.plan ? [createWorkStarter(goal, goal.plan, members)] : [];
     case 'finished':
       return [
         createElement('p', {
@@ -244,7 +251,7 @@ function createApprovalForm(goal: GoalView): HTMLElement {
   if (!approval) throw new Error('Nothing waits for an approval');
   const { subject, version, planTaskId } = approval;
   const { question, readFirst } = APPROVAL_TEXTS[subject];
-  const documentsByTeam = goal.work?.filter(({ doer }) => doer === 'writer') ?? [];
+  const documentsByTeam = goal.work?.filter(({ doer }) => isAuthor(doer)) ?? [];
   const documentChoice = subject === 'result' ? createDocumentChoice(documentsByTeam) : null;
   const canChange = documentChoice === null || documentsByTeam.length > 0;
   const waitingTask = goal.work?.find(({ task }) => task.id === planTaskId);
@@ -299,8 +306,8 @@ function hasOpenProblems(goal: GoalView, subject: ApprovalSubject): boolean {
   return subject === 'requirements' && (goal.check?.findings.length ?? 0) > 0;
 }
 
-function createWorkStarter(goal: GoalView, plan: Plan, mostAtOnce: AgentCounts): HTMLElement {
-  const { elements, readDoers } = createDoerFields(plan, mostAtOnce);
+function createWorkStarter(goal: GoalView, plan: Plan, members: TeamMember[]): HTMLElement {
+  const { elements, readDoers } = createDoerFields(plan, members);
   return createForm(
     () => startWork(goal.id, goal.planVersion, readDoers()),
     createElement('h2', { textContent: 'The plan is approved' }),
@@ -446,14 +453,14 @@ async function runCommand(
   form: HTMLFormElement,
   command: () => Promise<CommandReply>,
 ): Promise<void> {
-  const key = shownKey;
+  const draftKey = shownDraftKey;
   microphone?.endListening();
   showFormProblem(form, '');
   const buttons = [...form.querySelectorAll('button')];
   findElement('action-area').focus({ preventScroll: true });
   for (const button of buttons) button.disabled = true;
   const reply = await command();
-  if (reply.ok) return forgetSentDraft(key, form);
+  if (reply.ok) return forgetSentDraft(draftKey, form);
   for (const button of buttons) button.disabled = false;
   showFormProblem(form, reply.message);
 }

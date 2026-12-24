@@ -28,6 +28,7 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 14 | The number of agents that work at the same time depends on the work | Tasks that don't need each other run side by side. See `.claude/docs/requirements/carry-out-plan.md` |
 | 15 | The app is called Mica | A mineral made of thin layers, like the floors of the office. The name is on the page, in the README and in `package.json` |
 | 16 | Mica looks like a mixture of Obsidian and Basalt: black, with one green | Ideas from both. The logo is a green M made of thin sheets, and the background is our own: stacks of thin sheets with straight lines, nothing round. See `.claude/docs/requirements/look.md` |
+| 17 | The owner can create agents, each with its own role | In every project ("global") or only in one ("local"), with a short form in Settings. See `.claude/docs/requirements/own-agents.md` |
 
 ## The first job: idea to requirements
 

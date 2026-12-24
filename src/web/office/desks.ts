@@ -1,15 +1,13 @@
 import { type AgentId, nameAgent } from '../../shared/agents.ts';
 import type { AgentState } from '../../shared/agentStates.ts';
 import { findLocalDay, readAgentState, type GoalView } from '../../shared/goalView.ts';
-import type { TeamInfo } from '../../shared/teamInfo.ts';
+import type { TeamMember } from '../../shared/teamInfo.ts';
 import { createElement } from '../dom.ts';
-
-type Member = TeamInfo['members'][number];
 
 export type DeskLabel = {
   element: HTMLElement;
   showLabel(state: AgentState): void;
-  showFacts(member: Member | undefined, goal: GoalView | undefined): void;
+  showFacts(member: TeamMember | undefined, goal: GoalView | undefined): void;
 };
 
 export function createDeskLabel(agentId: AgentId): DeskLabel {

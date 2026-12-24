@@ -1,6 +1,6 @@
-import { type AgentId, findRoleId } from '../../shared/agents.ts';
-import { listAgentsInOffice, type GoalView } from '../../shared/goalView.ts';
-import type { TeamInfo } from '../../shared/teamInfo.ts';
+import type { AgentId } from '../../shared/agents.ts';
+import type { GoalView } from '../../shared/goalView.ts';
+import { findMember, listAgentsOnFloor, type TeamMember } from '../../shared/teamInfo.ts';
 import { createElement } from '../dom.ts';
 import { describeStage, findUrgency } from '../stages.ts';
 import { drawAgents } from './agentArt.ts';
@@ -18,7 +18,7 @@ export type FloorSize = { widthPx: number; pixelSizePx: number };
 
 export type Floor = {
   element: HTMLElement;
-  show(teamInfo: TeamInfo, goal: GoalView | undefined, isOpen: boolean): void;
+  show(members: TeamMember[], goal: GoalView | undefined, isOpen: boolean): void;
   countSeats(): number;
   fit(size: FloorSize, canMove: boolean): void;
   settle(): void;
@@ -65,8 +65,8 @@ export function createFloor(floorNumber: number, plate: HTMLElement): Floor {
     element,
     countSeats: () => seatIds.length,
 
-    show(teamInfo, goal, isOpen) {
-      const parts = [teamInfo, goal, isOpen];
+    show(members, goal, isOpen) {
+      const parts = [members, goal, isOpen];
       if (parts.every((part, index) => part === shownParts[index])) return;
       shownParts = parts;
 
@@ -78,12 +78,9 @@ export function createFloor(floorNumber: number, plate: HTMLElement): Floor {
       plate.ariaCurrent = String(isOpen);
       element.dataset.lights = isOpen || urgency !== 'quiet' ? 'on' : 'off';
 
-      const wantedSeatIds = orderSeats(listAgentsInOffice(goal), COURIER_ID);
+      const wantedSeatIds = orderSeats(listAgentsOnFloor(goal, members), COURIER_ID);
       if (wantedSeatIds.join() !== seatIds.join()) seatAgents(wantedSeatIds);
-      for (const [id, label] of labels) {
-        const member = teamInfo.members.find((candidate) => candidate.id === findRoleId(id));
-        label.showFacts(member, goal);
-      }
+      for (const [id, label] of labels) label.showFacts(findMember(members, id), goal);
       cast.follow(goal, performance.now());
       drawFrame();
     },

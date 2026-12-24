@@ -1,5 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { EndState, HarnessEvent, RunEndReason, ToolCall } from '../shared/events.ts';
+import type {
+  EndState,
+  HarnessEvent,
+  RoleId,
+  RunEndReason,
+  ToolCall,
+} from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
 import type { ModelEntry } from '../shared/models.ts';
 import {
@@ -26,7 +32,7 @@ export type RunOutcome =
 export type RunRecord = {
   runId: string;
   goalId: string;
-  role: LoadedRole;
+  roleId: RoleId;
   agentName: string;
   log: EventLog;
 };
@@ -39,6 +45,7 @@ export const STOPPED_BY_OWNER: RunProblem = {
 };
 
 export type AgentRun = RunRecord & {
+  role: LoadedRole;
   model: ModelEntry;
   provider: ModelProvider;
   tools: Tool[];
@@ -115,7 +122,7 @@ export function endRun(run: RunRecord, reason: RunEndReason, message: string): R
 }
 
 function appendRunEvent(run: RunRecord, event: RunEvent): void {
-  run.log.append({ ...event, goalId: run.goalId, runId: run.runId, roleId: run.role.id });
+  run.log.append({ ...event, goalId: run.goalId, runId: run.runId, roleId: run.roleId });
 }
 
 async function requestModelTurn(

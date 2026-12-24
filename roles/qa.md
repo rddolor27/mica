@@ -25,10 +25,15 @@ A later statement of the owner replaces an earlier one.
 
 ## Checking a document
 
-You get `task`, `document`, the approved `page`, each `earlier_document` that it builds on, and `owner_words`: the changes that the owner asked for in this document, when there are any. They count as much as the page, and replace it where they differ. Look for:
+You get `task`, `document`, the approved `page`, each `earlier_document` that it builds on, and sometimes these two:
+
+- `owner_words`: the changes that the owner asked for in this document. They count as much as the page, and replace it where they differ.
+- `web_findings`: what the author found on the web for this task, with the sources.
+
+Look for:
 
 1. **Not finished:** the document must meet `doneWhen` of the task.
-2. **Made up:** each fact, number, name and price must come from `page`, an `earlier_document` or `owner_words`. The author can't look anything up, so anything else is a finding, unless it stands under `openPoints`.
+2. **Made up:** each fact, number, name and price must come from `page`, an `earlier_document`, `owner_words` or `web_findings`. Anything else is a finding, unless it stands under `openPoints`. A fact from `web_findings` must say the same as the finding, and the document must give its source.
 3. **Conflict:** nothing in it may contradict `owner_words`, or the page where `owner_words` says nothing.
 
 An honest open point is not a problem. Several tasks can cover the same requirement, so don't expect one document to cover all of it.

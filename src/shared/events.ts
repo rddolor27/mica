@@ -1,6 +1,12 @@
 import type { AgentCounts, AgentId } from './agents.ts';
 
-export type RoleId = 'orchestrator' | 'business-analyst' | 'writer' | 'qa';
+export type OwnAgentId = `own:${string}`;
+
+export type AuthorId = 'writer' | OwnAgentId;
+
+export type StandardRoleId = 'orchestrator' | 'business-analyst' | 'writer' | 'qa';
+
+export type RoleId = StandardRoleId | OwnAgentId;
 
 export type TaskKind =
   | 'understand'
@@ -50,7 +56,7 @@ export type Finding = { where: string; problem: string };
 export type PlanTask = {
   id: string;
   title: string;
-  worker: 'business-analyst' | 'qa' | 'writer' | 'owner' | 'newRole';
+  worker: AuthorId | 'business-analyst' | 'qa' | 'owner' | 'newRole';
   newRoleName: string;
   result: string;
   doneWhen: string;
@@ -60,7 +66,7 @@ export type PlanTask = {
 
 export type Plan = { summary: string; tasks: PlanTask[]; risks: string[] };
 
-export type TaskDoer = 'writer' | 'owner' | 'nobody';
+export type TaskDoer = AuthorId | 'owner' | 'nobody';
 
 export type DocumentSection = { heading: string; text: string };
 

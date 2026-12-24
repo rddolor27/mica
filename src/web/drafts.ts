@@ -1,30 +1,31 @@
-type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+type TextField = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-type FieldState = { value: string; checked: boolean };
+type Draft = { choices: { name: string; value: string }[]; texts: string[] };
 
-const drafts = new Map<string, FieldState[]>();
+const drafts = new Map<string, Draft>();
 const sentForms = new WeakSet<HTMLFormElement>();
 
 export function keepDraft(key: string, container: HTMLElement): void {
   const form = container.querySelector('form');
   if (!form || sentForms.has(form)) return;
-  drafts.set(
-    key,
-    findFields(form).map((field) => ({
-      value: field.value,
-      checked: field instanceof HTMLInputElement && field.checked,
-    })),
-  );
+  drafts.set(key, {
+    choices: findChoices(form)
+      .filter(({ checked }) => checked)
+      .map(({ name, value }) => ({ name, value })),
+    texts: findTextFields(form).map(({ value }) => value),
+  });
 }
 
 export function restoreDraft(key: string, container: HTMLElement): void {
-  const draft = drafts.get(key) ?? [];
-  const fields = findFields(container);
-  for (const [index, { value, checked }] of draft.entries()) {
-    const field = fields[index];
-    if (!field) continue;
-    field.value = value;
-    if (field instanceof HTMLInputElement) field.checked = checked;
+  const draft = drafts.get(key);
+  if (!draft) return;
+  for (const field of findChoices(container)) {
+    if (draft.choices.some(({ name, value }) => name === field.name && value === field.value)) {
+      field.click();
+    }
+  }
+  for (const [index, field] of findTextFields(container).entries()) {
+    field.value = draft.texts[index] ?? field.value;
   }
 }
 
@@ -33,6 +34,12 @@ export function forgetSentDraft(key: string, form: HTMLFormElement): void {
   drafts.delete(key);
 }
 
-function findFields(container: HTMLElement): Field[] {
-  return [...container.querySelectorAll<Field>('input, textarea, select')];
+function findChoices(container: HTMLElement): HTMLInputElement[] {
+  return [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+}
+
+function findTextFields(container: HTMLElement): TextField[] {
+  return [
+    ...container.querySelectorAll<TextField>('input:not([type="radio"]), textarea, select'),
+  ];
 }

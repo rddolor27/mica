@@ -138,6 +138,21 @@
   overflow-y: auto;
 }
 
+.team-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-block: -6px 2px;
+}
+
+.team-bar h2 {
+  padding-bottom: 0;
+}
+
+#open-own-agents {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M8 3v10M3 8h10'/%3E%3C/svg%3E");
+}
+
 .team-list li {
   display: grid;
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);

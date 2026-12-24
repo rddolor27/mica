@@ -1,28 +1,31 @@
 import { type AgentId, listAgentIds } from '../shared/agents.ts';
 import type { ApprovalSubject, RoleId, TaskKind } from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
-import { findResultVersion, isReady, type WorkTask } from '../shared/work.ts';
+import { findResultVersion, isAuthor, isReady, type WorkTask } from '../shared/work.ts';
 
 const MAX_TIMES_SENT_BACK = 2;
 
-type TaskSetup = { roleId: RoleId; toolNames: string[] };
+export const TOOL_NAMES: Record<TaskKind, string[]> = {
+  understand: ['search_web', 'share_understanding', 'save_requirements'],
+  write: ['search_web', 'save_requirements'],
+  fix: ['change_requirements', 'keep_page'],
+  revise: ['search_web', 'share_understanding', 'change_requirements'],
+  check: ['report_check'],
+  plan: ['save_plan'],
+  writeDocument: ['search_web', 'save_document'],
+  fixDocument: ['search_web', 'save_document'],
+  checkDocument: ['report_check'],
+};
 
-export const TASK_SETUPS: Record<TaskKind, TaskSetup> = {
-  understand: {
-    roleId: 'business-analyst',
-    toolNames: ['search_web', 'share_understanding', 'save_requirements'],
-  },
-  write: { roleId: 'business-analyst', toolNames: ['search_web', 'save_requirements'] },
-  fix: { roleId: 'business-analyst', toolNames: ['change_requirements', 'keep_page'] },
-  revise: {
-    roleId: 'business-analyst',
-    toolNames: ['search_web', 'share_understanding', 'change_requirements'],
-  },
-  check: { roleId: 'qa', toolNames: ['report_check'] },
-  plan: { roleId: 'orchestrator', toolNames: ['save_plan'] },
-  writeDocument: { roleId: 'writer', toolNames: ['save_document'] },
-  fixDocument: { roleId: 'writer', toolNames: ['save_document'] },
-  checkDocument: { roleId: 'qa', toolNames: ['report_check'] },
+type PageTaskKind = 'understand' | 'write' | 'fix' | 'revise' | 'check' | 'plan';
+
+const PAGE_TASK_ROLES: Record<PageTaskKind, RoleId> = {
+  understand: 'business-analyst',
+  write: 'business-analyst',
+  fix: 'business-analyst',
+  revise: 'business-analyst',
+  check: 'qa',
+  plan: 'orchestrator',
 };
 
 export type RunStep = { kind: 'run'; taskKind: TaskKind; agentId: AgentId; planTaskId?: string };
@@ -37,17 +40,17 @@ export function chooseNextStep(goal: GoalView): NextStep {
   if (goal.work) return chooseWorkStep(goal, goal.work);
   if (goal.openRuns.length > 0) return { kind: 'wait' };
   const taskKind = goal.isPageApproved ? choosePlanTask(goal) : choosePageTask(goal);
-  if (taskKind) return { kind: 'run', taskKind, agentId: TASK_SETUPS[taskKind].roleId };
+  if (taskKind) return { kind: 'run', taskKind, agentId: PAGE_TASK_ROLES[taskKind] };
   return goal.isPageApproved
     ? { kind: 'askApproval', subject: 'plan', version: goal.planVersion }
     : { kind: 'askApproval', subject: 'requirements', version: goal.pageVersion };
 }
 
-function choosePlanTask(goal: GoalView): TaskKind | null {
+function choosePlanTask(goal: GoalView): PageTaskKind | null {
   return goal.plan && !goal.openPlanCorrection ? null : 'plan';
 }
 
-function choosePageTask(goal: GoalView): TaskKind | null {
+function choosePageTask(goal: GoalView): PageTaskKind | null {
   if (!goal.page) return goal.isUnderstood ? 'write' : 'understand';
   if (goal.openCorrection) return 'revise';
   if (goal.check?.version !== goal.pageVersion) return 'check';
@@ -62,10 +65,10 @@ function chooseWorkStep(goal: GoalView, work: WorkTask[]): NextStep {
       !goal.openRuns.some(({ planTaskId }) => planTaskId === workTask.task.id),
   );
   for (const workTask of readyTasks) {
+    const { doer, authorId } = workTask;
     const taskKind = chooseDocumentTask(workTask);
-    if (!taskKind) continue;
-    const { roleId } = TASK_SETUPS[taskKind];
-    const agentId = findFreeAgent(goal, roleId, workTask.authorId);
+    if (!taskKind || !isAuthor(doer)) continue;
+    const agentId = findFreeAgent(goal, taskKind === 'checkDocument' ? 'qa' : doer, authorId);
     if (agentId) {
       return { kind: 'run', taskKind, agentId, planTaskId: workTask.task.id };
     }
@@ -78,8 +81,7 @@ function chooseWorkStep(goal: GoalView, work: WorkTask[]): NextStep {
 }
 
 function chooseDocumentTask(workTask: WorkTask): TaskKind | null {
-  const { doer, document, openCorrection, findings, failedCheckCount } = workTask;
-  if (doer !== 'writer') return null;
+  const { document, openCorrection, findings, failedCheckCount } = workTask;
   if (!document) return 'writeDocument';
   if (openCorrection !== null) return 'fixDocument';
   if (!findings) return 'checkDocument';
@@ -97,7 +99,7 @@ function findFreeAgent(
   roleId: RoleId,
   preferredId: AgentId | null,
 ): AgentId | null {
-  const freeIds = listAgentIds(roleId, goal.agentCounts[roleId]).filter(
+  const freeIds = listAgentIds(roleId, goal.agentCounts[roleId] ?? 0).filter(
     (id) => !goal.openRuns.some(({ agentId }) => agentId === id),
   );
   return freeIds.find((id) => id === preferredId) ?? freeIds[0] ?? null;

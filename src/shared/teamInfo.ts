@@ -1,11 +1,36 @@
-import type { AgentCounts } from './agents.ts';
+import { type AgentCounts, type AgentId, findRoleId, ONE_OF_EACH } from './agents.ts';
 import type { RoleId } from './events.ts';
+import { type GoalView, listAgentsOnGoal } from './goalView.ts';
 import type { SpendingLimits } from './settings.ts';
 
+export type TeamMember = {
+  id: RoleId;
+  modelLabel: string | null;
+  mostAtOnce: number;
+  project?: string;
+};
+
 export type TeamInfo = {
-  members: { id: RoleId; title: string; modelLabel: string | null }[];
-  mostAtOnce: AgentCounts;
+  members: TeamMember[];
   usesFakeModel: boolean;
   limits: SpendingLimits;
   showsOffice: boolean;
 };
+
+export function listMembers({ members }: TeamInfo, projectName: string): TeamMember[] {
+  return members.filter(({ project }) => project === undefined || project === projectName);
+}
+
+export function findMember(members: TeamMember[], agentId: AgentId): TeamMember | undefined {
+  const roleId = findRoleId(agentId);
+  return members.find(({ id }) => id === roleId);
+}
+
+export function countMostAtOnce(members: TeamMember[]): AgentCounts {
+  const counts = members.map(({ id, mostAtOnce }) => [id, mostAtOnce]);
+  return { ...ONE_OF_EACH, ...Object.fromEntries(counts) };
+}
+
+export function listAgentsOnFloor(goal: GoalView | undefined, members: TeamMember[]): AgentId[] {
+  return goal ? listAgentsOnGoal(goal) : members.map(({ id }) => id);
+}

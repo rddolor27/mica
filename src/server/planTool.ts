@@ -1,4 +1,4 @@
-import type { Plan, PlanTask, Requirement } from '../shared/events.ts';
+import type { AuthorId, Plan, PlanTask, Requirement } from '../shared/events.ts';
 import type { JsonSchema } from './schema.ts';
 import { fail, shortText, succeed, type Tool } from './toolParts.ts';
 
@@ -11,7 +11,7 @@ const idList = (description: string): JsonSchema => ({
   items: { type: 'string', minLength: 1, maxLength: 10 },
 });
 
-export const savePlan: Tool = {
+export const createSavePlan = (authorIds: AuthorId[]): Tool => ({
   name: 'save_plan',
   description:
     'Save the complete plan. This ends your task. The tasks get the ids T1, T2 and so on, in the order of your list. A plan that leaves out a requirement is rejected.',
@@ -30,8 +30,9 @@ export const savePlan: Tool = {
             title: shortText('What is done, in one short sentence.'),
             worker: {
               type: 'string',
-              enum: ['writer', 'owner', 'newRole'],
-              description: 'Who does it. Use newRole when nobody on the team can do it.',
+              enum: [...authorIds, 'owner', 'newRole'],
+              description:
+                'Who does it, with the id from the team list. Use newRole when nobody on the team can do it.',
             },
             newRoleName: {
               type: 'string',
@@ -75,7 +76,7 @@ export const savePlan: Tool = {
     record({ type: 'plan.saved', data: { version: planVersion + 1, plan } });
     return succeed('Saved.', { completesRun: true });
   },
-};
+});
 
 function findTaskProblems(
   { id, worker, newRoleName, covers, waitsFor }: PlanTask,

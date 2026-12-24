@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { TeamInfo } from '../shared/teamInfo.ts';
+import type { TeamInfo, TeamMember } from '../shared/teamInfo.ts';
 import { EngineDetector } from './engines/detection/engineDetector.ts';
 import { loadEngineCatalogue } from './engines/engineCatalogue.ts';
 import { describeLogProblem, EventLog } from './eventLog.ts';
@@ -11,7 +11,13 @@ import { createProviders } from './providers/index.ts';
 import { RequirementsFlow } from './requirementsFlow.ts';
 import { SettingsStore } from './settings.ts';
 import { SettingsEditor } from './settingsEditor.ts';
-import { describeTeamProblem, loadSearchInstructions, loadTeam } from './team.ts';
+import {
+  describeTeamProblem,
+  loadSearchInstructions,
+  loadTeamFiles,
+  type LoadedRole,
+  Team,
+} from './team.ts';
 import { createWebServer } from './web.ts';
 
 const projectFolder = resolve(import.meta.dirname, '../..');
@@ -41,13 +47,14 @@ export async function startServer(): Promise<RunningServer> {
     settings,
   );
   const rolesFolder = join(projectFolder, 'roles');
-  const { team, searchInstructions } = startOrExplain(
+  const { teamFiles, searchInstructions } = startOrExplain(
     () => ({
-      team: loadTeam(rolesFolder),
+      teamFiles: loadTeamFiles(rolesFolder),
       searchInstructions: loadSearchInstructions(rolesFolder),
     }),
     (error) => describeTeamProblem(rolesFolder, error),
   );
+  const team = new Team(teamFiles, () => settings.read().ownAgents);
   const log = startOrExplain(() => new EventLog(databasePath), explainSavedWork);
   const flow = new RequirementsFlow(
     log,
@@ -84,20 +91,25 @@ export async function startServer(): Promise<RunningServer> {
   }
 
   function readTeamInfo(): TeamInfo {
-    const roles = [...team.values()].map((role) => ({
-      role,
-      chosen: modelChooser.findRoleModel(role),
-    }));
+    const standardRoles = team.listStandardRoles();
+    const ownRoles = team.listOwnRoles();
+    const allRoles = [...standardRoles, ...ownRoles.map(({ role }) => role)];
     return {
-      members: roles.map(({ role, chosen }) => ({
-        id: role.id,
-        title: role.title,
-        modelLabel: chosen?.model.label ?? null,
-      })),
-      mostAtOnce: flow.readMostAgentsAtOnce(),
-      usesFakeModel: roles.some(({ chosen }) => chosen?.provider.isFake),
+      members: [
+        ...standardRoles.map(describeMember),
+        ...ownRoles.map(({ role, project }) => ({ ...describeMember(role), project })),
+      ],
+      usesFakeModel: allRoles.some((role) => modelChooser.findRoleModel(role)?.provider.isFake),
       limits: settings.read().limits,
       showsOffice: settings.read().showsOffice,
+    };
+  }
+
+  function describeMember(role: LoadedRole): TeamMember {
+    return {
+      id: role.id,
+      modelLabel: modelChooser.findRoleModel(role)?.model.label ?? null,
+      mostAtOnce: modelChooser.countMostAtOnce(role),
     };
   }
 }

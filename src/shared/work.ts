@@ -1,7 +1,16 @@
 import { type AgentCounts, type AgentId, ONE_OF_EACH } from './agents.ts';
-import type { Finding, Plan, PlanTask, RunEndReason, TaskDocument, TaskDoer } from './events.ts';
+import type {
+  AuthorId,
+  Finding,
+  Plan,
+  PlanTask,
+  RunEndReason,
+  TaskDocument,
+  TaskDoer,
+  WebFinding,
+} from './events.ts';
 
-const WRITERS_FOR_EACH_QA = 2;
+const AUTHORS_FOR_EACH_QA = 2;
 
 const REASONS_WITHOUT_TASK_FAILURE: RunEndReason[] = [
   'completed',
@@ -17,6 +26,7 @@ export type WorkTask = {
   document: TaskDocument | null;
   version: number;
   authorId: AgentId | null;
+  webFindings: WebFinding[];
   findings: Finding[] | null;
   failedCheckCount: number;
   isAccepted: boolean;
@@ -32,6 +42,7 @@ export function createWork(plan: Plan, doers: Record<string, TaskDoer>): WorkTas
     document: null,
     version: 0,
     authorId: null,
+    webFindings: [],
     findings: null,
     failedCheckCount: 0,
     isAccepted: false,
@@ -50,9 +61,22 @@ export function countAgentsNeeded(
   doers: Record<string, TaskDoer>,
   most: AgentCounts,
 ): AgentCounts {
-  const writerCount = Math.max(1, Math.min(most.writer, countWritersSideBySide(plan, doers)));
-  const qaCount = Math.min(most.qa, Math.ceil(writerCount / WRITERS_FOR_EACH_QA));
-  return { ...ONE_OF_EACH, writer: writerCount, qa: qaCount };
+  const joining = new Set(Object.values(doers).filter(isAuthor));
+  const authorCounts = [...joining].map((author): [AuthorId, number] => [
+    author,
+    Math.min(most[author] ?? 1, countSideBySide(plan, doers, author)),
+  ]);
+  const authorCount = authorCounts.reduce((total, [, count]) => total + count, 0);
+  return {
+    ...ONE_OF_EACH,
+    writer: 0,
+    ...Object.fromEntries(authorCounts),
+    qa: Math.min(most.qa, Math.ceil(authorCount / AUTHORS_FOR_EACH_QA)),
+  };
+}
+
+export function isAuthor(doer: TaskDoer): doer is AuthorId {
+  return doer !== 'owner' && doer !== 'nobody';
 }
 
 export function findWorkTask(work: WorkTask[], planTaskId: string | null): WorkTask {
@@ -116,18 +140,22 @@ export function changeWorkTask(
   );
 }
 
-function countWritersSideBySide(plan: Plan, doers: Record<string, TaskDoer>): number {
+function countSideBySide(
+  plan: Plan,
+  doers: Record<string, TaskDoer>,
+  author: AuthorId,
+): number {
   const steps = new Map<string, number>();
   for (const { id, waitsFor } of plan.tasks) {
     const stepsBefore = waitsFor.map((earlierId) => steps.get(earlierId) ?? 0);
     const ownStep = doers[id] === 'nobody' ? 0 : 1;
     steps.set(id, Math.max(0, ...stepsBefore) + ownStep);
   }
-  const writerSteps = plan.tasks
-    .filter(({ id }) => doers[id] === 'writer')
+  const authorSteps = plan.tasks
+    .filter(({ id }) => doers[id] === author)
     .map(({ id }) => steps.get(id));
   return Math.max(
     0,
-    ...writerSteps.map((step) => writerSteps.filter((other) => other === step).length),
+    ...authorSteps.map((step) => authorSteps.filter((other) => other === step).length),
   );
 }

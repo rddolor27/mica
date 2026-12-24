@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { type AgentCounts, nameAgent } from '../shared/agents.ts';
+import {
+  type AgentCounts,
+  findRoleId,
+  nameAgent,
+  nameRole,
+  ONE_OF_EACH,
+} from '../shared/agents.ts';
 import type {
   Answer,
   ApprovalSubject,
   HarnessEvent,
-  RoleId,
   RunEndReason,
   TaskDoer,
 } from '../shared/events.ts';
@@ -23,6 +28,7 @@ import {
   countAgentsNeeded,
   findUndecidedTask,
   findWorkTask,
+  isAuthor,
   isTaskFailure,
 } from '../shared/work.ts';
 import {
@@ -39,11 +45,11 @@ import { MAX_DOCUMENT_CHARACTERS } from './documentTool.ts';
 import type { EventLog } from './eventLog.ts';
 import { doesOneJobAtATime, type ChosenModel, type ModelChooser } from './modelChooser.ts';
 import { buildTaskMessage } from './taskMessage.ts';
-import type { LoadedRole } from './team.ts';
+import type { LoadedRole, Team } from './team.ts';
 import type { RunEvent } from './toolParts.ts';
-import { tools } from './tools.ts';
+import { createTools } from './tools.ts';
 import { canSearchWeb } from './webSearch.ts';
-import { chooseNextStep, TASK_SETUPS, type RunStep } from './workSteps.ts';
+import { chooseNextStep, TOOL_NAMES, type RunStep } from './workSteps.ts';
 
 const CALL_ENDINGS: HarnessEvent['type'][] = [
   'model.responded',
@@ -61,7 +67,7 @@ type FinishedRun = { runId: string; outcome: RunOutcome };
 
 export class RequirementsFlow {
   readonly #log: EventLog;
-  readonly #team: Map<RoleId, LoadedRole>;
+  readonly #team: Team;
   readonly #modelChooser: ModelChooser;
   readonly #readLimits: () => SpendingLimits;
   readonly #searchInstructions: string;
@@ -70,7 +76,7 @@ export class RequirementsFlow {
 
   constructor(
     log: EventLog,
-    team: Map<RoleId, LoadedRole>,
+    team: Team,
     modelChooser: ModelChooser,
     readLimits: () => SpendingLimits,
     searchInstructions: string,
@@ -151,10 +157,15 @@ export class RequirementsFlow {
     if (choices.length !== goal.plan.tasks.length) {
       return reject('Name each task of the plan once, and no other task.');
     }
+    const authorIds = this.#team.listAuthorIds(goal.project);
+    const stranger = Object.values(doers).find(
+      (doer) => isAuthor(doer) && !authorIds.includes(doer),
+    );
+    if (stranger) return reject('An agent in your choice is not on the team of this project.');
     if (goal.plan.tasks.every(({ id }) => doers[id] === 'nobody')) {
       return reject('Leave at least one task in.');
     }
-    const agentCounts = countAgentsNeeded(goal.plan, doers, this.readMostAgentsAtOnce());
+    const agentCounts = countAgentsNeeded(goal.plan, doers, this.#readMostAtOnce(goal.project));
     this.#recordOwnerStep(goalId, {
       type: 'work.started',
       data: { planVersion, doers, agentCounts },
@@ -163,18 +174,11 @@ export class RequirementsFlow {
     return { ok: true };
   }
 
-  readMostAgentsAtOnce(): AgentCounts {
-    const countMost = (roleId: RoleId) => {
-      const role = this.#findRole(roleId);
-      const chosen = this.#modelChooser.findRoleModel(role);
-      return chosen && doesOneJobAtATime(chosen) ? 1 : role.maxAtOnce;
-    };
-    return {
-      orchestrator: countMost('orchestrator'),
-      'business-analyst': countMost('business-analyst'),
-      writer: countMost('writer'),
-      qa: countMost('qa'),
-    };
+  #readMostAtOnce(project: string): AgentCounts {
+    const counts = this.#team
+      .listRoles(project)
+      .map((role) => [role.id, this.#modelChooser.countMostAtOnce(role)]);
+    return { ...ONE_OF_EACH, ...Object.fromEntries(counts) };
   }
 
   deliverOwnerTask(goalId: string, planTaskId: string, text: string): CommandResult {
@@ -241,7 +245,7 @@ export class RequirementsFlow {
     const isResultCorrection = subject === 'result' && !approved;
     const planTaskId = isResultCorrection ? chosenTaskId : openApproval.planTaskId;
     const isWrittenByTeam = goal?.work?.some(
-      ({ task, doer }) => task.id === planTaskId && doer === 'writer',
+      ({ task, doer }) => task.id === planTaskId && isAuthor(doer),
     );
     if (isResultCorrection && !isWrittenByTeam) {
       return reject('Choose the document that should change.');
@@ -350,7 +354,14 @@ export class RequirementsFlow {
         this.#recordOrchestratorStep(goalId, { type: 'ownerTask.requested', data: { planTaskId } });
         return null;
       }
-      const role = this.#findRole(TASK_SETUPS[step.taskKind].roleId);
+      const roleId = findRoleId(step.agentId);
+      const role = this.#team.findRole(roleId, goal.project);
+      if (!role) {
+        return {
+          reason: 'modelError',
+          message: `${step.planTaskId} is for ${nameRole(roleId)}, and that agent is not on the team of this project anymore. Create it again in Settings, then press Continue.`,
+        };
+      }
       const chosen = this.#modelChooser.findRoleModel(role);
       if (!chosen) {
         return {
@@ -391,7 +402,7 @@ export class RequirementsFlow {
       modelId: chosen.model.id,
       openCall: null,
     };
-    const run = this.#createRun(goal.id, openRun, chosen);
+    const run = this.#createRun(goal, openRun, role, chosen);
     this.#log.append({
       type: 'run.started',
       goalId: goal.id,
@@ -403,7 +414,7 @@ export class RequirementsFlow {
           goal,
           taskKind,
           role.maxTurns,
-          [...this.#team.values()],
+          this.#team.listRoles(goal.project),
           openRun.planTaskId,
         ),
         toolNames: run.tools.map(({ name }) => name),
@@ -417,17 +428,25 @@ export class RequirementsFlow {
   }
 
   #reopenRun(goalId: string, openRun: OpenRun): AgentRun {
-    return this.#createRun(goalId, openRun, this.#modelChooser.findModel(openRun.modelId));
+    const goal = this.#readGoal(goalId);
+    const role = this.#team.findRole(openRun.roleId, goal.project);
+    if (!role) throw new Error(`The team has no ${openRun.roleId}`);
+    return this.#createRun(goal, openRun, role, this.#modelChooser.findModel(openRun.modelId));
   }
 
-  #createRun(goalId: string, openRun: OpenRun, chosen: ChosenModel): AgentRun {
-    const record = this.#createRunRecord(goalId, openRun);
-    const { toolNames } = TASK_SETUPS[openRun.taskKind];
-    const canSearch = record.role.maxWebSearches > 0 && canSearchWeb(chosen);
+  #createRun(
+    { id: goalId, project }: GoalView,
+    openRun: OpenRun,
+    role: LoadedRole,
+    chosen: ChosenModel,
+  ): AgentRun {
+    const toolNames = TOOL_NAMES[openRun.taskKind];
+    const canSearch = role.maxWebSearches > 0 && canSearchWeb(chosen);
     return {
-      ...record,
+      ...this.#createRunRecord(goalId, openRun),
       ...chosen,
-      tools: tools.filter(
+      role,
+      tools: createTools(this.#team.listAuthorIds(project)).filter(
         ({ name }) => toolNames.includes(name) && (name !== 'search_web' || canSearch),
       ),
       searchInstructions: this.#searchInstructions,
@@ -463,7 +482,7 @@ export class RequirementsFlow {
     return {
       goalId,
       runId,
-      role: this.#findRole(roleId),
+      roleId,
       agentName: nameAgent(agentId),
       log: this.#log,
     };
@@ -481,12 +500,6 @@ export class RequirementsFlow {
 
   #recordOrchestratorStep(goalId: string, event: RunEvent): void {
     this.#log.append({ ...event, goalId, runId: null, roleId: 'orchestrator' });
-  }
-
-  #findRole(roleId: RoleId): LoadedRole {
-    const role = this.#team.get(roleId);
-    if (!role) throw new Error(`The team has no ${roleId}`);
-    return role;
   }
 
   #readGoal(goalId: string): GoalView {

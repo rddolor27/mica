@@ -1,4 +1,5 @@
 import type {
+  AuthorId,
   Finding,
   LeftOut,
   Requirement,
@@ -10,7 +11,7 @@ import { collectQuotableWords, type GoalView } from '../shared/goalView.ts';
 import { splitAtSources } from '../shared/webSources.ts';
 import { findWorkTask } from '../shared/work.ts';
 import { saveDocument } from './documentTool.ts';
-import { savePlan } from './planTool.ts';
+import { createSavePlan } from './planTool.ts';
 import type { JsonSchema } from './schema.ts';
 import { describeOwnerAnswer, describeWebFindings } from './taskMessage.ts';
 import {
@@ -61,7 +62,7 @@ const openQuestionList: JsonSchema = {
 const searchTheWeb: Tool = {
   name: 'search_web',
   description:
-    'Look up one fact on the web that the requirements depend on, such as a rule, a price, a limit, or how an existing product works. Returns a short answer with its sources. Each search costs money and there are only a few for each task, so leave out what only the owner knows and what does not change the requirements.',
+    'Look up one fact on the web that your result depends on, such as a rule, a price, a limit, or how an existing product works. Returns a short answer with its sources. Each search costs money and there are only a few for each task, so leave out what only the owner knows and what does not change your result.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -82,7 +83,7 @@ const searchTheWeb: Tool = {
     return outcome.ok
       ? succeed(describeWebFindings([outcome.finding]))
       : fail(
-          `${outcome.message} Go on without this fact: mark what you fill in as "assumed", or put the question in stillOpen.`,
+          `${outcome.message} Go on without this fact. ${context.planTaskId ? 'Put the question in openPoints.' : 'Mark what you fill in as "assumed", or put the question in stillOpen.'}`,
         );
   },
 };
@@ -311,16 +312,18 @@ const reportCheck: Tool = {
   },
 };
 
-export const tools = [
-  searchTheWeb,
-  shareUnderstanding,
-  saveRequirements,
-  changeRequirements,
-  keepPage,
-  reportCheck,
-  savePlan,
-  saveDocument,
-];
+export function createTools(authorIds: AuthorId[]): Tool[] {
+  return [
+    searchTheWeb,
+    shareUnderstanding,
+    saveRequirements,
+    changeRequirements,
+    keepPage,
+    reportCheck,
+    createSavePlan(authorIds),
+    saveDocument,
+  ];
+}
 
 type RequirementsChange = {
   goal?: string;

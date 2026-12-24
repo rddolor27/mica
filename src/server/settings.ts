@@ -1,11 +1,21 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { isOwnAgent } from '../shared/agents.ts';
 import type { RoleId } from '../shared/events.ts';
+import {
+  findAgentNameProblem,
+  MAX_AGENT_INSTRUCTIONS_LENGTH,
+  MAX_AGENT_NAME_LENGTH,
+  MAX_JOB_LENGTH,
+  MAX_OWN_AGENTS,
+} from '../shared/ownAgents.ts';
+import { MAX_PROJECT_NAME_LENGTH } from '../shared/projects.ts';
 import type { Settings, SpendingLimits } from '../shared/settings.ts';
 import type { CommandResult } from './requirementsFlow.ts';
 import { findSchemaProblem, type ObjectSchema } from './schema.ts';
 
 const DEFAULT_SETTINGS: Settings = {
   roleModels: {},
+  ownAgents: [],
   limits: { perGoalUsd: 2, perDayUsd: 5 },
   showsOffice: false,
 };
@@ -24,6 +34,23 @@ export const settingsSchema: ObjectSchema = {
       required: [],
       additionalProperties: false,
     },
+    ownAgents: {
+      type: 'array',
+      maxItems: MAX_OWN_AGENTS,
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: MAX_AGENT_NAME_LENGTH },
+          job: { type: 'string', minLength: 1, maxLength: MAX_JOB_LENGTH },
+          instructions: { type: 'string', maxLength: MAX_AGENT_INSTRUCTIONS_LENGTH },
+          modelId: { type: 'string', minLength: 1 },
+          canSearchWeb: { type: 'boolean' },
+          project: { type: 'string', minLength: 1, maxLength: MAX_PROJECT_NAME_LENGTH },
+        },
+        required: ['name', 'job', 'instructions', 'modelId', 'canSearchWeb'],
+        additionalProperties: false,
+      },
+    },
     limits: {
       type: 'object',
       properties: { perGoalUsd: { type: 'number' }, perDayUsd: { type: 'number' } },
@@ -32,7 +59,7 @@ export const settingsSchema: ObjectSchema = {
     },
     showsOffice: { type: 'boolean' },
   },
-  required: ['roleModels', 'limits', 'showsOffice'],
+  required: ['roleModels', 'ownAgents', 'limits', 'showsOffice'],
   additionalProperties: false,
 };
 
@@ -59,7 +86,7 @@ export class SettingsStore {
   }
 
   save(settings: Settings): CommandResult {
-    const problem = findLimitsProblem(settings.limits);
+    const problem = findSettingsProblem(settings);
     if (problem) return { ok: false, message: problem };
     try {
       const newFilePath = `${this.#filePath}.new`;
@@ -74,6 +101,7 @@ export class SettingsStore {
   }
 
   findRoleModelId(roleId: RoleId, defaultModelId: string): string {
+    if (isOwnAgent(roleId)) return defaultModelId;
     return this.#settings.roleModels[roleId] ?? defaultModelId;
   }
 }
@@ -82,12 +110,12 @@ function readSettingsFile(filePath: string): SettingsFile {
   if (!existsSync(filePath)) return { settings: DEFAULT_SETTINGS, problem: null };
   try {
     const settings: Settings = {
+      ownAgents: DEFAULT_SETTINGS.ownAgents,
       showsOffice: DEFAULT_SETTINGS.showsOffice,
       ...JSON.parse(readFileSync(filePath, 'utf8')),
     };
     const problem =
-      findSchemaProblem(settings, settingsSchema, 'settings') ??
-      findLimitsProblem(settings.limits);
+      findSchemaProblem(settings, settingsSchema, 'settings') ?? findSettingsProblem(settings);
     return problem ? useDefaultSettings(filePath, problem) : { settings, problem: null };
   } catch (error) {
     return useDefaultSettings(filePath, describeError(error));
@@ -99,6 +127,11 @@ function useDefaultSettings(filePath: string, reason: string): SettingsFile {
     settings: DEFAULT_SETTINGS,
     problem: `The app can't use the file ${filePath}. The reason: ${reason}.`,
   };
+}
+
+function findSettingsProblem({ limits, ownAgents }: Settings): string | null {
+  const nameProblems = ownAgents.map((agent) => findAgentNameProblem(agent, ownAgents));
+  return findLimitsProblem(limits) ?? nameProblems.find((problem) => problem !== null) ?? null;
 }
 
 function findLimitsProblem({ perGoalUsd, perDayUsd }: SpendingLimits): string | null {

@@ -4,7 +4,7 @@
 
 Mica is an agent harness that works with 7 engines, and you choose which one to use. An engine is a program that runs AI models on your own computer. Mica knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM, and shows which ones your computer can run. It also connects to Claude, OpenAI, Gemini and DeepSeek in the cloud. You choose the model for each agent, and you can mix them.
 
-The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one.
+The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. You can add agents of your own, each with its own role.
 
 You can also turn on an office, a map where you watch the agents work. It is off at first.
 
@@ -73,6 +73,18 @@ An engine is a program that runs a model on your own computer, for free. Open **
 
 The app never installs or starts an engine. It asks only engines on this computer.
 
+## Create your own agents
+
+Press the plus next to **Team**, or open **Settings**, then **Your agents**. Press **New agent** and fill in the form:
+
+- **Name and what it does.** The orchestrator reads this when it decides who gets a task, so say it in one clear sentence.
+- **How it should work:** what it must always do, and what it must leave out. You can leave this empty.
+- **Where it works:** in every project, or only in one.
+- **Web search:** on or off. It works with Claude and OpenAI models.
+- **Model:** each agent can have a different one.
+
+Each task of an agent ends in a document, and QA checks it. When you change or remove an agent, finished work stays as it is. Open work that needs a removed agent pauses and tells you.
+
 ## Make a plan
 
 After you approve the requirements, press **Make a plan**. The orchestrator splits the work into tasks: who does each one, what it delivers and which requirements it is for. You approve the plan or say what should change.
@@ -81,20 +93,20 @@ After you approve the requirements, press **Make a plan**. The orchestrator spli
 
 Press **Start the work** after you approve the plan. Each task ends in a document. Open the **Documents** tab at the top to read and copy it.
 
-- **How many agents work depends on the plan.** Tasks that don't need each other are done at the same time, by up to three writers and two QA agents. A task that needs an earlier result waits for it. You can change the most for each role with `maxAtOnce` in `roles/team.json`.
+- **How many agents work depends on the plan.** Tasks that don't need each other are done at the same time, by up to three writers, three of each agent of your own, and two QA agents. A task that needs an earlier result waits for it. You can change the most for each role with `maxAtOnce` in `roles/team.json`, and for your own agents in `roles/own-agent.json`.
 - **A model on this computer does one job at a time,** also when several ideas are open. The other agents wait for it, and that time does not count for their time limit.
-- **When a task needs a role that the team doesn't have,** you choose: the Writer does it, you do it yourself, or it is left out.
+- **When a task needs a role that the team doesn't have,** you choose: one of your own agents does it, the Writer does it, you do it yourself, or it is left out.
 - **QA checks every document.** After two failed corrections, you decide.
 - **You approve all documents at the end.** You can also choose one document and say what should change. Documents that were built on it stay as they are.
 - **When one agent has a problem,** the others finish their step and the work pauses. You can try again or leave that task out.
 
-The writers can't look things up on the web. What they don't know, they put under "Still open" in the document.
+The standard writers can't look things up on the web. What they don't know, they put under "Still open" in the document. An agent of your own can search when you turn that on.
 
 Keep a copy of the `data/` folder before you go back to an older version of the app. An older version can't open an idea whose work has started.
 
 ## Web search
 
-With a Claude or OpenAI model, the business analyst can look up facts on the web, at most three times for each task. You see each question, the answer and links to the sources. The app sends the question only, never your whole text. A search costs $0.01, plus the text the model reads, and it counts for your spending limits. The other models work without web search.
+With a Claude or OpenAI model, the business analyst can look up facts on the web, at most three times for each task. An agent of your own can do it up to five times, when you turn it on. You see each question, the answer and links to the sources. The app sends the question only, never your whole text. A search costs $0.01, plus the text the model reads, and it counts for your spending limits. The other models work without web search.
 
 ## Speak instead of typing
 
