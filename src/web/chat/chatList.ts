@@ -9,7 +9,7 @@ type Panel = { chatId: string; element: HTMLElement };
 
 export type ChatList = { show(chats: GoalView[], selectedId: string | null): void };
 
-export function createChatList(): ChatList {
+export function createChatList(isInIdea: (chatId: string) => boolean): ChatList {
   const list = findElement('chat-list');
   const search = findElement<HTMLInputElement>('chat-search');
   const note = findElement('chat-list-note');
@@ -125,7 +125,7 @@ export function createChatList(): ChatList {
     return createPanelForm(
       () => deleteChat(chat.id),
       createElement('p', {
-        textContent: 'Delete this chat? Its text is gone for good. Its tokens still count.',
+        textContent: `Delete this chat? Its text is gone for good. Its tokens still count.${isInIdea(chat.id) ? ' The idea that you made from it keeps its copy.' : ''}`,
       }),
       createButtons(createButton('Keep it', closePanel), createSubmitButton('Delete it')),
     );

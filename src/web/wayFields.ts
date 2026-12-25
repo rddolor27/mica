@@ -77,6 +77,11 @@ export function createFolderField(
   );
 }
 
+export function chooseTeamWay(): void {
+  const choice = document.querySelector<HTMLInputElement>(`input[name='way'][value='${TEAM_WAY}']`);
+  if (choice) choice.checked = true;
+}
+
 export function readChosenWay(form: HTMLElement): ChosenWay {
   switch (form.querySelector<HTMLInputElement>("input[name='way']:checked")?.value) {
     case FOLDER_WAY: {

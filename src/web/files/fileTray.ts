@@ -5,26 +5,34 @@ import {
   MAX_FILE_BYTES,
   MAX_FILES_AT_ONCE,
 } from '../../shared/attachedFiles.ts';
-import { createElement } from '../dom.ts';
+import type { GoalView } from '../../shared/goalView.ts';
+import { countOf, createElement } from '../dom.ts';
 import { sendFile } from '../requests.ts';
 import { followDroppedFiles } from './fileDrop.ts';
 
 type TrayFile = { name: string; file: AttachedFile | null };
 
-export type TakenFiles = { fileIds: string[]; putBack(): void };
+export type TakenFiles = { fileIds: string[]; chatId: string | undefined; putBack(): void };
 
 export type FileTray = {
   list: HTMLElement;
   button: HTMLButtonElement;
   show(placeId: string, attachedFiles: AttachedFile[]): void;
+  attachChat(chat: GoalView): void;
+  refreshChat(findChat: (chatId: string) => GoalView | undefined): void;
+  hasChat(): boolean;
   findSendProblem(text: string): string | null;
   takeFiles(): TakenFiles;
 };
 
-export function createFileTray(showProblem: (message: string) => void): FileTray {
+export function createFileTray(
+  showProblem: (message: string) => void,
+  followChat = () => {},
+): FileTray {
   const filesByPlace = new Map<string, TrayFile[]>();
   let shownPlaceId = '';
   let shownAttachedFiles: AttachedFile[] = [];
+  let attachedChat: GoalView | null = null;
   let lastReading: Promise<void> = Promise.resolve();
 
   const list = createElement('ul', { className: 'file-list', ariaLabel: 'Files to send' });
@@ -51,31 +59,52 @@ export function createFileTray(showProblem: (message: string) => void): FileTray
       shownAttachedFiles = attachedFiles;
       if (isOtherPlace) showFiles();
     },
+    attachChat: changeChat,
+    refreshChat(findChat) {
+      if (!attachedChat) return;
+      const chat = findChat(attachedChat.id) ?? null;
+      if (chat !== attachedChat) changeChat(chat);
+    },
+    hasChat: () => attachedChat !== null,
     findSendProblem,
     takeFiles,
   };
+
+  function changeChat(chat: GoalView | null): void {
+    attachedChat = chat;
+    showFiles();
+    followChat();
+  }
 
   function findSendProblem(text: string): string | null {
     const files = readTray(shownPlaceId);
     if (files.some(({ file }) => file === null)) {
       return 'A file is still being read. Send again in a moment.';
     }
-    return files.length > 0 && text.trim() === '' ? 'Say what to do with the file too.' : null;
+    return files.length > 0 && text.trim() === '' && !attachedChat
+      ? 'Say what to do with the file too.'
+      : null;
   }
 
   function takeFiles(): TakenFiles {
     const placeId = shownPlaceId;
     const taken = readTray(placeId);
+    const takenChat = attachedChat;
     changeTray(placeId, []);
+    changeChat(null);
     return {
       fileIds: taken.flatMap(({ file }) => file?.id ?? []),
-      putBack: () => changeTray(placeId, [...taken, ...readTray(placeId)]),
+      chatId: takenChat?.id,
+      putBack() {
+        changeTray(placeId, [...taken, ...readTray(placeId)]);
+        changeChat(takenChat);
+      },
     };
   }
 
   function addFiles(files: File[]): void {
     const placeId = shownPlaceId;
-    const attachedFiles = shownAttachedFiles;
+    const attachedFiles = attachedChat?.files ?? shownAttachedFiles;
     const room = MAX_FILES_AT_ONCE - readTray(placeId).length;
     const problems = files.length > room ? [`You can attach ${MAX_FILES_AT_ONCE} files at once.`] : [];
     const added = files.slice(0, room).map((source) => ({
@@ -125,29 +154,42 @@ export function createFileTray(showProblem: (message: string) => void): FileTray
   }
 
   function showFiles(): void {
-    list.replaceChildren(...readTray(shownPlaceId).map(createChip));
+    list.replaceChildren(
+      ...(attachedChat ? [createChatChip(attachedChat)] : []),
+      ...readTray(shownPlaceId).map(createFileChip),
+    );
   }
 
-  function createChip(entry: TrayFile): HTMLElement {
+  function createChatChip({ title, conversation }: GoalView): HTMLElement {
+    const messageCount = conversation.filter(({ kind }) => kind !== 'paused').length;
+    return createChip(`Chat: ${title}`, countOf(messageCount, 'message'), () => changeChat(null));
+  }
+
+  function createFileChip(entry: TrayFile): HTMLElement {
     const placeId = shownPlaceId;
+    return createChip(
+      entry.name,
+      entry.file ? describeFileLength(entry.file) : 'Reading',
+      () => changeTray(placeId, readTray(placeId).filter((other) => other !== entry)),
+    );
+  }
+
+  function createChip(name: string, note: string, remove: () => void): HTMLElement {
     const removeButton = createElement('button', {
       type: 'button',
       className: 'remove-file',
-      ariaLabel: `Remove ${entry.name}`,
+      ariaLabel: `Remove ${name}`,
       title: 'Remove',
     });
     removeButton.addEventListener('click', () => {
-      changeTray(placeId, readTray(placeId).filter((other) => other !== entry));
+      remove();
       button.focus();
     });
     return createElement(
       'li',
       { className: 'file-chip' },
-      createElement('span', { className: 'file-name', textContent: entry.name, title: entry.name }),
-      createElement('span', {
-        className: 'quiet',
-        textContent: entry.file ? describeFileLength(entry.file) : 'Reading',
-      }),
+      createElement('span', { className: 'file-name', textContent: name, title: name }),
+      createElement('span', { className: 'quiet', textContent: note }),
       removeButton,
     );
   }

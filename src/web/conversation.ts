@@ -15,6 +15,7 @@ import { createPortrait } from './office/portrait.ts';
 import { createCopyButton, createFindingList } from './pageParts.ts';
 import { createAnswerText } from './chat/answerText.ts';
 import { showLiveMessage } from './chat/liveMessage.ts';
+import { createSentChat } from './chat/sentChat.ts';
 import { goToTalkEnd } from './chat/talkEnd.ts';
 import { describeAllowedWebAction } from './webWork/webActionView.ts';
 
@@ -87,7 +88,8 @@ function createConversationItem(goalId: string, item: ConversationItem): HTMLEle
   switch (item.kind) {
     case 'ownerText':
       return createOwnerMessage(
-        createElement('p', { textContent: item.text }),
+        item.text !== '' && createElement('p', { textContent: item.text }),
+        item.fromChat !== undefined && createSentChat(item.fromChat),
         ...createSentFiles(item.files),
       );
 

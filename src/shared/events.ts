@@ -153,6 +153,10 @@ export type RunEndReason =
   | 'modelError'
   | 'appError';
 
+export type ChatMessage = { writer: 'owner' | 'model'; text: string };
+
+export type SourceChat = { chatId: string; title: string; messages: ChatMessage[] };
+
 export type EventDataByType = {
   'goal.created': {
     text: string;
@@ -161,6 +165,7 @@ export type EventDataByType = {
     isOnWeb?: boolean;
     chatModelId?: string;
     files?: AttachedFile[];
+    fromChat?: SourceChat;
   };
   'goal.paused': { reason: RunEndReason; message: string };
   'task.assigned': {

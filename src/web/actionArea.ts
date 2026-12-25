@@ -37,6 +37,7 @@ import { createProjectFields, readChosenProject } from './projectFields.ts';
 import type { Reply } from './requests.ts';
 import { openDocuments } from './talkTabs.ts';
 import {
+  chooseTeamWay,
   type ChosenWay,
   createFolderField,
   createWayChoice,
@@ -56,6 +57,7 @@ export type ActionAreaParts = {
   members: TeamMember[];
   projectNames: string[];
   knownFolders: string[];
+  findChat(chatId: string): GoalView | undefined;
   openGoal(goalId: string): void;
   showChosenProject(): void;
 };
@@ -75,6 +77,7 @@ export function showActionArea(
   const key = goal?.stage === 'planned' ? `${draftKey}/${describeTeam(members)}` : draftKey;
   const container = findElement('action-area');
   container.hidden = false;
+  ideaFiles?.refreshChat(parts.findChat);
   if (key !== shownKey) {
     container.dataset.stage = goal?.stage ?? 'newIdea';
     stopListening();
@@ -95,6 +98,11 @@ export function showActionArea(
   const status = document.getElementById('work-status');
   const statusText = goal ? describeWork(goal) : '';
   if (status && status.textContent !== statusText) status.textContent = statusText;
+}
+
+export function giveChatToTeam(chat: GoalView): void {
+  chooseTeamWay();
+  ideaFiles?.attachChat(chat);
 }
 
 export function hideActionArea(): void {
@@ -169,15 +177,15 @@ function createNewIdeaForm({
   const input = createElement('textarea', {
     id: 'idea',
     rows: 3,
-    required: true,
-    placeholder: 'For example: I want a page where customers can book a cleaner...',
   });
-  ideaFiles ??= createFileTray(showIdeaProblem);
+  ideaFiles ??= createFileTray(showIdeaProblem, showIdeaHint);
   const fileTray = ideaFiles;
   fileTray.button.disabled = false;
   const form = createForm(
     async () => {
-      if (input.value.trim() === '') return { ok: false, message: 'Say what you want first.' };
+      if (input.value.trim() === '' && !hasChatForTeam(form)) {
+        return { ok: false, message: 'Say what you want first.' };
+      }
       const reply = await startChosenWork(readChosenWay(form), input.value, fileTray);
       if (reply.ok) openGoal(reply.value.goalId);
       return reply;
@@ -193,7 +201,22 @@ function createNewIdeaForm({
       createSubmitButton('Send'),
     ),
   );
+  form.addEventListener('change', showIdeaHint);
+  showIdeaHint();
   return form;
+}
+
+function showIdeaHint(): void {
+  const form = ideaFiles?.button.form;
+  const input = form?.querySelector<HTMLTextAreaElement>('#idea');
+  if (!form || !input) return;
+  input.placeholder = hasChatForTeam(form)
+    ? 'Press Send, or first say what the team should make of the chat.'
+    : 'For example: I want a page where customers can book a cleaner...';
+}
+
+function hasChatForTeam(form: HTMLFormElement): boolean {
+  return readChosenWay(form).kind === 'team' && ideaFiles?.hasChat() === true;
 }
 
 function showIdeaProblem(message: string): void {
@@ -209,8 +232,8 @@ async function startTeamWork(
   if (project === '') return { ok: false, message: 'Give the new project a name first.' };
   const fileProblem = fileTray.findSendProblem(text);
   if (fileProblem !== null) return { ok: false, message: fileProblem };
-  const { fileIds, putBack } = fileTray.takeFiles();
-  const reply = await createGoal(text, project, fileIds);
+  const { fileIds, chatId, putBack } = fileTray.takeFiles();
+  const reply = await createGoal(text, project, fileIds, chatId);
   if (!reply.ok) putBack();
   return reply;
 }

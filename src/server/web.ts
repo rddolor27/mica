@@ -236,9 +236,10 @@ const fileIds: JsonSchema = {
 const newGoalSchema: ObjectSchema = {
   type: 'object',
   properties: {
-    text: { ...ownerText, minLength: 1 },
+    text: ownerText,
     project: { type: 'string', minLength: 1, maxLength: MAX_PROJECT_NAME_LENGTH },
     fileIds,
+    chatId: { type: 'string', minLength: 1 },
   },
   required: ['text', 'project', 'fileIds'],
   additionalProperties: false,
@@ -439,16 +440,24 @@ function createAppCommands({
       {
         schema: newGoalSchema,
         run(body) {
-          const { text, project, fileIds } = body as {
+          const { text, project, fileIds, chatId } = body as {
             text: string;
             project: string;
             fileIds: string[];
+            chatId?: string;
           };
           const projectName = project.trim();
           if (projectName === '') {
             return { status: 400, body: { message: 'Give the project a name.' } };
           }
-          const started = flow.createGoal(text.trim(), projectName, fileIds);
+          const words = text.trim();
+          if (words === '' && chatId === undefined) {
+            return { status: 400, body: { message: 'Say what you want first.' } };
+          }
+          const started =
+            chatId === undefined
+              ? flow.createGoal(words, projectName, fileIds)
+              : flow.createGoalFromChat(chatId, words, projectName, fileIds);
           return started.ok
             ? { status: 201, body: { goalId: started.goalId } }
             : { status: 409, body: { message: started.message } };

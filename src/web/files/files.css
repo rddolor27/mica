@@ -109,12 +109,15 @@
   cursor: pointer;
 }
 
-.sent-file > .file-text {
+.sent-file > :is(.file-text, .chat-copy) {
   max-height: 40vh;
   margin: 0;
   padding: 12px;
   overflow: auto;
   border-top: 1px solid var(--line);
+}
+
+.sent-file > .file-text {
   font: 400 0.8571rem/1.6 var(--mono);
   white-space: pre-wrap;
 }

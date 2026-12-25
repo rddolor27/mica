@@ -1,4 +1,4 @@
-import type { GoalView } from '../shared/goalView.ts';
+import { type GoalView, isChat } from '../shared/goalView.ts';
 import { findElement } from './dom.ts';
 import type { WorkSection } from './sections.ts';
 
@@ -23,9 +23,16 @@ export function showTalkHeader(goal: GoalView | undefined, workSection: WorkSect
   findElement('talk-path').hidden = !goal;
   findElement('open-project').textContent = goal?.soloWork?.folder ?? goal?.project ?? '';
   findElement('open-title').textContent = goal?.title ?? '';
+  const makeIdea = findElement<HTMLButtonElement>('make-idea');
+  makeIdea.hidden = !goal || !isChat(goal) || !hasAnswer(goal);
+  makeIdea.disabled = goal?.stage === 'working';
   if (goal?.id === shownGoalId) return;
   shownGoalId = goal?.id;
   showPart('conversation');
+}
+
+function hasAnswer({ conversation }: GoalView): boolean {
+  return conversation.some(({ kind }) => kind === 'ownerTold');
 }
 
 export function openDocuments(): void {

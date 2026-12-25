@@ -87,3 +87,11 @@
   padding: 2px 11px;
   font-size: 0.9286rem;
 }
+
+.chat-copy > * + * {
+  margin-top: 4px;
+}
+
+.chat-copy > * + .quiet {
+  margin-top: 16px;
+}

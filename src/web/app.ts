@@ -1,7 +1,7 @@
 import { type GoalView, separateChats } from '../shared/goalView.ts';
 import { groupByProject } from '../shared/projects.ts';
 import { listMembers } from '../shared/teamInfo.ts';
-import { hideActionArea, showActionArea } from './actionArea.ts';
+import { giveChatToTeam, hideActionArea, showActionArea } from './actionArea.ts';
 import { createChatForm } from './chat/chatForm.ts';
 import { createChatList } from './chat/chatList.ts';
 import { followTalkEnd } from './chat/talkEnd.ts';
@@ -36,7 +36,9 @@ let lastOpenProject: string | undefined;
 let hasReadGoals = false;
 const usagePage = createUsagePage(openGoal);
 const chatForm = createChatForm(openGoal);
-const chatList = createChatList();
+const chatList = createChatList((chatId) =>
+  [...goals.values()].some(({ fromChat }) => fromChat?.chatId === chatId),
+);
 const { goals, liveAnswers } = followGoals({
   showGoals() {
     hasReadGoals = true;
@@ -60,6 +62,7 @@ prepareTalkTabs();
 followTalkEnd();
 findElement('new-idea').addEventListener('click', () => startIdea(lastOpenProject));
 findElement('new-chat').addEventListener('click', startChat);
+findElement('make-idea').addEventListener('click', startIdeaFromChat);
 window.addEventListener('hashchange', showEverything);
 followOfficeSetting(teamInfo.showsOffice);
 
@@ -75,6 +78,13 @@ function startIdea(projectName: string | undefined): void {
     showEverything();
   }
   document.getElementById('idea')?.focus();
+}
+
+function startIdeaFromChat(): void {
+  const { goal: chat } = readOpenPlace(goals);
+  if (!chat) return;
+  startIdea(lastOpenProject);
+  giveChatToTeam(chat);
 }
 
 function startChat(): void {
@@ -125,6 +135,7 @@ function showEverything(): void {
       members: listMembers(teamInfo, goal?.project ?? ''),
       projectNames: listProjectNames(),
       knownFolders: listKnownFolders(),
+      findChat: (chatId) => chats.find(({ id }) => id === chatId),
       openGoal,
       showChosenProject: showEverything,
     });

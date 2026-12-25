@@ -55,6 +55,8 @@ Your chats are saved like your ideas. They count for the spending limits and for
 
 **The list of chats** has the last one you wrote in on top. The search box looks in the names and in the text. The three dots next to a chat rename it or delete it. A deleted chat is gone for good: its text is removed from the saved file. Its tokens and its cost still count.
 
+**Make this an idea,** at the top right of a chat, hands the chat to your team. The form for a new idea opens with the chat in it. Choose the project, add words or files if you want, and press **Send**. The business analyst reads the whole chat and its files, and writes the requirements for you to approve. What the model said in the chat counts only where you agreed to it. The idea keeps its own copy, also when you delete the chat.
+
 ## Attach files
 
 In a chat and in a new idea for the team, press the paper clip, or drop files anywhere in the window. You can add Word, Excel, PDF and text files, at most ten at once and 20 MB each.

@@ -14,6 +14,7 @@ import type {
   HarnessEvent,
   RoleId,
   RunEndReason,
+  SourceChat,
   TaskDocument,
   TaskDoer,
 } from '../shared/events.ts';
@@ -50,7 +51,8 @@ import {
 } from './agentLoop.ts';
 import { findLimitProblem } from './cost.ts';
 import { MAX_DOCUMENT_CHARACTERS } from './documentTool.ts';
-import type { EventLog } from './eventLog.ts';
+import { copyChat } from './chatCopy.ts';
+import type { EventLog, FileText } from './eventLog.ts';
 import type { FileInbox, WaitingFile } from './fileInbox.ts';
 import { readFolderNotes } from './folderWork/folderNotes.ts';
 import { createFolderTools } from './folderWork/folderTools.ts';
@@ -144,11 +146,34 @@ export class RequirementsFlow {
   ): { ok: true; goalId: string } | Refusal {
     const found = this.#fileInbox.findFiles(fileIds, []);
     if (!found.ok) return found;
+    return this.#startTeamGoal({ text, project }, found.files);
+  }
+
+  createGoalFromChat(
+    chatId: string,
+    text: string,
+    project: string,
+    fileIds: string[],
+  ): { ok: true; goalId: string } | Refusal {
+    const chat = this.#findChat(chatId);
+    if (!chat) return refuse(MISSING_CHAT_TEXT);
+    if (chat.stage === 'working') return refuse(STILL_ANSWERING_TEXT);
+    const found = this.#fileInbox.findFiles(fileIds, chat.files);
+    if (!found.ok) return found;
+    const chatFiles = this.#log.readFiles(chat.files.map(({ id }) => id));
+    const files = [...chatFiles.map(copyFile), ...found.files];
+    return this.#startTeamGoal({ text, project, fromChat: copyChat(chat) }, files);
+  }
+
+  #startTeamGoal(
+    data: { text: string; project: string; fromChat?: SourceChat },
+    files: WaitingFile[],
+  ): { ok: true; goalId: string } {
     const goalId = randomUUID();
     this.#recordOwnerWords(
       goalId,
-      { type: 'goal.created', data: { text, project, files: listNames(found.files) } },
-      found.files,
+      { type: 'goal.created', data: { ...data, files: listNames(files) } },
+      files,
     );
     this.#letTeamWork(goalId);
     return { ok: true, goalId };
@@ -760,6 +785,10 @@ export class RequirementsFlow {
     this.#endOpenRuns(goalId, 'appError', message);
     this.#pauseGoal(goalId, 'appError', message);
   }
+}
+
+function copyFile({ name, text }: FileText): WaitingFile {
+  return { id: randomUUID(), name, text, characterCount: text.length };
 }
 
 function listNames(files: WaitingFile[]): AttachedFile[] {

@@ -1,8 +1,12 @@
 import type { Answer, ApprovalSubject, TaskDoer } from '../shared/events.ts';
 import { request } from './requests.ts';
 
-export const createGoal = (text: string, project: string, fileIds: string[]) =>
-  request<{ goalId: string }>('/api/goals', { text, project, fileIds });
+export const createGoal = (
+  text: string,
+  project: string,
+  fileIds: string[],
+  chatId: string | undefined,
+) => request<{ goalId: string }>('/api/goals', { text, project, fileIds, chatId });
 
 export const startFolderWork = (text: string, folder: string) =>
   request<{ goalId: string }>('/api/folder-work', { text, folder });

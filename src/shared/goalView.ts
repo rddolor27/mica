@@ -35,6 +35,7 @@ import type {
   RunEndReason,
   SavedFileChange,
   SoloTaskKind,
+  SourceChat,
   TaskKind,
   Understanding,
   Usage,
@@ -58,7 +59,7 @@ import {
 } from './work.ts';
 
 export type ConversationItem =
-  | { kind: 'ownerText'; text: string; files: AttachedFile[] }
+  | { kind: 'ownerText'; text: string; files: AttachedFile[]; fromChat?: SourceChat }
   | { kind: 'understanding'; understanding: Understanding }
   | { kind: 'ownerAnswers'; answers: Answer[]; comment: string }
   | {
@@ -152,6 +153,7 @@ export type GoalView = {
   conversation: ConversationItem[];
   ownerWords: string[];
   files: AttachedFile[];
+  fromChat: SourceChat | null;
   lastWordsTime: string;
   answers: Answer[];
   webFindings: WebFinding[];
@@ -731,18 +733,20 @@ function createGoalView(
   created: EventDataByType['goal.created'],
   time: string,
 ): GoalView {
-  const { text, project, files = [] } = created;
+  const { text, project, files = [], fromChat } = created;
+  const chatWords = fromChat?.messages.filter(({ writer }) => writer === 'owner') ?? [];
   return {
     id,
     project: project ?? FIRST_PROJECT,
     soloWork: createSoloWork(created),
-    title: shortenToTitle(text),
+    title: shortenToTitle(text || (fromChat?.title ?? '')),
     isDeleted: false,
     stage: 'working',
     pauseReason: null,
-    conversation: [{ kind: 'ownerText', text, files }],
-    ownerWords: [text],
+    conversation: [{ kind: 'ownerText', text, files, fromChat }],
+    ownerWords: [...chatWords.map((message) => message.text), text].filter((words) => words !== ''),
     files,
+    fromChat: fromChat ?? null,
     lastWordsTime: time,
     answers: [],
     webFindings: [],
