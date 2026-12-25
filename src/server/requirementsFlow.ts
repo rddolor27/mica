@@ -7,6 +7,7 @@ import {
   nameRole,
   ONE_OF_EACH,
 } from '../shared/agents.ts';
+import type { AttachedFile } from '../shared/attachedFiles.ts';
 import type {
   Answer,
   ApprovalSubject,
@@ -50,6 +51,7 @@ import {
 import { findLimitProblem } from './cost.ts';
 import { MAX_DOCUMENT_CHARACTERS } from './documentTool.ts';
 import type { EventLog } from './eventLog.ts';
+import type { FileInbox, WaitingFile } from './fileInbox.ts';
 import { readFolderNotes } from './folderWork/folderNotes.ts';
 import { createFolderTools } from './folderWork/folderTools.ts';
 import { undoChange } from './folderWork/undoChange.ts';
@@ -86,6 +88,7 @@ type FinishedRun = { runId: string; outcome: RunOutcome };
 
 export class RequirementsFlow {
   readonly #log: EventLog;
+  readonly #fileInbox: FileInbox;
   readonly #team: Team;
   readonly #modelChooser: ModelChooser;
   readonly #readLimits: () => SpendingLimits;
@@ -97,6 +100,7 @@ export class RequirementsFlow {
 
   constructor(
     log: EventLog,
+    fileInbox: FileInbox,
     team: Team,
     modelChooser: ModelChooser,
     readLimits: () => SpendingLimits,
@@ -105,6 +109,7 @@ export class RequirementsFlow {
     liveAnswers: LiveAnswers,
   ) {
     this.#log = log;
+    this.#fileInbox = fileInbox;
     this.#team = team;
     this.#modelChooser = modelChooser;
     this.#readLimits = readLimits;
@@ -132,11 +137,21 @@ export class RequirementsFlow {
     return [...this.#goals.values()].some(({ stage }) => stage === 'working');
   }
 
-  createGoal(text: string, project: string): string {
+  createGoal(
+    text: string,
+    project: string,
+    fileIds: string[],
+  ): { ok: true; goalId: string } | Refusal {
+    const found = this.#fileInbox.findFiles(fileIds, []);
+    if (!found.ok) return found;
     const goalId = randomUUID();
-    this.#recordOwnerStep(goalId, { type: 'goal.created', data: { text, project } });
+    this.#recordOwnerWords(
+      goalId,
+      { type: 'goal.created', data: { text, project, files: listNames(found.files) } },
+      found.files,
+    );
     this.#letTeamWork(goalId);
-    return goalId;
+    return { ok: true, goalId };
   }
 
   startFolderWork(text: string, typedFolder: string): { ok: true; goalId: string } | Refusal {
@@ -162,13 +177,24 @@ export class RequirementsFlow {
     return { ok: true, goalId };
   }
 
-  startChat(text: string, modelId: string): { ok: true; goalId: string } | Refusal {
+  startChat(
+    text: string,
+    modelId: string,
+    fileIds: string[],
+  ): { ok: true; goalId: string } | Refusal {
     if (!this.#modelChooser.hasModel(modelId)) return refuse(MISSING_CHAT_MODEL_TEXT);
+    const found = this.#fileInbox.findFiles(fileIds, []);
+    if (!found.ok) return found;
     const goalId = randomUUID();
-    this.#recordOwnerStep(goalId, {
-      type: 'goal.created',
-      data: { text, project: CHAT_PROJECT, chatModelId: modelId },
-    });
+    const files = listNames(found.files);
+    this.#recordOwnerWords(
+      goalId,
+      {
+        type: 'goal.created',
+        data: { text, project: CHAT_PROJECT, chatModelId: modelId, files },
+      },
+      found.files,
+    );
     this.#letTeamWork(goalId);
     return { ok: true, goalId };
   }
@@ -205,14 +231,21 @@ export class RequirementsFlow {
     return { ok: true };
   }
 
-  sendMessage(goalId: string, text: string): CommandResult {
+  sendMessage(goalId: string, text: string, fileIds: string[]): CommandResult {
     const goal = this.#goals.get(goalId);
     if (goal?.isDeleted) return reject(MISSING_CHAT_TEXT);
     if (!goal?.soloWork) return reject('Only an agent that works alone takes messages.');
     if (goal.stage !== 'answered' && goal.stage !== 'paused') {
       return reject('The agent is still working. Press Stop first.');
     }
-    this.#recordOwnerStep(goalId, { type: 'owner.wrote', data: { text } });
+    if (fileIds.length > 0 && !isChat(goal)) return reject('Files can only go into a chat.');
+    const found = this.#fileInbox.findFiles(fileIds, goal.files);
+    if (!found.ok) return found;
+    this.#recordOwnerWords(
+      goalId,
+      { type: 'owner.wrote', data: { text, files: listNames(found.files) } },
+      found.files,
+    );
     this.#letTeamWork(goalId);
     return { ok: true };
   }
@@ -586,6 +619,7 @@ export class RequirementsFlow {
         instructionsHash: role.instructionsHash,
         agentId,
         planTaskId,
+        fileIds: taskKind === 'plan' ? [] : goal.files.map(({ id }) => id),
       },
     });
     if (folderNotes) {
@@ -690,6 +724,11 @@ export class RequirementsFlow {
     this.#log.append({ ...event, goalId, runId: null, roleId: null });
   }
 
+  #recordOwnerWords(goalId: string, event: RunEvent, files: WaitingFile[]): void {
+    this.#log.append({ ...event, goalId, runId: null, roleId: null }, files);
+    this.#fileInbox.forgetFiles(files);
+  }
+
   #recordOrchestratorStep(goalId: string, event: RunEvent): void {
     this.#log.append({ ...event, goalId, runId: null, roleId: 'orchestrator' });
   }
@@ -721,6 +760,10 @@ export class RequirementsFlow {
     this.#endOpenRuns(goalId, 'appError', message);
     this.#pauseGoal(goalId, 'appError', message);
   }
+}
+
+function listNames(files: WaitingFile[]): AttachedFile[] {
+  return files.map(({ id, name, characterCount }) => ({ id, name, characterCount }));
 }
 
 function describeAppError(error: unknown): string {

@@ -13,7 +13,7 @@ Business work lives in Word and Excel. An agent in a folder can read these files
 | 1 | Which files can an agent read? | Word (`.docx`, `.docm`) and Excel (`.xlsx`, `.xlsm`), up to 20 MB, through the same tools as text files | Assumed |
 | 2 | What does the agent see? | Plain text. Word: headings, lists with their numbers, and tables. Excel: one table for each sheet, with the column letters and row numbers | Assumed |
 | 3 | What happens with things that are not shown? | The text says so, for example that a Word file has footnotes or that a sheet has charts | Assumed |
-| 4 | What about PDF? | Not now. A PDF gets a clear refusal. A reader that gets a price wrong without anyone noticing is worse than no reader | Assumed |
+| 4 | What about PDF? | Changed later on 25 December 2026: an agent can read PDF files too, with a reader of our own. See `attach-files.md` | Assumed |
 | 5 | Can an agent change or make a Word or Excel file? | No, only read it. `write_file` refuses a name such as `plan.docx`, because plain text in it would not open | Assumed |
 | 6 | How does the owner save a document? | "Save as Word" stands next to "Copy" in the documents of an idea | Assumed |
 | 7 | Can a document of the team have tables? | Yes. The page shows them as tables, and the Word file has real tables | Assumed |
@@ -24,7 +24,7 @@ Business work lives in Word and Excel. An agent in a folder can read these files
 - [x] `read_file` and `search_files` open Word and Excel files made by Word, by Excel and by another program.
 - [x] Headings, bullets, numbers such as "1) a) b) 2)", tables, dates, times, percent and money come out right.
 - [x] A formula without a saved result says so. A hidden sheet is marked. A sheet that is too big is cut and says so.
-- [x] Old files (`.doc`, `.xls`), PDF, PowerPoint and files with a password get a message that says what to do or what is wrong.
+- [x] Old files (`.doc`, `.xls`), scans, PowerPoint and files with a password get a message that says what to do or what is wrong.
 - [x] A broken file gives a clear message and Mica keeps running.
 - [x] A small file that unpacks to something huge is refused. So are own definitions (entities) in a file and paths that lead out of it.
 - [x] Links in a file to the internet or to other files are never opened, and macros are never run.
@@ -48,12 +48,10 @@ Not checked: Mica's own window. Its code doesn't stop downloads, so the normal d
 
 ## Out of scope
 
-- PDF, PowerPoint and OpenDocument files.
+- PowerPoint and OpenDocument files.
 - Writing Word or Excel files in a folder.
 - Pictures, charts, footnotes, comments, headers and footers in the text for the agent.
 
 ## Follow-ups for the owner
 
-- **Add files to a new idea.** This needs more than a small change: a place for the text of the files outside the event log, a new field in the event, a larger upload, the text in every run of the analyst, a line in the conversation, and a rule for when the text is deleted.
-- **PDF.** A good reader needs fonts, letter tables and the order of the text on the page. An existing package would be the honest way, and that needs the owner's yes.
 - **A Word file as the result of work in a folder.** "Save as Word" is only there for documents of the team.

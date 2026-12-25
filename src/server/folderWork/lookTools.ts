@@ -73,7 +73,7 @@ function createListFiles(folder: string): Tool {
 function createReadFile(folder: string): Tool {
   return {
     name: 'read_file',
-    description: `Read a text, Word (.docx) or Excel (.xlsx) file. Returns at most ${MAX_READ_LINES} lines at once. Word and Excel files come as plain text, and you can't change them. It can't read PDF or picture files.`,
+    description: `Read a text, Word (.docx), Excel (.xlsx) or PDF file. Returns at most ${MAX_READ_LINES} lines at once. Word, Excel and PDF files come as plain text, and you can't change them. It can't read pictures.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -112,7 +112,7 @@ function createReadFile(folder: string): Tool {
 function createSearchFiles(folder: string): Tool {
   return {
     name: 'search_files',
-    description: `Find a text in all text, Word and Excel files. Returns the path, the line number and the line, at most ${MAX_MATCHES} lines. Capital and small letters are the same.`,
+    description: `Find a text in all text, Word, Excel and PDF files. Returns the path, the line number and the line, at most ${MAX_MATCHES} lines. Capital and small letters are the same.`,
     inputSchema: {
       type: 'object',
       properties: {

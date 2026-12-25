@@ -6,6 +6,7 @@ import { EngineDetector } from './engines/detection/engineDetector.ts';
 import { loadEngineCatalogue } from './engines/engineCatalogue.ts';
 import { EngineKeeper } from './engines/install/engineKeeper.ts';
 import { describeLogProblem, EventLog } from './eventLog.ts';
+import { FileInbox } from './fileInbox.ts';
 import { FolderPicker } from './folderWork/folderPicker.ts';
 import { loadHarnesses } from './harnesses/harnessCatalogue.ts';
 import { HarnessDetector } from './harnesses/harnessDetector.ts';
@@ -84,8 +85,10 @@ export async function startServer(): Promise<RunningServer> {
   const webKit = new NocaKit(join(dataFolder, 'tools'));
   const webBrowser = new WebBrowser(webKit, join(dataFolder, 'web-sessions'));
   const liveAnswers = new LiveAnswers();
+  const fileInbox = new FileInbox();
   const flow = new RequirementsFlow(
     log,
+    fileInbox,
     team,
     modelChooser,
     () => settings.read().limits,
@@ -102,6 +105,7 @@ export async function startServer(): Promise<RunningServer> {
     port,
     log,
     liveAnswers,
+    fileInbox,
     flow,
     modelChooser,
     engineDetector,

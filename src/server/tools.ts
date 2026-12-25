@@ -31,12 +31,12 @@ const requirementProperties: Record<string, JsonSchema> = {
   doneWhen: shortText('What a person can see or try to know that it works.'),
   basis: {
     type: 'string',
-    enum: ['ownerSaid', 'foundOnline', 'assumed'],
+    enum: ['ownerSaid', 'inFile', 'foundOnline', 'assumed'],
     description:
-      'ownerSaid when the owner asked for it, foundOnline when it comes from a web search, assumed when you filled a gap.',
+      'ownerSaid when the owner asked for it, inFile when it stands in a file that the owner attached, foundOnline when it comes from a web search, assumed when you filled a gap.',
   },
   support: shortText(
-    'For ownerSaid: words copied exactly from the owner. For foundOnline: the fact, then the full address of its source. For assumed: why you assumed it.',
+    'For ownerSaid: words copied exactly from the owner. For inFile: the name of the file, a colon, then words copied exactly from one place in it. For foundOnline: the fact, then the full address of its source. For assumed: why you assumed it.',
   ),
 };
 
@@ -367,6 +367,12 @@ function savePage(
       `Not saved. The owner never said: ${inventedQuotes.map((quote) => `"${quote}"`).join('; ')}. Copy the exact words, or use the basis "assumed".`,
     );
   }
+  const inventedParts = findInventedFileParts(writtenRequirements, context);
+  if (inventedParts.length > 0) {
+    return fail(
+      `Not saved. No attached file says: ${inventedParts.map((support) => `"${support}"`).join('; ')}. Write the name of the file, a colon, then its exact words from one place, or use the basis "assumed".`,
+    );
+  }
   const unknownSources = findUnknownSources(writtenRequirements, context.goal);
   if (unknownSources.length > 0) {
     return fail(
@@ -386,6 +392,27 @@ function findInventedQuotes(requirements: RequirementContent[], ownerWords: stri
     .filter((requirement) => requirement.basis === 'ownerSaid')
     .map((requirement) => requirement.support)
     .filter((quote) => !isSpoken(quote, spoken) && !isJoinedFromSpokenSentences(quote, spoken));
+}
+
+function findInventedFileParts(
+  requirements: RequirementContent[],
+  { readFiles }: ToolContext,
+): string[] {
+  const supports = requirements
+    .filter(({ basis }) => basis === 'inFile')
+    .map(({ support }) => support);
+  if (supports.length === 0) return [];
+  const files = readFiles().map(({ name, text }) => ({ start: `${name}:`, text: normalizeQuote(text) }));
+  return supports.filter(
+    (support) =>
+      !files.some(({ start, text }) => {
+        const quote = support.slice(start.length);
+        return (
+          support.startsWith(start) &&
+          (isSpoken(quote, [text]) || isJoinedFromSpokenSentences(quote, [text]))
+        );
+      }),
+  );
 }
 
 function isSpoken(quote: string, spoken: string[]): boolean {

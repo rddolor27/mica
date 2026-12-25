@@ -15,6 +15,7 @@ import {
   describeToolUse,
   RESTING,
 } from './agentStates.ts';
+import type { AttachedFile } from './attachedFiles.ts';
 import type {
   Answer,
   ApprovalSubject,
@@ -57,7 +58,7 @@ import {
 } from './work.ts';
 
 export type ConversationItem =
-  | { kind: 'ownerText'; text: string }
+  | { kind: 'ownerText'; text: string; files: AttachedFile[] }
   | { kind: 'understanding'; understanding: Understanding }
   | { kind: 'ownerAnswers'; answers: Answer[]; comment: string }
   | {
@@ -150,6 +151,7 @@ export type GoalView = {
   pauseReason: RunEndReason | null;
   conversation: ConversationItem[];
   ownerWords: string[];
+  files: AttachedFile[];
   lastWordsTime: string;
   answers: Answer[];
   webFindings: WebFinding[];
@@ -594,15 +596,17 @@ function applyGoalChange(
     }
 
     case 'owner.wrote': {
-      const { text } = event.data;
+      const { text, files = [] } = event.data;
       const unansweredWords = [...(goal.soloWork?.unansweredWords ?? []), text];
       return {
         ...addToConversation(changeSoloWork(goal, { unansweredWords }), {
           kind: 'ownerText',
           text,
+          files,
         }),
         stage: 'working',
         ownerWords: [...goal.ownerWords, text],
+        files: [...goal.files, ...files],
         lastWordsTime: event.time,
         agents: endProblems(goal),
       };
@@ -727,7 +731,7 @@ function createGoalView(
   created: EventDataByType['goal.created'],
   time: string,
 ): GoalView {
-  const { text, project } = created;
+  const { text, project, files = [] } = created;
   return {
     id,
     project: project ?? FIRST_PROJECT,
@@ -736,8 +740,9 @@ function createGoalView(
     isDeleted: false,
     stage: 'working',
     pauseReason: null,
-    conversation: [{ kind: 'ownerText', text }],
+    conversation: [{ kind: 'ownerText', text, files }],
     ownerWords: [text],
+    files,
     lastWordsTime: time,
     answers: [],
     webFindings: [],
@@ -1034,7 +1039,7 @@ function applyApprovalAnswer(
       })),
       conversation: [
         ...goal.conversation,
-        { kind: 'ownerText', text: `${planTaskId}: ${comment}` },
+        { kind: 'ownerText', text: `${planTaskId}: ${comment}`, files: [] },
       ],
     };
   }
@@ -1043,7 +1048,10 @@ function applyApprovalAnswer(
       ...goal,
       stage: 'working',
       openPlanCorrection: answer.comment,
-      conversation: [...goal.conversation, { kind: 'ownerText', text: answer.comment }],
+      conversation: [
+        ...goal.conversation,
+        { kind: 'ownerText', text: answer.comment, files: [] },
+      ],
     };
   }
   return {
@@ -1051,6 +1059,9 @@ function applyApprovalAnswer(
     stage: 'working',
     openCorrection: answer.comment,
     ownerWords: [...goal.ownerWords, answer.comment],
-    conversation: [...goal.conversation, { kind: 'ownerText', text: answer.comment }],
+    conversation: [
+      ...goal.conversation,
+      { kind: 'ownerText', text: answer.comment, files: [] },
+    ],
   };
 }

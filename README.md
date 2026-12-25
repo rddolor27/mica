@@ -49,11 +49,21 @@ Open **Chat**, choose a model next to **Send**, and ask. The model answers you d
 - **You can write your next message during an answer,** and send it when the answer is there. **Stop** ends the answer and keeps what was written.
 - **Write back to go on.** The model sees what you both said before. In a very long conversation, it sees only the newest part.
 - **You can change the model** between two messages. The next one reads the same conversation.
-- **It only answers.** It can't open files or websites. For that, go to **Harness**.
+- **It only answers.** It can't open websites or change your files. For that, go to **Harness**.
 
 Your chats are saved like your ideas. They count for the spending limits and for your plan in the same way.
 
 **The list of chats** has the last one you wrote in on top. The search box looks in the names and in the text. The three dots next to a chat rename it or delete it. A deleted chat is gone for good: its text is removed from the saved file. Its tokens and its cost still count.
+
+## Attach files
+
+In a chat and in a new idea for the team, press the paper clip, or drop files anywhere in the window. You can add Word, Excel, PDF and text files, at most ten at once and 20 MB each.
+
+- **The model gets the text, not the pictures.** Click a file under your message to see exactly what the model reads. A scan has no text, so Mica refuses it.
+- **The files stay with the chat or the idea.** You don't need to attach them again for the next question.
+- **There is a limit of 300,000 characters** for all files of one chat or idea. A model on this computer can read much less at once.
+- **In an idea,** the page with the requirements shows which words come from which file.
+- **Your file is not changed.** Mica saves only its text, on this computer. With a cloud model, the text goes to that provider with each message.
 
 ## The office
 
@@ -136,7 +146,7 @@ The lead is the orchestrator: it plans the work and hands it out. Choose its mod
 
 In **Harness**, press **New idea** and choose **One agent in a folder**. Press **Choose folder**, or paste the path of a folder, and say what you want, for example "Make every price 10 percent higher". There are no requirements and no plan. The lead does the work, with the model that you chose for it.
 
-- **It does this alone:** see, read and search the files in that folder: text, Word (`.docx`) and Excel (`.xlsx`). It can't change Word and Excel files, and it can't read PDF.
+- **It does this alone:** see, read and search the files in that folder: text, Word (`.docx`), Excel (`.xlsx`) and PDF. It can't change Word, Excel and PDF files.
 - **It asks you first:** each change of a file and each command. You see the exact lines or the exact command. You can say no and write what to do instead. **Allow all file changes here** stops the questions about files for this piece of work. Commands always ask.
 - **It can't do this with its file tools:** leave the folder, or open files that usually hold keys and passwords, such as `.env`.
 

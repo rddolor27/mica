@@ -1,16 +1,16 @@
 import type { Answer, ApprovalSubject, TaskDoer } from '../shared/events.ts';
 import { request } from './requests.ts';
 
-export const createGoal = (text: string, project: string) =>
-  request<{ goalId: string }>('/api/goals', { text, project });
+export const createGoal = (text: string, project: string, fileIds: string[]) =>
+  request<{ goalId: string }>('/api/goals', { text, project, fileIds });
 
 export const startFolderWork = (text: string, folder: string) =>
   request<{ goalId: string }>('/api/folder-work', { text, folder });
 
 export const startWebWork = (text: string) => request<{ goalId: string }>('/api/web-work', { text });
 
-export const startChat = (text: string, modelId: string) =>
-  request<{ goalId: string }>('/api/chats', { text, modelId });
+export const startChat = (text: string, modelId: string, fileIds: string[]) =>
+  request<{ goalId: string }>('/api/chats', { text, modelId, fileIds });
 
 export const chooseChatModel = (goalId: string, modelId: string) =>
   request(`/api/goals/${goalId}/model`, { modelId });
@@ -26,8 +26,8 @@ export const chooseFolder = (startFolder: string) =>
 export const undoFileChange = (goalId: string, changeId: string) =>
   request(`/api/goals/${goalId}/undo`, { changeId });
 
-export const sendMessage = (goalId: string, text: string) =>
-  request(`/api/goals/${goalId}/message`, { text });
+export const sendMessage = (goalId: string, text: string, fileIds: string[] = []) =>
+  request(`/api/goals/${goalId}/message`, { text, fileIds });
 
 export const answerPermission = (
   goalId: string,

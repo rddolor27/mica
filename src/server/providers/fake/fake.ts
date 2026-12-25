@@ -232,9 +232,19 @@ function answerFromTemplate(request: ModelRequest): ModelReply {
 function answerInChat({ messages }: ModelRequest): ModelReply {
   const [first] = messages;
   const words = readOwnerWords(messages) || (first?.role === 'user' ? first.text : '');
+  const files = readFiles(messages).map(({ name, firstLine }) => `- ${name}: ${firstLine}`);
+  const fileText =
+    files.length > 0 ? `These files came with it, with their first line:\n\n${files.join('\n')}\n\n` : '';
   return reply({
     endState: 'finished',
-    text: `This is the **fake model**. It only repeats you:\n\n${words}\n\nChoose a real model next to the Send button, and it answers here.`,
+    text: `This is the **fake model**. It only repeats you:\n\n${words}\n\n${fileText}Choose a real model next to the Send button, and it answers here.`,
+  });
+}
+
+function readFiles(messages: Message[]): { name: string; firstLine: string }[] {
+  return readBlocks(messages, 'file').map((block) => {
+    const [name = '', firstLine = ''] = block.split('\n').filter((line) => line.trim() !== '');
+    return { name: name.replace('Name: ', ''), firstLine };
   });
 }
 
@@ -335,6 +345,14 @@ function writePage(
       doneWhen: 'You can name nothing that was put before it.',
       basis: 'ownerSaid',
       support: priority,
+    });
+  }
+  for (const { name, firstLine } of readFiles(request.messages)) {
+    requirements.push({
+      text: `A real model puts a requirement here that rests on ${name}.`,
+      doneWhen: 'You can find the same words in your file.',
+      basis: 'inFile',
+      support: `${name}: ${firstLine.slice(0, 200)}`,
     });
   }
   if (sourceUrl) {

@@ -20,8 +20,10 @@ export function describeEarlierWork(
 
 function describeStep(item: ConversationItem): string | null {
   switch (item.kind) {
-    case 'ownerText':
-      return `The owner: ${item.text}`;
+    case 'ownerText': {
+      const names = item.files.map(({ name }) => name).join(', ');
+      return `The owner: ${item.text}${names === '' ? '' : `\n(The owner attached: ${names})`}`;
+    }
     case 'ownerTold':
       return `You said: ${item.text}`;
     case 'answerCutOff':

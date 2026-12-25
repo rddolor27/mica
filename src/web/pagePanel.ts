@@ -13,6 +13,7 @@ import { createWorkPanel, type WorkPanel } from './workPanel.ts';
 
 const BASIS_LABELS: Record<RequirementContent['basis'], string> = {
   ownerSaid: 'You said: ',
+  inFile: 'In your file ',
   foundOnline: 'Found online: ',
   assumed: 'Assumed: ',
 };
@@ -118,6 +119,7 @@ function createSupport(
       return splitAtSources(support, findings).map(({ kind, text }) =>
         kind === 'knownSource' ? createWebLink(text, text) : text,
       );
+    case 'inFile':
     case 'assumed':
       return [support];
   }

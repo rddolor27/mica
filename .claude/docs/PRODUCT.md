@@ -37,6 +37,7 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 23 | Mica tracks the tokens that the agents use, and can summarize them | The office map also gets a view like a warehouse, where the tokens are a data center. See `.claude/docs/requirements/token-usage.md` |
 | 24 | Mica has a section for the harness and a section for only a prompt, called Chat. AI usage is a page of its own | How Chat works in detail is assumed until the owner confirms it. See `.claude/docs/requirements/chat-section.md` |
 | 25 | Mica has the MIT licence | Everyone may use, change and share it. Parts from other projects keep their own licence |
+| 26 | Files can be attached, Chat feels like other apps for talking to a model, and a chat can become an idea | The details are assumed until the owner confirms them. See `.claude/docs/requirements/attach-files.md` and `.claude/docs/requirements/chat-section.md` |
 
 ## The first job: idea to requirements
 

@@ -12,7 +12,7 @@ The owner can ask one model something without starting the team, and finds each 
 |---|---|---|---|
 | 1 | Which sections are there? | Harness and Chat, in the bar at the left. AI usage is a page of its own, next to them | Owner; the place is assumed |
 | 2 | What is in Harness? | Everything that was there before: the team, one agent in a folder, one agent on the web, and the office | Assumed |
-| 3 | What is in Chat? | The owner and one model. No team, no plan, no approvals, no files and no web | Assumed |
+| 3 | What is in Chat? | The owner and one model. No team, no plan, no approvals and no web. Files can be attached, see `attach-files.md` | Assumed |
 | 4 | Which model answers? | The owner chooses it next to Send. The first time it is the model of the lead, later the one of the newest chat | Assumed |
 | 5 | Can the model change in the middle? | Yes, between two messages. The next model reads the same conversation | Assumed |
 | 6 | What does the model get? | The owner's words as they are, and a short instruction from `roles/chat.md`. For a later message also the earlier ones, at most about 40,000 characters | Assumed |

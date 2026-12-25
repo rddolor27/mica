@@ -1,0 +1,124 @@
+.composer > .attach-button {
+  grid-column: 1;
+  margin-inline: 8px -4px;
+}
+
+:is(.attach-button, .remove-file)::before {
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+  content: '';
+}
+
+.attach-button::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 7.5l-5.6 5.6a3.2 3.2 0 0 1-4.5-4.5l6-6a2.1 2.1 0 0 1 3 3l-5.9 5.9a1 1 0 0 1-1.5-1.5l5.2-5.2'/%3E%3C/svg%3E");
+}
+
+.file-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  grid-area: files / 1 / tools / -1;
+  margin: 0;
+  padding: 0 12px 10px;
+  list-style: none;
+}
+
+.file-list:empty {
+  display: none;
+}
+
+.file-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 4px 4px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--hover);
+  font-size: 0.9286rem;
+}
+
+.file-chip .quiet,
+.sent-file .quiet {
+  flex: none;
+  font-size: 0.8571rem;
+}
+
+.file-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove-file {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E");
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--quiet);
+  cursor: pointer;
+}
+
+.remove-file::before {
+  width: 12px;
+  height: 12px;
+}
+
+.remove-file:hover {
+  background: var(--line-strong);
+  color: var(--text);
+}
+
+.takes-files .composer:has(.attach-button)::after {
+  z-index: 2;
+  display: grid;
+  grid-area: text / 1 / message / -1;
+  align-self: stretch;
+  place-items: center;
+  border: 1px dashed var(--main);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--main);
+  font-weight: 500;
+  content: 'Drop the files here';
+}
+
+.sent-file {
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+}
+
+.sent-file > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  font-size: 0.9286rem;
+  cursor: pointer;
+}
+
+.sent-file > .file-text {
+  max-height: 40vh;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  font: 400 0.8571rem/1.6 var(--mono);
+  white-space: pre-wrap;
+}
+
+.sent-file > summary::before {
+  margin-right: 0;
+}

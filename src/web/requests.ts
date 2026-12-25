@@ -1,14 +1,30 @@
+import type { AttachedFile } from '../shared/attachedFiles.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 
 export type Reply<T> = { ok: true; value: T } | { ok: false; message: string };
 
-export async function request<T = unknown>(path: string, body?: unknown): Promise<Reply<T>> {
+export function request<T = unknown>(path: string, body?: unknown): Promise<Reply<T>> {
+  return fetchReply(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export function sendFile(file: File): Promise<Reply<{ file: AttachedFile }>> {
+  return fetchReply('/api/files', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(file.name),
+    },
+    body: file,
+  });
+}
+
+async function fetchReply<T>(path: string, options: RequestInit): Promise<Reply<T>> {
   try {
-    const response = await fetch(path, {
-      method: body === undefined ? 'GET' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    const response = await fetch(path, options);
     const value = await response.json();
     return response.ok ? { ok: true, value } : { ok: false, message: value.message };
   } catch {

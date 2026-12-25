@@ -396,11 +396,11 @@ option:checked {
   content: '';
 }
 
-:is(.work-task, .start-steps, .unusable-engines) > summary {
+:is(.work-task, .start-steps, .unusable-engines, .sent-file) > summary {
   list-style: none;
 }
 
-:is(.work-task, .start-steps, .unusable-engines) > summary::before {
+:is(.work-task, .start-steps, .unusable-engines, .sent-file) > summary::before {
   display: inline-block;
   width: 12px;
   height: 12px;
@@ -411,7 +411,7 @@ option:checked {
   content: '';
 }
 
-:is(.work-task, .start-steps, .unusable-engines)[open] > summary::before {
+:is(.work-task, .start-steps, .unusable-engines, .sent-file)[open] > summary::before {
   rotate: 90deg;
 }
 

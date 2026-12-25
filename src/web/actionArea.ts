@@ -30,9 +30,11 @@ import {
 } from './commands.ts';
 import { createElement, findElement, isInView } from './dom.ts';
 import { forgetSentDraft, keepDraft, restoreDraft } from './drafts.ts';
+import { createFileTray, type FileTray } from './files/fileTray.ts';
 import { createActionView } from './folderWork/actionView.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
 import { createProjectFields, readChosenProject } from './projectFields.ts';
+import type { Reply } from './requests.ts';
 import { openDocuments } from './talkTabs.ts';
 import {
   type ChosenWay,
@@ -62,6 +64,7 @@ let shownKey = '';
 let shownDraftKey = '';
 let shownGoalId: string | undefined;
 let microphone: Microphone | null = null;
+let ideaFiles: FileTray | null = null;
 
 export function showActionArea(
   goal: GoalView | undefined,
@@ -169,15 +172,13 @@ function createNewIdeaForm({
     required: true,
     placeholder: 'For example: I want a page where customers can book a cleaner...',
   });
+  ideaFiles ??= createFileTray(showIdeaProblem);
+  const fileTray = ideaFiles;
+  fileTray.button.disabled = false;
   const form = createForm(
     async () => {
       if (input.value.trim() === '') return { ok: false, message: 'Say what you want first.' };
-      const way = readChosenWay(form);
-      const project = readChosenProject();
-      if (way.kind === 'team' && project === '') {
-        return { ok: false, message: 'Give the new project a name first.' };
-      }
-      const reply = await startChosenWork(way, input.value, project);
+      const reply = await startChosenWork(readChosenWay(form), input.value, fileTray);
       if (reply.ok) openGoal(reply.value.goalId);
       return reply;
     },
@@ -185,6 +186,8 @@ function createNewIdeaForm({
     createWayChoice(),
     createComposer(
       input,
+      fileTray.list,
+      fileTray.button,
       createProjectFields(projectNames, showChosenProject),
       createFolderField(knownFolders, (message) => showFormProblem(form, message)),
       createSubmitButton('Send'),
@@ -193,10 +196,29 @@ function createNewIdeaForm({
   return form;
 }
 
-function startChosenWork(way: ChosenWay, text: string, project: string) {
+function showIdeaProblem(message: string): void {
+  const form = ideaFiles?.button.form;
+  if (form) showFormProblem(form, message);
+}
+
+async function startTeamWork(
+  text: string,
+  fileTray: FileTray,
+): Promise<Reply<{ goalId: string }>> {
+  const project = readChosenProject();
+  if (project === '') return { ok: false, message: 'Give the new project a name first.' };
+  const fileProblem = fileTray.findSendProblem(text);
+  if (fileProblem !== null) return { ok: false, message: fileProblem };
+  const { fileIds, putBack } = fileTray.takeFiles();
+  const reply = await createGoal(text, project, fileIds);
+  if (!reply.ok) putBack();
+  return reply;
+}
+
+function startChosenWork(way: ChosenWay, text: string, fileTray: FileTray) {
   switch (way.kind) {
     case 'team':
-      return createGoal(text, project);
+      return startTeamWork(text, fileTray);
     case 'folder':
       return startFolderWork(text, way.folder);
     case 'web':

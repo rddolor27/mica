@@ -14,9 +14,10 @@ import {
   estimateMaxCostUsd,
   type LimitProblem,
 } from './cost.ts';
-import type { EventLog } from './eventLog.ts';
+import type { EventLog, FileText } from './eventLog.ts';
 import type { Message, ModelProvider, ModelRequest } from './model.ts';
 import { findSchemaProblem } from './schema.ts';
+import { describeFiles } from './taskMessage.ts';
 import type { LoadedRole } from './team.ts';
 import type { RunEvent, Tool, ToolOutcome } from './toolParts.ts';
 import { searchWeb } from './webSearch.ts';
@@ -63,6 +64,7 @@ type FinishedCall = ToolCall & { resultText: string };
 
 type RunProgress = {
   messages: Message[];
+  fileIds: string[];
   turnCount: number;
   finishedCalls: FinishedCall[];
   openCalls: ToolCall[];
@@ -143,7 +145,7 @@ async function requestModelTurn(
   const request: ModelRequest = {
     model: run.model,
     instructions: run.role.instructions,
-    messages: progress.messages,
+    messages: addFiles(progress.messages, run.log.readFiles(progress.fileIds)),
     tools: run.tools.map(({ name, description, inputSchema }) => ({
       name,
       description,
@@ -200,6 +202,12 @@ async function requestModelTurn(
     recordFailedCall(run, 'Stopped before the answer came.', maxCostUsd, answerSoFar);
     return 'answered';
   }
+}
+
+function addFiles(messages: Message[], files: FileText[]): Message[] {
+  const [first, ...others] = messages;
+  if (files.length === 0 || first?.role !== 'user') return messages;
+  return [{ ...first, text: `${describeFiles(files)}\n\n${first.text}` }, ...others];
 }
 
 function recordFailedCall(
@@ -275,6 +283,7 @@ async function executeTool(
   return tool.execute(call.input, {
     callId: call.id,
     goal: run.readGoal(),
+    readFiles: () => run.log.readFiles(run.readGoal().files.map(({ id }) => id)),
     planTaskId: run.planTaskId,
     runEvents,
     signal,
@@ -319,6 +328,7 @@ function findEndStateFailure(endState: EndState | null): RunProblem | null {
 function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
   const progress: RunProgress = {
     messages: [],
+    fileIds: [],
     turnCount: 0,
     finishedCalls: [],
     openCalls: [],
@@ -332,6 +342,7 @@ function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
     progress.isWaiting = event.type === 'run.waiting';
     if (event.type === 'run.started') {
       progress.messages.push({ role: 'user', text: event.data.taskMessage });
+      progress.fileIds = event.data.fileIds ?? [];
       toolNames = event.data.toolNames;
     }
     if (event.type === 'model.responded') {

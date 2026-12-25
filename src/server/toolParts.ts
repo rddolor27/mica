@@ -1,5 +1,6 @@
 import type { HarnessEvent, NewEvent } from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
+import type { FileText } from './eventLog.ts';
 import type { ToolDescription } from './model.ts';
 import type { JsonSchema } from './schema.ts';
 import type { WebSearchOutcome } from './webSearch.ts';
@@ -11,6 +12,7 @@ export type ToolOutcome =
 export type ToolContext = {
   callId: string;
   goal: GoalView;
+  readFiles(): FileText[];
   planTaskId: string | null;
   runEvents: HarnessEvent[];
   signal: AbortSignal;

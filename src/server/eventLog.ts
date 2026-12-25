@@ -6,6 +6,8 @@ import { redactSecrets } from './secrets.ts';
 const LOCK_WAIT_MS = 1000;
 const SQLITE_BUSY = 5;
 
+export type FileText = { id: string; name: string; text: string };
+
 type EventRow = {
   seq: number;
   id: string;
@@ -43,28 +45,52 @@ export class EventLog {
         data TEXT NOT NULL
       ) STRICT;
       CREATE INDEX IF NOT EXISTS events_by_run ON events (run_id, seq);
+      CREATE TABLE IF NOT EXISTS files (
+        id TEXT PRIMARY KEY,
+        goal_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        text TEXT NOT NULL
+      ) STRICT;
     `);
   }
 
-  append(event: NewEvent): HarnessEvent {
-    const saved = this.#save(event);
+  append(event: NewEvent, files: FileText[] = []): HarnessEvent {
+    const saved = this.#changeTogether(() => {
+      const addFile = this.#database.prepare(
+        'INSERT INTO files (id, goal_id, name, text) VALUES (?, ?, ?, ?)',
+      );
+      for (const { id, name, text } of files) addFile.run(id, event.goalId, name, text);
+      return this.#save(event);
+    });
     this.#tellListeners(saved);
     return saved;
   }
 
   deleteGoal(lastEvent: NewEvent): void {
-    this.#database.exec('BEGIN IMMEDIATE');
-    let saved: HarnessEvent;
-    try {
+    const saved = this.#changeTogether(() => {
       this.#database.prepare('DELETE FROM events WHERE goal_id = ?').run(lastEvent.goalId);
-      saved = this.#save(lastEvent);
+      this.#database.prepare('DELETE FROM files WHERE goal_id = ?').run(lastEvent.goalId);
+      return this.#save(lastEvent);
+    });
+    this.#database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    this.#tellListeners(saved);
+  }
+
+  readFiles(fileIds: string[]): FileText[] {
+    const findFile = this.#database.prepare('SELECT id, name, text FROM files WHERE id = ?');
+    return fileIds.flatMap((id) => (findFile.get(id) as FileText | undefined) ?? []);
+  }
+
+  #changeTogether(change: () => HarnessEvent): HarnessEvent {
+    this.#database.exec('BEGIN IMMEDIATE');
+    try {
+      const saved = change();
       this.#database.exec('COMMIT');
+      return saved;
     } catch (error) {
       this.#database.exec('ROLLBACK');
       throw error;
     }
-    this.#database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-    this.#tellListeners(saved);
   }
 
   #tellListeners(event: HarnessEvent): void {

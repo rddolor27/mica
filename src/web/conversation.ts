@@ -9,6 +9,7 @@ import {
   describeLook,
   describeNotesReading,
 } from './folderWork/actionView.ts';
+import { createSentFiles } from './files/sentFiles.ts';
 import { createUndoableChange, showUndoButtons } from './folderWork/undoButtons.ts';
 import { createPortrait } from './office/portrait.ts';
 import { createCopyButton, createFindingList } from './pageParts.ts';
@@ -85,7 +86,10 @@ function createChatPause({
 function createConversationItem(goalId: string, item: ConversationItem): HTMLElement {
   switch (item.kind) {
     case 'ownerText':
-      return createOwnerMessage(createElement('p', { textContent: item.text }));
+      return createOwnerMessage(
+        createElement('p', { textContent: item.text }),
+        ...createSentFiles(item.files),
+      );
 
     case 'understanding':
       return createAgentMessage(

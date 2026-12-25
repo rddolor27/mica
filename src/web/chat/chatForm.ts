@@ -1,6 +1,7 @@
 import { type GoalView, hasStoppedByItself, isAtSpendingLimit } from '../../shared/goalView.ts';
 import { chooseChatModel, resumeGoal, sendMessage, startChat, stopGoal } from '../commands.ts';
 import { createElement, findElement } from '../dom.ts';
+import { createFileTray } from '../files/fileTray.ts';
 import { createMicrophone } from '../microphone/microphone.ts';
 import type { Reply } from '../requests.ts';
 import { createChatModelField, readChatModelId, showChatModel } from './chatModel.ts';
@@ -26,11 +27,12 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
     createElement('label', { htmlFor: 'chat-text', textContent: 'What do you want to ask?' }),
     createElement('p', {
       className: 'quiet start-note',
-      textContent: 'Only you and one model. No team, no files and no approvals.',
+      textContent: 'Only you and one model. No team and no approvals. You can attach files.',
     }),
   ];
   const input = createElement('textarea', { id: 'chat-text', rows: 1, ariaLabel: 'Your message' });
   const microphone = createMicrophone(input);
+  const fileTray = createFileTray(showProblem);
   const sendButton = createElement('button', {
     type: 'submit',
     className: 'button button-main',
@@ -51,6 +53,8 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
       'div',
       { className: 'composer' },
       input,
+      fileTray.list,
+      fileTray.button,
       microphone.element,
       createChatModelField(chooseModel),
       sendButton,
@@ -79,8 +83,9 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
       stopListening();
       unsentTexts.set(shownChat?.id ?? NEW_CHAT, input.value);
       input.value = unsentTexts.get(chat?.id ?? NEW_CHAT) ?? '';
-      problem.textContent = '';
+      showProblem('');
     }
+    fileTray.show(chat?.id ?? NEW_CHAT, chat?.files ?? []);
     shownChat = chat;
     showState();
   }
@@ -121,20 +126,25 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
   async function sendText(): Promise<void> {
     if (isBusy || shownChat?.stage === 'working' || microphone.keepUnfinishedWords()) return;
     const text = input.value;
+    const sendProblem = fileTray.findSendProblem(text);
+    if (sendProblem !== null) return showProblem(sendProblem);
     if (text.trim() === '') return;
     microphone.endListening();
     input.value = '';
+    const { fileIds, putBack } = fileTray.takeFiles();
     const chatId = shownChat?.id;
     const isSent = await runCommand(() =>
-      chatId === undefined ? startNewChat(text) : sendMessage(chatId, text),
+      chatId === undefined ? startNewChat(text, fileIds) : sendMessage(chatId, text, fileIds),
     );
-    if (!isSent) input.value = text + input.value;
+    if (isSent) return;
+    input.value = text + input.value;
+    putBack();
   }
 
-  async function startNewChat(text: string): Promise<Reply<unknown>> {
+  async function startNewChat(text: string, fileIds: string[]): Promise<Reply<unknown>> {
     const modelId = readChatModelId();
     if (modelId === '') return { ok: false, message: 'Choose a model first.' };
-    const reply = await startChat(text, modelId);
+    const reply = await startChat(text, modelId, fileIds);
     if (reply.ok) {
       newChatModelId = null;
       openChat(reply.value.goalId);
@@ -164,14 +174,18 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
     return button;
   }
 
+  function showProblem(message: string): void {
+    problem.textContent = message;
+  }
+
   async function runCommand(command: () => Promise<Reply<unknown>>): Promise<boolean> {
-    problem.textContent = '';
+    showProblem('');
     isBusy = true;
     showState();
     const reply = await command();
     isBusy = false;
     showState();
-    if (!reply.ok) problem.textContent = reply.message;
+    if (!reply.ok) showProblem(reply.message);
     input.focus();
     return reply.ok;
   }

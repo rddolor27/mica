@@ -1,13 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { stripTypeScriptTypes } from 'node:module';
-import { extname, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import type {
   Answer,
   ApprovalSubject,
   EventDataByType,
   HarnessEvent,
 } from '../shared/events.ts';
+import { MAX_FILE_BYTES, MAX_FILES_AT_ONCE } from '../shared/attachedFiles.ts';
 import { MAX_PROJECT_NAME_LENGTH, MAX_TITLE_LENGTH } from '../shared/projects.ts';
 import type { EngineAction, ModelAction } from '../shared/engines.ts';
 import type { LiveAnswer } from '../shared/liveAnswer.ts';
@@ -16,6 +17,7 @@ import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import { describeSaveProblem, type EventLog } from './eventLog.ts';
+import type { FileInbox } from './fileInbox.ts';
 import type { FolderPicker } from './folderWork/folderPicker.ts';
 import type { PlanLimitBook } from './harnesses/planLimitBook.ts';
 import type { LiveAnswers } from './liveAnswers.ts';
@@ -23,7 +25,7 @@ import type { LogoShelf } from './logoShelf.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import { nameWordFile, writeWordFile } from './officeFiles/wordFile.ts';
 import type { CommandResult, RequirementsFlow, TaskChoice } from './requirementsFlow.ts';
-import { findSchemaProblem, type ObjectSchema } from './schema.ts';
+import { findSchemaProblem, type JsonSchema, type ObjectSchema } from './schema.ts';
 import { redactSecrets } from './secrets.ts';
 import { settingsSchema } from './settings.ts';
 import type { SettingsEditor } from './settingsEditor.ts';
@@ -33,7 +35,10 @@ const MAX_BODY_BYTES = 500_000;
 const KEEP_ALIVE_MS = 25_000;
 const MAX_TEXT_LENGTH = 100_000;
 const MAX_PATH_LENGTH = 1000;
+const MAX_FILE_NAME_LENGTH = 200;
 const OTHER_SITES = ['cross-site', 'same-site'];
+const NEW_FILE_PATH = '/api/files';
+const FILE_PATH = /^\/api\/files\/([\w-]+)$/;
 const WORD_FILE_PATH = /^\/api\/goals\/([\w-]+)\/word\/(\w+)$/;
 const WORD_FILE_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -78,6 +83,7 @@ export type WebParts = {
   port: number;
   log: EventLog;
   liveAnswers: LiveAnswers;
+  fileInbox: FileInbox;
   flow: RequirementsFlow;
   modelChooser: ModelChooser;
   engineDetector: EngineDetector;
@@ -117,7 +123,9 @@ export function createWebServer(parts: WebParts): Server {
 
     const isFromThisApp = allowedHosts.some((host) => request.headers.origin === `http://${host}`);
     if (!isFromThisApp) return sendJson(response, 403, { message: 'Only this app can do that.' });
-    return answerCommand(request, response, pathname);
+    return pathname === NEW_FILE_PATH
+      ? takeFile(request, response)
+      : answerCommand(request, response, pathname);
   }
 
   async function answerRead(
@@ -138,6 +146,7 @@ export function createWebServer(parts: WebParts): Server {
     }
     if (pathname === '/api/web-kit') return sendJson(response, 200, parts.webKit.readState());
     if (WORD_FILE_PATH.test(pathname)) return sendWordFile(response, pathname);
+    if (FILE_PATH.test(pathname)) return sendFileText(response, pathname);
     const filePath = files.get(pathname) ?? parts.logoShelf.findFile(pathname);
     if (!filePath) return sendJson(response, 404, { message: 'Not found.' });
     response.writeHead(200, {
@@ -148,6 +157,28 @@ export function createWebServer(parts: WebParts): Server {
     response.end(
       extname(filePath) === '.ts' ? stripTypeScriptTypes(content.toString('utf8')) : content,
     );
+  }
+
+  async function takeFile(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const name = readFileName(request);
+    const bytes = await readBody(request, MAX_FILE_BYTES);
+    if (name === '') return sendJson(response, 400, { message: 'The file has no usable name.' });
+    if (!bytes) {
+      const message = `${name} is too big. A file can have ${MAX_FILE_BYTES / 1_000_000} MB.`;
+      return sendJson(response, 413, { message });
+    }
+    const added = await parts.fileInbox.addFile(name, bytes);
+    return added.ok
+      ? sendJson(response, 201, { file: added.file })
+      : sendJson(response, 422, { message: added.message });
+  }
+
+  function sendFileText(response: ServerResponse, pathname: string): void {
+    const [, fileId = ''] = FILE_PATH.exec(pathname) ?? [];
+    const [file] = parts.log.readFiles([fileId]);
+    return file
+      ? sendJson(response, 200, { text: file.text })
+      : sendJson(response, 404, { message: 'This file is not there anymore.' });
   }
 
   function sendWordFile(response: ServerResponse, pathname: string): void {
@@ -196,13 +227,20 @@ function toWebReply(result: CommandResult): WebReply {
 
 const ownerText = { type: 'string', maxLength: MAX_TEXT_LENGTH } as const;
 
+const fileIds: JsonSchema = {
+  type: 'array',
+  maxItems: MAX_FILES_AT_ONCE,
+  items: { type: 'string', minLength: 1, maxLength: 60 },
+};
+
 const newGoalSchema: ObjectSchema = {
   type: 'object',
   properties: {
     text: { ...ownerText, minLength: 1 },
     project: { type: 'string', minLength: 1, maxLength: MAX_PROJECT_NAME_LENGTH },
+    fileIds,
   },
-  required: ['text', 'project'],
+  required: ['text', 'project', 'fileIds'],
   additionalProperties: false,
 };
 
@@ -230,10 +268,17 @@ const undoSchema: ObjectSchema = {
   additionalProperties: false,
 };
 
-const messageSchema: ObjectSchema = {
+const webWorkSchema: ObjectSchema = {
   type: 'object',
   properties: { text: { ...ownerText, minLength: 1 } },
   required: ['text'],
+  additionalProperties: false,
+};
+
+const messageSchema: ObjectSchema = {
+  type: 'object',
+  properties: { text: { ...ownerText, minLength: 1 }, fileIds },
+  required: ['text', 'fileIds'],
   additionalProperties: false,
 };
 
@@ -254,8 +299,9 @@ const chatSchema: ObjectSchema = {
   properties: {
     text: { ...ownerText, minLength: 1 },
     modelId: { type: 'string', minLength: 1 },
+    fileIds,
   },
-  required: ['text', 'modelId'],
+  required: ['text', 'modelId', 'fileIds'],
   additionalProperties: false,
 };
 
@@ -393,11 +439,19 @@ function createAppCommands({
       {
         schema: newGoalSchema,
         run(body) {
-          const { text, project } = body as { text: string; project: string };
+          const { text, project, fileIds } = body as {
+            text: string;
+            project: string;
+            fileIds: string[];
+          };
           const projectName = project.trim();
-          return projectName === ''
-            ? { status: 400, body: { message: 'Give the project a name.' } }
-            : { status: 201, body: { goalId: flow.createGoal(text.trim(), projectName) } };
+          if (projectName === '') {
+            return { status: 400, body: { message: 'Give the project a name.' } };
+          }
+          const started = flow.createGoal(text.trim(), projectName, fileIds);
+          return started.ok
+            ? { status: 201, body: { goalId: started.goalId } }
+            : { status: 409, body: { message: started.message } };
         },
       },
     ],
@@ -417,7 +471,7 @@ function createAppCommands({
     [
       '/api/web-work',
       {
-        schema: messageSchema,
+        schema: webWorkSchema,
         run(body) {
           const { text } = body as { text: string };
           const started = flow.startWebWork(text.trim());
@@ -432,8 +486,12 @@ function createAppCommands({
       {
         schema: chatSchema,
         run(body) {
-          const { text, modelId } = body as { text: string; modelId: string };
-          const started = flow.startChat(text.trim(), modelId);
+          const { text, modelId, fileIds } = body as {
+            text: string;
+            modelId: string;
+            fileIds: string[];
+          };
+          const started = flow.startChat(text.trim(), modelId, fileIds);
           return started.ok
             ? { status: 201, body: { goalId: started.goalId } }
             : { status: 409, body: { message: started.message } };
@@ -538,8 +596,8 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
       {
         schema: messageSchema,
         run(goalId, body) {
-          const { text } = body as { text: string };
-          return flow.sendMessage(goalId, text.trim());
+          const { text, fileIds } = body as { text: string; fileIds: string[] };
+          return flow.sendMessage(goalId, text.trim(), fileIds);
         },
       },
     ],
@@ -692,18 +750,32 @@ function leaveOutUnread(event: HarnessEvent): unknown {
   return { ...event, data: Object.fromEntries(readFields) };
 }
 
-async function readJsonBody(
-  request: IncomingMessage,
-): Promise<{ ok: true; value: unknown } | { ok: false; message: string }> {
+function readFileName({ headers }: IncomingMessage): string {
+  try {
+    const name = basename(decodeURIComponent(String(headers['x-file-name'] ?? '')));
+    return name.replace(/\p{Cc}/gu, '').trim().slice(-MAX_FILE_NAME_LENGTH);
+  } catch {
+    return '';
+  }
+}
+
+async function readBody(request: IncomingMessage, maxBytes: number): Promise<Buffer | null> {
   const chunks: Buffer[] = [];
   let byteCount = 0;
   for await (const chunk of request as AsyncIterable<Buffer>) {
     byteCount += chunk.length;
-    if (byteCount <= MAX_BODY_BYTES) chunks.push(chunk);
+    if (byteCount <= maxBytes) chunks.push(chunk);
   }
-  if (byteCount > MAX_BODY_BYTES) return { ok: false, message: 'The text is too long.' };
+  return byteCount <= maxBytes ? Buffer.concat(chunks) : null;
+}
+
+async function readJsonBody(
+  request: IncomingMessage,
+): Promise<{ ok: true; value: unknown } | { ok: false; message: string }> {
+  const bytes = await readBody(request, MAX_BODY_BYTES);
+  if (!bytes) return { ok: false, message: 'The text is too long.' };
   try {
-    return { ok: true, value: JSON.parse(Buffer.concat(chunks).toString('utf8')) };
+    return { ok: true, value: JSON.parse(bytes.toString('utf8')) };
   } catch {
     return { ok: false, message: 'The request is not valid JSON.' };
   }

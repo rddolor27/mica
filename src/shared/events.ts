@@ -1,4 +1,5 @@
 import type { AgentCounts, AgentId } from './agents.ts';
+import type { AttachedFile } from './attachedFiles.ts';
 import type { TokenEntry } from './tokenUsage.ts';
 
 export type OwnAgentId = `own:${string}`;
@@ -34,7 +35,7 @@ export type Answer = { question: string; answer: string };
 export type RequirementContent = {
   text: string;
   doneWhen: string;
-  basis: 'ownerSaid' | 'foundOnline' | 'assumed';
+  basis: 'ownerSaid' | 'inFile' | 'foundOnline' | 'assumed';
   support: string;
 };
 
@@ -159,6 +160,7 @@ export type EventDataByType = {
     folder?: string;
     isOnWeb?: boolean;
     chatModelId?: string;
+    files?: AttachedFile[];
   };
   'goal.paused': { reason: RunEndReason; message: string };
   'task.assigned': {
@@ -175,6 +177,7 @@ export type EventDataByType = {
     instructionsHash: string;
     agentId?: AgentId;
     planTaskId?: string;
+    fileIds?: string[];
   };
   'run.waiting': { message: string };
   'model.requested': { turn: number; maxCostUsd?: number };
@@ -237,7 +240,7 @@ export type EventDataByType = {
   'file.undone': { changeId: string; path: string; isNew: boolean };
   'command.finished': FinishedCommand;
   'owner.told': { text: string; workGoesOn: boolean };
-  'owner.wrote': { text: string };
+  'owner.wrote': { text: string; files?: AttachedFile[] };
   'chatModel.chosen': { modelId: string };
   'chat.renamed': { title: string };
   'chat.deleted': {
