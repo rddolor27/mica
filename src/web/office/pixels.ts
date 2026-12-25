@@ -1,3 +1,5 @@
+import { tint } from '../colour/tint.ts';
+
 export type Brush = CanvasRenderingContext2D;
 
 export type Sprite = readonly string[];
@@ -45,7 +47,7 @@ export function fill(
   width = 1,
   height = 1,
 ): void {
-  brush.fillStyle = colour;
+  brush.fillStyle = tint(colour);
   brush.fillRect(left, top, width, height);
 }
 

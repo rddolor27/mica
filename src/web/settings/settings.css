@@ -22,7 +22,7 @@
   z-index: 9;
   inset: var(--bar-height) 0 0;
   content: '';
-  background: rgb(4 6 5 / 0.72);
+  background: oklch(from var(--main) 0.118 calc(c * 0.04) h / 0.72);
   backdrop-filter: blur(3px);
 }
 
@@ -102,6 +102,10 @@
 
 .settings-tab[data-section='limits'] {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M2 12.5a6.5 6.5 0 1 1 12 0M8 10.25l3-3.5'/%3E%3Ccircle cx='8' cy='10.75' r='1'/%3E%3C/svg%3E");
+}
+
+.settings-tab[data-section='colour'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M8 1.75c2.75 3 4.25 5.4 4.25 7.5a4.25 4.25 0 0 1-8.5 0c0-2.1 1.5-4.5 4.25-7.5z'/%3E%3C/svg%3E");
 }
 
 .settings-tab[data-section='office'] {
@@ -598,6 +602,13 @@
 
 .own-agent-fields > .button {
   justify-self: start;
+}
+
+.colour-sample {
+  width: 14px;
+  height: 16px;
+  margin-right: 8px;
+  clip-path: var(--hexagon);
 }
 
 .limits {

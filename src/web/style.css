@@ -14,24 +14,23 @@
 
 :root {
   color-scheme: dark;
-  --base: #040505;
-  --side: #070908;
-  --sheet: #0a0c0b;
-  --field: #0f1312;
-  --raised: #151a18;
+  --base: oklch(from var(--main) 0.113 calc(c * 0.02) h);
+  --side: oklch(from var(--main) 0.137 calc(c * 0.03) h);
+  --sheet: oklch(from var(--main) 0.152 calc(c * 0.02) h);
+  --field: oklch(from var(--main) 0.182 calc(c * 0.04) h);
+  --raised: oklch(from var(--main) 0.212 calc(c * 0.05) h);
   --hover: rgb(255 255 255 / 0.05);
-  --chosen: #161d1a;
-  --text: #e8ecea;
-  --quiet: #9ba6a1;
-  --faint: #7d8883;
-  --line: #1a201e;
-  --line-strong: #2c3532;
-  --main: #3ddc91;
-  --main-hover: #62e8a8;
-  --on-main: #06120c;
-  --main-tint: rgb(61 220 145 / 0.1);
-  --main-edge: rgb(61 220 145 / 0.45);
-  --focus: #a9f5cd;
+  --chosen: oklch(from var(--main) 0.223 calc(c * 0.07) h);
+  --text: oklch(from var(--main) 0.939 calc(c * 0.03) h);
+  --quiet: oklch(from var(--main) 0.715 calc(c * 0.09) h);
+  --faint: oklch(from var(--main) 0.616 calc(c * 0.09) h);
+  --line: oklch(from var(--main) 0.237 calc(c * 0.06) h);
+  --line-strong: oklch(from var(--main) 0.319 calc(c * 0.08) h);
+  --main-hover: oklch(from var(--main) calc(l + 0.044) calc(c * 0.89) h);
+  --on-main: oklch(from var(--main) 0.168 calc(c * 0.13) h);
+  --main-tint: rgb(from var(--main) r g b / 0.1);
+  --main-edge: rgb(from var(--main) r g b / 0.45);
+  --focus: oklch(from var(--main) calc(l + 0.114) calc(c * 0.55) h);
   --problem: #ff7d8a;
   --on-problem: #2a070c;
   --shadow: 0 18px 44px rgb(0 0 0 / 0.7);
@@ -109,7 +108,7 @@ code {
 }
 
 ::selection {
-  background: rgb(61 220 145 / 0.3);
+  background: rgb(from var(--main) r g b / 0.3);
 }
 
 .quiet {

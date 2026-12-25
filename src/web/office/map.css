@@ -132,11 +132,11 @@
 
 .map-legend [data-urgency='working']::before {
   animation: none;
-  background: #2fae74;
+  background: oklch(from var(--main) calc(l - 0.127) calc(c * 0.83) h);
 }
 
 .map-legend [data-urgency='needsOwner']::before {
-  background: #a9f5cd;
+  background: var(--focus);
 }
 
 .map-empty {

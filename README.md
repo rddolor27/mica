@@ -35,7 +35,7 @@ The bar at the left opens them:
 - **Harness:** your agents work for you. Here are your ideas, your team and the office. This is the page you see first.
 - **Chat:** only you and one model. See below.
 - **Usage:** how many tokens and how much of your plan you used. See [AI usage](#ai-usage).
-- **Settings:** the engines, the models, your own agents and the limits.
+- **Settings:** the engines, the models, your own agents, the limits and the colour. Mica is ice blue. Under **Colour** you can change it to gold, lilac or green.
 
 Each part remembers what you had open.
 
@@ -73,11 +73,11 @@ The office is off at first, and your team works the same without it. To turn it 
 
 - **Each project is a building on the map.** You choose the project when you send an idea, or type a new name.
 - **Each idea is a floor** with its own team. The oldest idea is on floor 1.
-- **The map shows who needs you.** A sign says "Needs you" or "Had a problem". The lines around a building are green while agents work there.
+- **The map shows who needs you.** A sign says "Needs you" or "Had a problem". The lines around a building are bright while agents work there.
 - **Click a building to go in.** Click the name of a floor to open that idea, or click an agent to see its model and what it does now. **Back to the map** brings you out again.
 - **Look closer or see more.** Use − and + at the top of the office, hold Ctrl and turn the mouse wheel, or press + and −. Close by, you also see the task of each agent. Click the percent, or press 0, to fit the building again.
 - **Move around** with the mouse wheel, or hold the left mouse button and drag. A big team gets a big room, so there may be more to the left, to the right and below.
-- **The board on the wall is the plan.** Each hexagon is one task: an empty one waits, a blinking one is being worked on or needs you, a dark green one is written, a bright one is accepted, and a red one had a problem.
+- **The board on the wall is the plan.** Each hexagon is one task: an empty one waits, a blinking one is being worked on or needs you, a dark one is written, a bright one is accepted, and a red one had a problem.
 - **The data center is a warehouse on the map.** Every server in it stands for tokens that your agents used, with one row for each model. The servers of today are bright, and the lights of a row blink while that model answers. Click it to go in.
 - **Agents without work stand up.** They get coffee, look out of the window, talk or sleep on the sofa. That is only for show. When work comes, they go back to their desk at once, and their label always says what is really happening.
 - **Close the map** with the × and open it again with **Office** in the bar at the left. Mica remembers it. You can also make the map larger.

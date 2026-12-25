@@ -1,6 +1,7 @@
 import { type AgentCounts, type AgentId, findRoleId, ONE_OF_EACH } from './agents.ts';
 import type { RoleId } from './events.ts';
 import { type GoalView, listAgentsOnGoal } from './goalView.ts';
+import type { MainColourId } from './mainColours.ts';
 import type { SpendingLimits } from './settings.ts';
 
 export type TeamMember = {
@@ -14,6 +15,7 @@ export type TeamInfo = {
   members: TeamMember[];
   usesFakeModel: boolean;
   limits: SpendingLimits;
+  mainColour: MainColourId;
   showsOffice: boolean;
   modelLabels: Record<string, string>;
 };

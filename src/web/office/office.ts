@@ -7,6 +7,7 @@ import {
 } from '../../shared/goalView.ts';
 import type { Project } from '../../shared/projects.ts';
 import type { TeamInfo } from '../../shared/teamInfo.ts';
+import { redrawOnNewColour } from '../colour/mainColour.ts';
 import { createElement, findElement } from '../dom.ts';
 import { createBuilding, type Building } from './building.ts';
 import { createDataCenter } from './dataCenter.ts';
@@ -79,6 +80,7 @@ function openOffice(firstScene: OfficeScene): Office {
     building?.settle();
     dataCenter.settle();
   });
+  redrawOnNewColour(removeBuilding);
   backButton.addEventListener('click', goBackToMap);
   map.element.addEventListener('click', ({ target }) => {
     if (target instanceof Element && target.closest('a')) enter('building');
@@ -139,8 +141,8 @@ function openOffice(firstScene: OfficeScene): Office {
 
   function showBuilding(): void {
     const { teamInfo, projects, openGoal, openProjectName } = scene;
-    if (building?.projectName !== openProjectName) {
-      building?.element.remove();
+    if (building?.projectName !== openProjectName) removeBuilding();
+    if (!building) {
       building = createBuilding(openProjectName, scene.startIdea);
       building.setMotion(!reducedMotion.matches);
       block.prepend(building.element);
@@ -148,6 +150,12 @@ function openOffice(firstScene: OfficeScene): Office {
     const project = projects.find(({ name }) => name === openProjectName);
     building.show(teamInfo, project ?? { name: openProjectName, goalsOldestFirst: [] }, openGoal);
     zoom.fit(building.measureWidth());
+  }
+
+  function removeBuilding(): void {
+    building?.element.remove();
+    building = null;
+    shownPlace = '';
   }
 
   function fitAgain(): void {

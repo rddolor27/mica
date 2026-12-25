@@ -1,5 +1,6 @@
 import { separateChats } from '../shared/goalView.ts';
 import { groupByProject } from '../shared/projects.ts';
+import { showMainColour } from './colour/mainColour.ts';
 import { findElement } from './dom.ts';
 import { followGoals } from './goalFeed.ts';
 import { showOffice } from './office/office.ts';
@@ -9,6 +10,7 @@ import { describeWaiting, listWaitingGoals, type Urgency } from './stages.ts';
 type News = { urgency: Urgency; text: string };
 
 let teamInfo = await fetchTeamInfo();
+showMainColour(teamInfo.mainColour);
 let isConnected = true;
 let openGoalId = '';
 const { goals } = followGoals({ showGoals: showPage, showConnection });
@@ -20,6 +22,7 @@ document.addEventListener('visibilitychange', () => {
 
 async function refreshTeamInfo(): Promise<void> {
   teamInfo = await fetchTeamInfo();
+  showMainColour(teamInfo.mainColour);
   showPage();
 }
 

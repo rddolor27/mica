@@ -1,6 +1,7 @@
 import type { ComputerInfo, EngineInfo } from './engines.ts';
 import type { StandardRoleId } from './events.ts';
 import type { HarnessInfo } from './harnesses.ts';
+import type { MainColourId } from './mainColours.ts';
 import type { ModelEntry } from './models.ts';
 import type { OwnAgent } from './ownAgents.ts';
 import type { WebKitState } from './webKit.ts';
@@ -11,6 +12,7 @@ export type Settings = {
   roleModels: Partial<Record<StandardRoleId, string>>;
   ownAgents: OwnAgent[];
   limits: SpendingLimits;
+  mainColour: MainColourId;
   showsOffice: boolean;
 };
 
@@ -34,6 +36,7 @@ export type SettingsInfo = {
   roles: RoleModel[];
   ownAgents: OwnAgent[];
   limits: SpendingLimits;
+  mainColour: MainColourId;
   showsOffice: boolean;
   providers: ProviderInfo[];
   computer: ComputerInfo;

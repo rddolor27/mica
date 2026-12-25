@@ -1,4 +1,5 @@
 import { formatTokens } from '../../shared/tokenUsage.ts';
+import { readMainColour } from '../colour/mainColour.ts';
 import { createElement } from '../dom.ts';
 import type { DataCenterStock } from './dataCenterStock.ts';
 import type { Spot } from './mapPlan.ts';
@@ -36,7 +37,7 @@ export function createDataCenterPlace(enter: () => void): DataCenterPlace {
       element.style.top = `${spot.y}px`;
       facts.textContent = `${formatTokens(todayTokens)} today, ${formatTokens(allTokens)} in all`;
       const isBusy = models.some((model) => model.isBusy);
-      const picture = [isBusy, pixelSizePx, devicePixelRatio].join();
+      const picture = [isBusy, pixelSizePx, devicePixelRatio, readMainColour().id].join();
       if (picture === shownPicture) return;
       shownPicture = picture;
       sizeForScreen(brush, WAREHOUSE_WIDTH, WAREHOUSE_HEIGHT, pixelSizePx);

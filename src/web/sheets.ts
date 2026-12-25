@@ -1,3 +1,5 @@
+import { type Rgb, tintRgb } from './colour/tint.ts';
+
 const SIDE_COUNT = 6;
 const SIDE_ANGLE = (Math.PI * 2) / SIDE_COUNT;
 const TILT = 0.42;
@@ -5,16 +7,16 @@ const SHORTEST_REACH = 0.76;
 const REACH_DRIFT = 0.05;
 const CHIP_COUNT = 3;
 const TOP_LIFT_IN_GAPS = 2.6;
-const STONE_SHADES = [
+const STONE_SHADES: Rgb[] = [
   [44, 54, 50],
   [92, 108, 101],
   [140, 158, 150],
-] as const;
-const GREEN_SHADES = [
+];
+const BRIGHT_SHADES: Rgb[] = [
   [16, 74, 50],
   [45, 176, 118],
   [156, 247, 202],
-] as const;
+];
 
 export type Pile = {
   x: number;
@@ -23,7 +25,7 @@ export type Pile = {
   sheetCount: number;
   gapPx: number;
   angle: number;
-  isGreen: boolean;
+  isColoured: boolean;
   strength: number;
 };
 
@@ -64,7 +66,8 @@ export function drawPiles(canvas: HTMLCanvasElement, size: Size, piles: Pile[]):
 }
 
 function drawPile(brush: CanvasRenderingContext2D, pile: Pile, nextRandom: () => number): void {
-  const { sheetCount, gapPx, isGreen, strength } = pile;
+  const { sheetCount, gapPx, isColoured, strength } = pile;
+  const shades = (isColoured ? BRIGHT_SHADES : STONE_SHADES).map(tintRgb);
   const chips = createChips(sheetCount, nextRandom);
   let reaches = Array.from({ length: SIDE_COUNT }, () => keepReach(0.8 + nextRandom() * 0.2));
   for (let sheet = 0; sheet < sheetCount; sheet++) {
@@ -79,7 +82,7 @@ function drawPile(brush: CanvasRenderingContext2D, pile: Pile, nextRandom: () =>
       dropPx,
     );
     eraseSheetsBehind(brush, outline);
-    brush.strokeStyle = `rgb(${mixShade(isGreen ? GREEN_SHADES : STONE_SHADES, share)} / ${strength})`;
+    brush.strokeStyle = `rgb(${mixShade(shades, share)} / ${strength})`;
     brush.lineWidth = isTop ? 1.6 : 1.1;
     brush.stroke(outline);
   }
@@ -152,7 +155,7 @@ function keepReach(reach: number): number {
   return Math.min(1, Math.max(SHORTEST_REACH, reach));
 }
 
-function mixShade(shades: readonly (readonly number[])[], share: number): string {
+function mixShade(shades: Rgb[], share: number): string {
   const position = share * (shades.length - 1);
   const index = Math.min(shades.length - 2, Math.floor(position));
   const from = shades[index] ?? [];

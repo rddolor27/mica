@@ -50,6 +50,7 @@ export class SettingsEditor {
       })),
       ownAgents: this.#settings.read().ownAgents,
       limits: this.#settings.read().limits,
+      mainColour: this.#settings.read().mainColour,
       showsOffice: this.#settings.read().showsOffice,
       providers: this.#modelChooser
         .listProviders()

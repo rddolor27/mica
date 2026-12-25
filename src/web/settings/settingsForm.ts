@@ -1,6 +1,7 @@
 import type { Settings, SettingsInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import type { Reply } from '../requests.ts';
+import { createColourChoice } from './colourChoice.ts';
 import { createComputerFacts, createEngineList } from './engineList.ts';
 import { createHarnessList } from './harnessList.ts';
 import { createLimitField } from './limitField.ts';
@@ -28,10 +29,22 @@ const WEB_TEXT =
 const AGENTS_TEXT =
   'Give an agent a role, and the orchestrator gives it the tasks that fit. Each task ends in a document, and QA checks it.';
 
+const COLOUR_TEXT =
+  'The logo, the buttons, the background and the office use this colour. Red always means that something had a problem. The icon of the program in Windows stays ice blue.';
+
 const OFFICE_TEXT =
   'The office is a map where you can watch your team. Every project is a building, and every idea is a floor.';
 
-export type SectionId = 'engines' | 'harnesses' | 'cloud' | 'web' | 'team' | 'agents' | 'limits' | 'office';
+export type SectionId =
+  | 'engines'
+  | 'harnesses'
+  | 'cloud'
+  | 'web'
+  | 'team'
+  | 'agents'
+  | 'limits'
+  | 'colour'
+  | 'office';
 
 export type SettingsForm = { element: HTMLElement; canClose(): boolean };
 
@@ -51,6 +64,7 @@ export function createSettingsForm(
   const ownAgents = createOwnAgentList(info, projectNames, showNotice);
   const goalLimit = createLimitField('goal-limit', 'For one idea', info.limits.perGoalUsd);
   const dayLimit = createLimitField('day-limit', 'For one day, all ideas', info.limits.perDayUsd);
+  const colourChoice = createColourChoice(info.mainColour);
   const officeSwitch = createSwitchRow(
     'Show the office',
     'Your team works the same without it.',
@@ -90,6 +104,7 @@ export function createSettingsForm(
       LIMITS_TEXT,
       createElement('div', { className: 'limits' }, goalLimit.element, dayLimit.element),
     ),
+    createSection('colour', 'Colour', COLOUR_TEXT, colourChoice.element),
     createSection('office', 'Office', OFFICE_TEXT, officeSwitch.element),
   ];
   const content = createElement(
@@ -161,6 +176,7 @@ export function createSettingsForm(
       roleModels: Object.fromEntries(pickers.map((picker) => [picker.roleId, picker.readModelId()])),
       ownAgents: ownAgents.readAgents(),
       limits: { perGoalUsd: goalLimit.readAmountUsd(), perDayUsd: dayLimit.readAmountUsd() },
+      mainColour: colourChoice.readColourId(),
       showsOffice: officeSwitch.input.checked,
     };
   }

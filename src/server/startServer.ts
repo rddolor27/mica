@@ -123,6 +123,7 @@ export async function startServer(): Promise<RunningServer> {
     folderPicker: new FolderPicker(),
     webKit,
     readTeamInfo,
+    readMainColourId: () => settings.read().mainColour,
   });
   server.listen(port, '127.0.0.1');
   await once(server, 'listening').catch((error: NodeJS.ErrnoException) => {
@@ -152,6 +153,7 @@ export async function startServer(): Promise<RunningServer> {
       ],
       usesFakeModel: allRoles.some((role) => modelChooser.findRoleModel(role)?.provider.isFake),
       limits: settings.read().limits,
+      mainColour: settings.read().mainColour,
       showsOffice: settings.read().showsOffice,
       modelLabels: modelChooser.listModelLabels(),
     };

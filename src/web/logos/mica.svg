@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="96" height="96" role="img" aria-label="Mica">
-  <rect width="32" height="32" rx="7.5" fill="#101413" />
-  <path fill="#3ddc91" d="M5.25 11.4L16 17.6L26.75 11.4V23.8L21.7 26.7V20L16 23.3L10.3 20V26.7L5.25 23.8z" />
-  <path fill="#3ddc91" d="M16 5.2L24.3 9.9L16 14.7L7.7 9.9z" />
+  <rect width="32" height="32" rx="7.5" fill="#111315" />
+  <path fill="#6fc8ff" d="M5.25 11.4L16 17.6L26.75 11.4V23.8L21.7 26.7V20L16 23.3L10.3 20V26.7L5.25 23.8z" />
+  <path fill="#6fc8ff" d="M16 5.2L24.3 9.9L16 14.7L7.7 9.9z" />
 </svg>

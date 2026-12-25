@@ -150,14 +150,14 @@
   padding: 0 calc(var(--wall-width) * var(--pixel));
   list-style: none;
   background: repeating-linear-gradient(
-    #29322f 0 var(--pixel),
-    #38433f var(--pixel) calc(5 * var(--pixel))
+    oklch(from var(--main) 0.308 calc(c * 0.08) h) 0 var(--pixel),
+    oklch(from var(--main) 0.372 calc(c * 0.09) h) var(--pixel) calc(5 * var(--pixel))
   );
 }
 
 .floor {
   position: relative;
-  background: #191f1d;
+  background: oklch(from var(--main) 0.232 calc(c * 0.06) h);
 }
 
 .floor-plate {

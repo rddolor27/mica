@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { isOwnAgent } from '../shared/agents.ts';
 import type { RoleId } from '../shared/events.ts';
+import { DEFAULT_MAIN_COLOUR, MAIN_COLOURS } from '../shared/mainColours.ts';
 import {
   findAgentNameProblem,
   MAX_AGENT_INSTRUCTIONS_LENGTH,
@@ -17,6 +18,7 @@ const DEFAULT_SETTINGS: Settings = {
   roleModels: {},
   ownAgents: [],
   limits: { perGoalUsd: 2, perDayUsd: 5 },
+  mainColour: DEFAULT_MAIN_COLOUR.id,
   showsOffice: false,
 };
 
@@ -57,9 +59,10 @@ export const settingsSchema: ObjectSchema = {
       required: ['perGoalUsd', 'perDayUsd'],
       additionalProperties: false,
     },
+    mainColour: { type: 'string', enum: MAIN_COLOURS.map(({ id }) => id) },
     showsOffice: { type: 'boolean' },
   },
-  required: ['roleModels', 'ownAgents', 'limits', 'showsOffice'],
+  required: ['roleModels', 'ownAgents', 'limits', 'mainColour', 'showsOffice'],
   additionalProperties: false,
 };
 
@@ -111,6 +114,7 @@ function readSettingsFile(filePath: string): SettingsFile {
   try {
     const settings: Settings = {
       ownAgents: DEFAULT_SETTINGS.ownAgents,
+      mainColour: DEFAULT_SETTINGS.mainColour,
       showsOffice: DEFAULT_SETTINGS.showsOffice,
       ...JSON.parse(readFileSync(filePath, 'utf8')),
     };

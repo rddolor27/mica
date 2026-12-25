@@ -1,5 +1,6 @@
 import { formatUsd } from '../../shared/goalView.ts';
 import { formatShare, formatTokens } from '../../shared/tokenUsage.ts';
+import { readMainColour } from '../colour/mainColour.ts';
 import { createElement } from '../dom.ts';
 import { drawHall, type LightPattern, measureHall } from './dataCenterArt.ts';
 import type { DataCenterStock, ModelStock } from './dataCenterStock.ts';
@@ -56,7 +57,12 @@ export function createDataCenter(): DataCenter {
 
   function showHall(): void {
     if (!stock || view.clientWidth === 0) return;
-    const hall = JSON.stringify([stock, view.clientWidth, devicePixelRatio]);
+    const hall = JSON.stringify([
+      stock,
+      view.clientWidth,
+      devicePixelRatio,
+      readMainColour().id,
+    ]);
     if (hall !== shownHall) {
       shownHall = hall;
       total.textContent = describeTotal(stock);

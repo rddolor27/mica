@@ -5,6 +5,7 @@ import { giveChatToTeam, hideActionArea, showActionArea } from './actionArea.ts'
 import { createChatForm } from './chat/chatForm.ts';
 import { createChatList } from './chat/chatList.ts';
 import { followTalkEnd } from './chat/talkEnd.ts';
+import { showMainColour } from './colour/mainColour.ts';
 import { showConversation } from './conversation.ts';
 import { findElement } from './dom.ts';
 import { followGoals } from './goalFeed.ts';
@@ -29,9 +30,10 @@ import { prepareWindowControls } from './topBar/windowControls.ts';
 import { createUsagePage } from './usage/usage.ts';
 
 prepareWindowControls();
-prepareStartBackground();
 prepareOfficePanel(showEverything);
 let teamInfo = await fetchTeamInfo();
+showMainColour(teamInfo.mainColour);
+prepareStartBackground();
 let lastOpenProject: string | undefined;
 let hasReadGoals = false;
 const usagePage = createUsagePage(openGoal);
@@ -55,6 +57,7 @@ const { goals, liveAnswers } = followGoals({
 
 prepareSettings(async () => {
   teamInfo = await fetchTeamInfo();
+  showMainColour(teamInfo.mainColour);
   showEverything();
   followOfficeSetting(teamInfo.showsOffice);
 }, listProjectNames);

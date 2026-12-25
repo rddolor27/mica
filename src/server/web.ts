@@ -12,8 +12,15 @@ import { MAX_FILE_BYTES, MAX_FILES_AT_ONCE } from '../shared/attachedFiles.ts';
 import { MAX_PROJECT_NAME_LENGTH, MAX_TITLE_LENGTH } from '../shared/projects.ts';
 import type { EngineAction, ModelAction } from '../shared/engines.ts';
 import type { LiveAnswer } from '../shared/liveAnswer.ts';
+import type { MainColourId } from '../shared/mainColours.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
+import {
+  colourLogo,
+  LOGO_FILE_NAME,
+  MAIN_COLOUR_STYLE_PATH,
+  writeMainColourStyle,
+} from './colouredFiles.ts';
 import { checkConnection } from './connectionCheck.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import { describeSaveProblem, type EventLog } from './eventLog.ts';
@@ -93,6 +100,7 @@ export type WebParts = {
   folderPicker: FolderPicker;
   webKit: NocaKit;
   readTeamInfo(): TeamInfo;
+  readMainColourId(): MainColourId;
 };
 
 export function createWebServer(parts: WebParts): Server {
@@ -147,16 +155,20 @@ export function createWebServer(parts: WebParts): Server {
     if (pathname === '/api/web-kit') return sendJson(response, 200, parts.webKit.readState());
     if (WORD_FILE_PATH.test(pathname)) return sendWordFile(response, pathname);
     if (FILE_PATH.test(pathname)) return sendFileText(response, pathname);
+    if (pathname === MAIN_COLOUR_STYLE_PATH) {
+      return sendPageFile(response, '.css', writeMainColourStyle(parts.readMainColourId()));
+    }
     const filePath = files.get(pathname) ?? parts.logoShelf.findFile(pathname);
     if (!filePath) return sendJson(response, 404, { message: 'Not found.' });
-    response.writeHead(200, {
-      ...SECURITY_HEADERS,
-      'Content-Type': CONTENT_TYPES[extname(filePath)],
-    });
+    sendPageFile(response, extname(filePath), readPageFile(filePath));
+  }
+
+  function readPageFile(filePath: string): string | Buffer {
     const content = readFileSync(filePath);
-    response.end(
-      extname(filePath) === '.ts' ? stripTypeScriptTypes(content.toString('utf8')) : content,
-    );
+    if (extname(filePath) === '.ts') return stripTypeScriptTypes(content.toString('utf8'));
+    return basename(filePath) === LOGO_FILE_NAME
+      ? colourLogo(content.toString('utf8'), parts.readMainColourId())
+      : content;
   }
 
   async function takeFile(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -707,6 +719,15 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
     ['resume', { schema: emptySchema, run: (goalId) => flow.resumeGoal(goalId) }],
     ['withdraw', { schema: emptySchema, run: (goalId) => flow.withdrawCorrection(goalId) }],
   ]);
+}
+
+function sendPageFile(
+  response: ServerResponse,
+  extension: string,
+  content: string | Buffer,
+): void {
+  response.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': CONTENT_TYPES[extension] });
+  response.end(content);
 }
 
 function isFromAnotherSite({ headers }: IncomingMessage): boolean {

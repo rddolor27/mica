@@ -20,7 +20,7 @@ The owner sees at a glance what every agent does, in every session, and can look
 | 8 | How does an idea get a project? | The owner chooses a project or types a new name when they start the idea. Ideas from before this change are in "General" | Assumed |
 | 9 | Is the office there from the start? | No. It is off. The owner turns it on in Settings | Owner |
 | 10 | Can the owner close it? | Yes, and open it again. Mica remembers it | Owner |
-| 11 | What is on the map? | Each project is a building on a stack of thin mica sheets. A sign shows who needs the owner. The sheets under a building are green only while agents work there | Assumed |
+| 11 | What is on the map? | Each project is a building on a stack of thin mica sheets. A sign shows who needs the owner. The sheets under a building have the main colour only while agents work there | Assumed |
 | 12 | How does the owner see the agents? | A click on a building goes in and shows its floors. "Back to the map" goes out | Assumed |
 | 13 | What if the team is large? | The office is big and can be scrolled | Owner |
 | 14 | How does the owner see what an agent does? | By zooming in | Owner |

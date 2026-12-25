@@ -27,7 +27,7 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 13 | English only, for typing, speaking and documents | An English-only speech model is enough |
 | 14 | The number of agents that work at the same time depends on the work | Tasks that don't need each other run side by side. See `.claude/docs/requirements/carry-out-plan.md` |
 | 15 | The app is called Mica | A mineral made of thin layers, like the floors of the office. The name is on the page, in the README and in `package.json` |
-| 16 | Mica looks like a mixture of Obsidian and Basalt: black, with one green | Ideas from both. The logo is a green M made of thin sheets, and the background is our own: stacks of thin sheets with straight lines, nothing round. See `.claude/docs/requirements/look.md` |
+| 16 | Mica looks like a mixture of Obsidian and Basalt: black, with one main colour. That is ice blue, and the owner can change it to gold, lilac or green | Ideas from both. The logo is an M made of thin sheets, and the background is our own: stacks of thin sheets with straight lines, nothing round. See `.claude/docs/requirements/look.md` |
 | 17 | The owner can create agents, each with its own role | In every project ("global") or only in one ("local"), with a short form in Settings. See `.claude/docs/requirements/own-agents.md` |
 | 18 | Mica can download the engines when the owner asks for it | Each download needs the owner's yes. See `.claude/docs/requirements/install-engines.md` |
 | 19 | Mica has its own engine, on top of llama.cpp | It picks the model, starts by itself and stops without work. The other engines stay. See `.claude/docs/requirements/mica-engine.md` |

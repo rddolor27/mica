@@ -1,4 +1,5 @@
 import type { Project } from '../../shared/projects.ts';
+import { readMainColour } from '../colour/mainColour.ts';
 import { countOf, createElement } from '../dom.ts';
 import { drawPiles, placePiles, type Pile, type PileLayout } from '../sheets.ts';
 import {
@@ -19,9 +20,9 @@ import { WAREHOUSE_HEIGHT } from './warehouseArt.ts';
 const ROOF_ITEM_COUNT = 2;
 const LAND_GAP_PX = 7;
 const LAND_PILES: PileLayout[] = [
-  { across: 0.78, down: 0.16, reach: 0.42, sheetCount: 3, angle: 0.3, isGreen: false, strength: 0.22 },
-  { across: 0.16, down: 0.5, reach: 0.5, sheetCount: 4, angle: 0.6, isGreen: false, strength: 0.22 },
-  { across: 0.82, down: 0.82, reach: 0.46, sheetCount: 3, angle: 0.1, isGreen: false, strength: 0.22 },
+  { across: 0.78, down: 0.16, reach: 0.42, sheetCount: 3, angle: 0.3, isColoured: false, strength: 0.22 },
+  { across: 0.16, down: 0.5, reach: 0.5, sheetCount: 4, angle: 0.6, isColoured: false, strength: 0.22 },
+  { across: 0.82, down: 0.82, reach: 0.46, sheetCount: 3, angle: 0.1, isColoured: false, strength: 0.22 },
 ];
 const LEGEND: [Urgency, string][] = [
   ['working', 'Agents at work'],
@@ -97,7 +98,9 @@ export function createOfficeMap(enterDataCenter: () => void): OfficeMap {
     emptyText.hidden = projects.length > 0;
     dataCenter.show(stock, spots[projects.length], pixelSizePx);
 
+    const colourId = readMainColour().id;
     const placesKey = JSON.stringify([
+      colourId,
       openProjectName,
       spots,
       projects.map((project) => [project.name, describeProject(project), listFloors(project)]),
@@ -113,7 +116,7 @@ export function createOfficeMap(enterDataCenter: () => void): OfficeMap {
       if (hadFocus) focusOpenOffice();
     }
 
-    const groundKey = JSON.stringify([widthPx, landHeightPx, spots, busyPlaces]);
+    const groundKey = JSON.stringify([colourId, widthPx, landHeightPx, spots, busyPlaces]);
     if (groundKey === shownGroundKey) return;
     shownGroundKey = groundKey;
     const landSize = { widthPx, heightPx: landHeightPx };
@@ -127,7 +130,7 @@ export function createOfficeMap(enterDataCenter: () => void): OfficeMap {
   }
 }
 
-function createPlacePile({ x, y }: Spot, index: number, pixelSizePx: number, isGreen: boolean): Pile {
+function createPlacePile({ x, y }: Spot, index: number, pixelSizePx: number, isColoured: boolean): Pile {
   return {
     x,
     y: y + 24,
@@ -135,7 +138,7 @@ function createPlacePile({ x, y }: Spot, index: number, pixelSizePx: number, isG
     sheetCount: 6,
     gapPx: 4,
     angle: 0.25 + (index % 3) * 0.2,
-    isGreen,
+    isColoured,
     strength: 1,
   };
 }
