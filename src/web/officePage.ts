@@ -1,3 +1,4 @@
+import { separatePrompts } from '../shared/goalView.ts';
 import { groupByProject } from '../shared/projects.ts';
 import { findElement } from './dom.ts';
 import { followGoals } from './goalFeed.ts';
@@ -30,18 +31,19 @@ function showConnection(isConnectedNow: boolean): void {
 }
 
 function showPage(): void {
-  const oldestFirst = [...goals.values()];
+  const { ideas, prompts } = separatePrompts(goals.values());
   const chosenGoal = goals.get(location.hash.slice(1));
-  const openGoal = chosenGoal ?? goals.get(openGoalId) ?? oldestFirst.at(-1);
+  const openGoal = chosenGoal ?? goals.get(openGoalId) ?? ideas.at(-1);
   openGoalId = openGoal?.id ?? '';
-  const waitingCount = listWaitingGoals(oldestFirst).length;
+  const waitingCount = listWaitingGoals(ideas).length;
   document.title = waitingCount > 0 ? `(${waitingCount}) Mica office` : 'Mica office';
   showNews();
   findElement('office').hidden = !teamInfo.showsOffice;
   if (!teamInfo.showsOffice) return;
   showOffice({
     teamInfo,
-    projects: groupByProject(oldestFirst),
+    projects: groupByProject(ideas),
+    prompts,
     openGoal,
     openProjectName: openGoal?.project ?? 'New project',
     startsInBuilding: chosenGoal !== undefined,
@@ -68,14 +70,15 @@ function findNews(): News {
       text: 'The office is off. Turn it on in the Settings of Mica, then come back here.',
     };
   }
-  if (goals.size === 0) {
+  const { ideas } = separatePrompts(goals.values());
+  if (ideas.length === 0) {
     return { urgency: 'quiet', text: 'There are no ideas yet. Start one in Mica.' };
   }
-  const waitingCount = listWaitingGoals([...goals.values()]).length;
-  if (waitingCount > 0) {
+  const waitingGoals = listWaitingGoals(ideas);
+  if (waitingGoals.length > 0) {
     return {
       urgency: 'needsOwner',
-      text: `${describeWaiting(waitingCount)}. Answer or continue in Mica.`,
+      text: `${describeWaiting(waitingGoals)}. Answer or continue in Mica.`,
     };
   }
   return { urgency: 'quiet', text: 'Here you can only watch. You work with your team in Mica.' };

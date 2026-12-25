@@ -7,6 +7,7 @@ import { describeStage, findActivityUrgency, findUrgency } from './stages.ts';
 
 const closedProjects = new Set<string>();
 let shownListKey = '';
+let shownPromptKey = '';
 
 export function showGoalList(projects: Project[], selectedId: string | null): void {
   const key = JSON.stringify([
@@ -21,6 +22,20 @@ export function showGoalList(projects: Project[], selectedId: string | null): vo
     ...projects.toReversed().map((project) =>
       createElement('li', {}, createProjectFolder(project, selectedId)),
     ),
+  );
+}
+
+export function showPromptList(promptsOldestFirst: GoalView[], selectedId: string | null): void {
+  const key = JSON.stringify([
+    selectedId,
+    ...promptsOldestFirst.map((prompt) => [prompt.id, prompt.title, describeStage(prompt)]),
+  ]);
+  if (key === shownPromptKey) return;
+  shownPromptKey = key;
+  findElement('prompt-list').replaceChildren(
+    ...promptsOldestFirst
+      .map((prompt) => createGoalItem(prompt, prompt.id === selectedId))
+      .toReversed(),
   );
 }
 

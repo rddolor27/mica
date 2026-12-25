@@ -1,23 +1,29 @@
+import { separatePrompts } from '../shared/goalView.ts';
 import { groupByProject } from '../shared/projects.ts';
 import { listMembers } from '../shared/teamInfo.ts';
-import { listTokenRecords } from '../shared/tokenUsage.ts';
 import { showActionArea } from './actionArea.ts';
 import { showConversation } from './conversation.ts';
 import { findElement } from './dom.ts';
 import { followGoals } from './goalFeed.ts';
 import { showOffice } from './office/office.ts';
-import { followOfficeSetting, isOfficeOpen, prepareOfficePanel } from './office/officePanel.ts';
+import {
+  followOfficeSetting,
+  followWorkSection,
+  isOfficeOpen,
+  prepareOfficePanel,
+} from './office/officePanel.ts';
 import { showPagePanel } from './pagePanel.ts';
 import { chooseProject, readChosenProject } from './projectFields.ts';
 import { fetchTeamInfo } from './requests.ts';
+import { openNewPrompt, openWork, readOpenPlace, showSections } from './sections.ts';
 import { prepareSettings } from './settings/settings.ts';
-import { showGoalList, showTeam } from './sidebar.ts';
+import { showGoalList, showPromptList, showTeam } from './sidebar.ts';
 import { listWaitingGoals } from './stages.ts';
 import { prepareStartBackground } from './startBackground.ts';
 import { showStatusLine } from './statusLine/statusLine.ts';
 import { prepareTalkTabs, showTalkHeader } from './talkTabs.ts';
 import { prepareWindowControls } from './topBar/windowControls.ts';
-import { prepareUsage, showUsage } from './usage/usage.ts';
+import { createUsagePage } from './usage/usage.ts';
 
 prepareWindowControls();
 prepareStartBackground();
@@ -25,6 +31,7 @@ prepareOfficePanel(showEverything);
 let teamInfo = await fetchTeamInfo();
 let lastOpenProject: string | undefined;
 let hasReadGoals = false;
+const usagePage = createUsagePage(openGoal);
 const goals = followGoals({
   showGoals() {
     hasReadGoals = true;
@@ -40,14 +47,14 @@ prepareSettings(async () => {
   showEverything();
   followOfficeSetting(teamInfo.showsOffice);
 }, listProjectNames);
-prepareUsage(openGoal);
 prepareTalkTabs();
 findElement('new-idea').addEventListener('click', () => startIdea(lastOpenProject));
+findElement('new-prompt').addEventListener('click', startPrompt);
 window.addEventListener('hashchange', showEverything);
 followOfficeSetting(teamInfo.showsOffice);
 
 function openGoal(goalId: string): void {
-  location.hash = goalId;
+  openWork(goalId);
   showEverything();
 }
 
@@ -60,8 +67,14 @@ function startIdea(projectName: string | undefined): void {
   document.getElementById('idea')?.focus();
 }
 
+function startPrompt(): void {
+  openNewPrompt();
+  showEverything();
+  document.getElementById('prompt')?.focus();
+}
+
 function listProjectNames(): string[] {
-  return groupByProject(goals.values()).map(({ name }) => name);
+  return groupByProject(separatePrompts(goals.values()).ideas).map(({ name }) => name);
 }
 
 function listKnownFolders(): string[] {
@@ -71,32 +84,43 @@ function listKnownFolders(): string[] {
 
 function showEverything(): void {
   if (!hasReadGoals) return;
-  const goal = goals.get(location.hash.slice(1));
+  const openPlace = readOpenPlace(goals);
+  const { goal, workSection, isUsageOpen } = openPlace;
   const oldestFirst = [...goals.values()];
-  const projects = groupByProject(oldestFirst);
+  const { ideas, prompts } = separatePrompts(oldestFirst);
+  const projects = groupByProject(ideas);
   const waitingCount = listWaitingGoals(oldestFirst).length;
   document.title = waitingCount > 0 ? `(${waitingCount}) Mica` : 'Mica';
-  if (goal) lastOpenProject = goal.project;
+  if (goal && workSection === 'harness') lastOpenProject = goal.project;
+  showSections(openPlace);
   showGoalList(projects, goal?.id ?? null);
-  findElement('fake-notice').hidden = !teamInfo.usesFakeModel;
-  showStatusLine(teamInfo.limits, goal, oldestFirst);
-  showUsage(listTokenRecords(oldestFirst), teamInfo.modelLabels);
-  showTalkHeader(goal);
+  showPromptList(prompts, goal?.id ?? null);
+  findElement('fake-notice').hidden = !teamInfo.usesFakeModel || workSection === 'prompt';
+  showStatusLine(teamInfo.limits, isUsageOpen ? undefined : goal, oldestFirst);
+  findElement('panes').inert = isUsageOpen;
+  if (isUsageOpen) usagePage.showWorkOf(oldestFirst, teamInfo.modelLabels);
+  else usagePage.hide();
+  showTalkHeader(goal, workSection);
   showPagePanel(goal);
   showActionArea(goal, {
+    workSection,
     members: listMembers(teamInfo, goal?.project ?? ''),
+    modelLabels: teamInfo.modelLabels,
     projectNames: listProjectNames(),
     knownFolders: listKnownFolders(),
+    lastPromptModelId: prompts.at(-1)?.soloWork?.promptModelId ?? null,
     openGoal,
     showChosenProject: showEverything,
   });
-  showConversation(goal);
+  showConversation(goal, teamInfo.modelLabels);
   const openProjectName = goal?.project ?? (readChosenProject() || 'New project');
   showTeam(listMembers(teamInfo, openProjectName), goal);
+  followWorkSection(workSection);
   if (!isOfficeOpen()) return;
   showOffice({
     teamInfo,
     projects,
+    prompts,
     openGoal: goal,
     openProjectName,
     startIdea,

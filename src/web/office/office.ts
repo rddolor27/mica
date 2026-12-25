@@ -22,6 +22,7 @@ type Place = 'map' | 'building' | 'dataCenter';
 type OfficeScene = {
   teamInfo: TeamInfo;
   projects: Project[];
+  prompts: GoalView[];
   openGoal: GoalView | undefined;
   openProjectName: string;
   startsInBuilding?: boolean;
@@ -132,8 +133,8 @@ function openOffice(firstScene: OfficeScene): Office {
   }
 
   function readStock(): DataCenterStock {
-    const goals = scene.projects.flatMap(({ goalsOldestFirst }) => goalsOldestFirst);
-    return readDataCenterStock(goals, scene.teamInfo.modelLabels);
+    const ideas = scene.projects.flatMap(({ goalsOldestFirst }) => goalsOldestFirst);
+    return readDataCenterStock([...ideas, ...scene.prompts], scene.teamInfo.modelLabels);
   }
 
   function showBuilding(): void {

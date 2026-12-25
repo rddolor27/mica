@@ -1,7 +1,7 @@
 import { type AgentId, describeAgentCounts, nameAgent } from '../shared/agents.ts';
 import type { Finding, WebFinding } from '../shared/events.ts';
 import { describeAction } from '../shared/askedActions.ts';
-import type { ConversationItem, GoalView } from '../shared/goalView.ts';
+import { type ConversationItem, type GoalView, isPrompt } from '../shared/goalView.ts';
 import type { PageChanges } from '../shared/pageChanges.ts';
 import { countOf, createElement, createWebLink, findElement, isInView } from './dom.ts';
 import {
@@ -11,13 +11,17 @@ import {
 } from './folderWork/actionView.ts';
 import { createUndoableChange, showUndoButtons } from './folderWork/undoButtons.ts';
 import { createPortrait } from './office/portrait.ts';
-import { createFindingList } from './pageParts.ts';
+import { createCopyButton, createFindingList } from './pageParts.ts';
+import { createAnswerText } from './promptWork/answerText.ts';
 import { describeAllowedWebAction } from './webWork/webActionView.ts';
 
 let shownGoalId: string | null = null;
 let shownCount = 0;
 
-export function showConversation(goal: GoalView | undefined): void {
+export function showConversation(
+  goal: GoalView | undefined,
+  modelLabels: Record<string, string>,
+): void {
   const container = findElement('conversation');
   const isOtherGoal = shownGoalId !== (goal?.id ?? null);
   if (isOtherGoal) {
@@ -29,13 +33,27 @@ export function showConversation(goal: GoalView | undefined): void {
   if (goal.conversation.length > shownCount) {
     const isReadingTheEnd = isInView(findElement('action-area'));
     const newItems = goal.conversation.slice(shownCount);
-    container.append(...newItems.map((item) => createConversationItem(goal.id, item)));
+    container.append(
+      ...newItems.map((item) =>
+        item.kind === 'ownerTold' && isPrompt(goal)
+          ? createModelAnswer(item)
+          : createConversationItem(goal.id, item),
+      ),
+    );
     shownCount = goal.conversation.length;
     if (isOtherGoal || isReadingTheEnd) {
       container.lastElementChild?.scrollIntoView({ block: 'start' });
     }
   }
   showUndoButtons(container, goal);
+  showModelNames(container, modelLabels);
+}
+
+function showModelNames(container: HTMLElement, modelLabels: Record<string, string>): void {
+  for (const author of container.querySelectorAll<HTMLElement>('.author[data-model-id]')) {
+    const { modelId = '' } = author.dataset;
+    author.textContent = modelLabels[modelId] ?? modelId;
+  }
 }
 
 function createConversationItem(goalId: string, item: ConversationItem): HTMLElement {
@@ -262,6 +280,19 @@ function createAgentMessage(agentId: AgentId, ...content: (HTMLElement | false)[
     createPortrait(agentId),
     createElement('p', { className: 'author', textContent: nameAgent(agentId) }),
     ...content,
+  );
+}
+
+function createModelAnswer({
+  text,
+  modelId,
+}: Extract<ConversationItem, { kind: 'ownerTold' }>): HTMLElement {
+  return createElement(
+    'article',
+    { className: 'message', data: { side: 'model' } },
+    createElement('p', { className: 'author', data: { modelId: modelId ?? '' } }),
+    createAnswerText(text),
+    createCopyButton(text),
   );
 }
 

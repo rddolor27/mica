@@ -33,6 +33,7 @@ export const TOOL_NAMES: Record<TaskKind, string[]> = {
     'fill_in',
     'tell_owner',
   ],
+  answerPrompt: [],
 };
 
 type PageTaskKind = 'understand' | 'write' | 'fix' | 'revise' | 'check' | 'plan';
@@ -58,8 +59,7 @@ export function chooseNextStep(goal: GoalView): NextStep {
   if (goal.work) return chooseWorkStep(goal, goal.work);
   if (goal.openRuns.length > 0) return { kind: 'wait' };
   if (goal.soloWork) {
-    const { folder, unansweredWords } = goal.soloWork;
-    const taskKind = folder === null ? 'workOnWeb' : 'workInFolder';
+    const { taskKind, unansweredWords } = goal.soloWork;
     return unansweredWords.length > 0
       ? { kind: 'run', taskKind, agentId: 'orchestrator' }
       : { kind: 'wait' };

@@ -11,8 +11,8 @@ The owner sees how many tokens the agents use: today, over time, and by which mo
 | # | Question | Answer | Decided by |
 |---|---|---|---|
 | 1 | Track tokens? | Yes | Owner |
-| 2 | Where is it shown? | Today's total in the line at the bottom. A click, or "Usage" in the bar at the left, opens a page with the details | Assumed |
-| 3 | What can the owner choose there? | The time: today, 7 days, 30 days or all. The list: by model, by agent or by idea | Assumed |
+| 2 | Where is it shown? | On a page of its own, "AI usage". "Usage" in the bar at the left opens it, or a click on today's total in the line at the bottom | Owner; the two ways in are assumed |
+| 3 | What can the owner choose there? | The time: today, 7 days, 30 days or all. The list: by model, by agent, or by idea or prompt | Assumed |
 | 4 | Which numbers? | All tokens, and how many were read, read again from the cache, and written. Plus the cost and the number of answers | Assumed |
 | 5 | Does it count work from before? | Yes. Mica already saved these numbers with every answer | Assumed |
 | 6 | What about answers that failed or were stopped? | The provider sends no number for them. The page says how many there were, and doesn't guess | Assumed |

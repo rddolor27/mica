@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AuthorId, RoleId, StandardRoleId } from '../shared/events.ts';
+import type { AuthorId, RoleId, SoloTaskKind, StandardRoleId } from '../shared/events.ts';
 import { findOwnAgentId, type OwnAgent, worksInProject } from '../shared/ownAgents.ts';
 import { findSchemaProblem, type JsonSchema, type ObjectSchema } from './schema.ts';
 
@@ -29,8 +29,7 @@ export type TeamFiles = {
   standardRoles: LoadedRole<StandardRoleId>[];
   ownAgentLimits: RoleLimits;
   ownAgentInstructions: string;
-  folderRole: LoadedRole<'orchestrator'>;
-  webRole: LoadedRole<'orchestrator'>;
+  soloRoles: Record<SoloTaskKind, LoadedRole<'orchestrator'>>;
 };
 
 const ROLE_IDS: StandardRoleId[] = ['orchestrator', 'business-analyst', 'writer', 'qa'];
@@ -100,12 +99,8 @@ export class Team {
     return ['writer', ...ownAgents.map(findOwnAgentId)];
   }
 
-  readFolderRole(): LoadedRole {
-    return this.#files.folderRole;
-  }
-
-  readWebRole(): LoadedRole {
-    return this.#files.webRole;
+  readSoloRole(taskKind: SoloTaskKind): LoadedRole {
+    return this.#files.soloRoles[taskKind];
   }
 
   findRole(roleId: RoleId, project: string): LoadedRole | null {
@@ -144,8 +139,11 @@ export function loadTeamFiles(folder: string): TeamFiles {
     ),
     ownAgentLimits: readRoleFile<RoleLimits>(folder, 'own-agent.json', limitsSchema),
     ownAgentInstructions: readFileSync(join(folder, 'own-agent.md'), 'utf8'),
-    folderRole: loadSoloRole(folder, roles, 'folder-work'),
-    webRole: loadSoloRole(folder, roles, 'web-work'),
+    soloRoles: {
+      workInFolder: loadSoloRole(folder, roles, 'folder-work'),
+      workOnWeb: loadSoloRole(folder, roles, 'web-work'),
+      answerPrompt: loadSoloRole(folder, roles, 'prompt'),
+    },
   };
 }
 

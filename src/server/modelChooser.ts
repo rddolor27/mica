@@ -85,7 +85,10 @@ export class ModelChooser {
   }
 
   findRoleModel(role: LoadedRole): ChosenModel | null {
-    const modelId = this.readRoleModelId(role);
+    return this.findModelIfListed(this.readRoleModelId(role));
+  }
+
+  findModelIfListed(modelId: string): ChosenModel | null {
     return this.hasModel(modelId) ? this.findModel(modelId) : null;
   }
 

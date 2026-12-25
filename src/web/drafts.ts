@@ -25,13 +25,21 @@ export function restoreDraft(key: string, container: HTMLElement): void {
     }
   }
   for (const [index, field] of findTextFields(container).entries()) {
-    field.value = draft.texts[index] ?? field.value;
+    const text = draft.texts[index];
+    if (text !== undefined && canHold(field, text)) field.value = text;
   }
 }
 
 export function forgetSentDraft(key: string, form: HTMLFormElement): void {
   sentForms.add(form);
   drafts.delete(key);
+}
+
+function canHold(field: TextField, text: string): boolean {
+  return (
+    !(field instanceof HTMLSelectElement) ||
+    [...field.options].some(({ value, disabled }) => value === text && !disabled)
+  );
 }
 
 function findChoices(container: HTMLElement): HTMLInputElement[] {

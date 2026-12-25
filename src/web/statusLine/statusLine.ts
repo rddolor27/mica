@@ -7,7 +7,7 @@ import {
   listTokenRecords,
 } from '../../shared/tokenUsage.ts';
 import { countOf, findElement } from '../dom.ts';
-import { countAgentsAtWork, describeWaiting, listWaitingGoals } from '../stages.ts';
+import { describeWaiting, describeWorkers, listWaitingGoals } from '../stages.ts';
 import { showSpending } from './spending.ts';
 
 const REFRESH_INTERVAL_MS = 60_000;
@@ -31,11 +31,10 @@ export function showStatusLine(
 }
 
 function showTeamNews(goals: GoalView[]): void {
-  const agentCount = countAgentsAtWork(goals);
+  const workers = describeWorkers(goals);
   const news = findElement('team-news');
-  news.dataset.urgency = agentCount > 0 ? 'working' : 'quiet';
-  news.textContent =
-    agentCount > 0 ? `${countOf(agentCount, 'agent')} at work` : 'No agent is working';
+  news.dataset.urgency = workers === '' ? 'quiet' : 'working';
+  news.textContent = workers === '' ? 'No agent is working' : `${workers} at work`;
 }
 
 function showTodayTokens(goals: GoalView[]): void {
@@ -50,5 +49,5 @@ function showOwnerCall(goals: GoalView[]): void {
   const call = findElement<HTMLAnchorElement>('owner-call');
   call.hidden = waiting.length === 0;
   call.href = `#${waiting[0]?.id ?? ''}`;
-  call.textContent = describeWaiting(waiting.length);
+  call.textContent = waiting.length === 0 ? '' : describeWaiting(waiting);
 }

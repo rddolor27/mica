@@ -246,7 +246,17 @@ const permissionSchema: ObjectSchema = {
   additionalProperties: false,
 };
 
-const leadModelSchema: ObjectSchema = {
+const promptSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    text: { ...ownerText, minLength: 1 },
+    modelId: { type: 'string', minLength: 1 },
+  },
+  required: ['text', 'modelId'],
+  additionalProperties: false,
+};
+
+const modelChoiceSchema: ObjectSchema = {
   type: 'object',
   properties: { modelId: { type: 'string', minLength: 1 } },
   required: ['modelId'],
@@ -408,6 +418,19 @@ function createAppCommands({
       },
     ],
     [
+      '/api/prompts',
+      {
+        schema: promptSchema,
+        run(body) {
+          const { text, modelId } = body as { text: string; modelId: string };
+          const started = flow.startPrompt(text.trim(), modelId);
+          return started.ok
+            ? { status: 201, body: { goalId: started.goalId } }
+            : { status: 409, body: { message: started.message } };
+        },
+      },
+    ],
+    [
       '/api/web-kit-install',
       {
         schema: emptySchema,
@@ -437,7 +460,7 @@ function createAppCommands({
     [
       '/api/lead-model',
       {
-        schema: leadModelSchema,
+        schema: modelChoiceSchema,
         run(body) {
           const { modelId } = body as { modelId: string };
           return toWebReply(settingsEditor.saveLeadModel(modelId));
@@ -507,6 +530,16 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
         run(goalId, body) {
           const { text } = body as { text: string };
           return flow.sendMessage(goalId, text.trim());
+        },
+      },
+    ],
+    [
+      'model',
+      {
+        schema: modelChoiceSchema,
+        run(goalId, body) {
+          const { modelId } = body as { modelId: string };
+          return flow.choosePromptModel(goalId, modelId);
         },
       },
     ],

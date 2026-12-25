@@ -1,5 +1,6 @@
 import type { SettingsInfo } from '../../shared/settings.ts';
 import { createElement, findElement } from '../dom.ts';
+import { showPromptModels } from '../promptWork/promptModel.ts';
 import type { Reply } from '../requests.ts';
 import { prepareLeadPicker } from './leadPicker.ts';
 import { createSettingsForm, type SectionId } from './settingsForm.ts';
@@ -29,7 +30,7 @@ export function prepareSettings(
   });
   findElement('open-settings').addEventListener('click', () => openSettings());
   findElement('open-own-agents').addEventListener('click', () => openSettings('agents'));
-  void readSettings();
+  void readSettings().then(refreshTeam);
 
   async function openSettings(sectionId?: SectionId): Promise<void> {
     const reply = await readSettings();
@@ -62,6 +63,7 @@ export function prepareSettings(
     if (reply.ok) {
       markSettingsProblem(reply.value);
       showLeadModels(reply.value);
+      showPromptModels(reply.value);
     }
     return reply;
   }

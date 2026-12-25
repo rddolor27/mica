@@ -1,33 +1,59 @@
 .usage {
-  width: min(760px, 100vw - 24px);
-  height: min(760px, 100dvh - var(--bar-height) - 24px);
+  container: usage / inline-size;
+  grid-area: 1 / 2;
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--sheet);
+  overflow-wrap: anywhere;
+}
+
+.usage:focus {
+  outline: none;
 }
 
 .usage-page {
   display: grid;
-  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-  height: 100%;
+  gap: 28px 56px;
+  width: min(1080px, 100% - 80px);
+  margin-inline: auto;
+  padding-block: 40px 64px;
 }
 
-.usage-content {
-  padding: 24px 28px 28px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.usage-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px 16px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.usage-head > div {
+  flex: 1;
+}
+
+.usage-head .button {
+  flex: none;
 }
 
 .usage h2 {
-  font-size: 1.7143rem;
-  letter-spacing: -0.03em;
-  line-height: 1.25;
+  font-size: 2.2857rem;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
 }
 
 .usage h2 + .quiet {
   max-width: 62ch;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
-.usage-plans {
-  margin-top: 20px;
+@container usage (min-width: 1000px) {
+  .usage-page:has(> .usage-plans:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
+  .usage-head {
+    grid-column: 1 / -1;
+  }
 }
 
 .usage-plans h3 {
@@ -38,7 +64,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 20px;
+  margin-left: -12px;
+}
+
+.usage-chart + .usage-choice {
+  margin-top: 28px;
 }
 
 .usage-choice button {
@@ -294,24 +324,27 @@
   color: var(--quiet);
 }
 
-.usage-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--line);
-}
-
 .usage-copied {
-  flex: 1;
-  padding-left: 12px;
+  padding-bottom: 6px;
+  color: var(--main);
   font-weight: 600;
 }
 
-@media (max-width: 680px) {
-  .usage-content {
-    padding: 20px 16px;
+@container usage (max-width: 680px) {
+  .usage-page {
+    width: calc(100% - 32px);
+    padding-block: 24px 40px;
+  }
+
+  .usage-head {
+    flex-wrap: wrap;
+  }
+
+  .usage-head > div {
+    flex-basis: 100%;
+  }
+
+  .usage-copied {
+    order: 1;
   }
 }

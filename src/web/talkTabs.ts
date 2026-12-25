@@ -1,5 +1,6 @@
 import type { GoalView } from '../shared/goalView.ts';
 import { findElement } from './dom.ts';
+import type { WorkSection } from './sections.ts';
 
 type TalkPart = 'conversation' | 'documents';
 
@@ -14,8 +15,10 @@ export function prepareTalkTabs(): void {
   showPart('conversation');
 }
 
-export function showTalkHeader(goal: GoalView | undefined): void {
-  findElement('show-conversation').textContent = goal ? 'Conversation' : 'New idea';
+const START_NAMES: Record<WorkSection, string> = { harness: 'New idea', prompt: 'New prompt' };
+
+export function showTalkHeader(goal: GoalView | undefined, workSection: WorkSection): void {
+  findElement('show-conversation').textContent = goal ? 'Conversation' : START_NAMES[workSection];
   findElement('show-documents').hidden = !goal?.page;
   findElement('talk-path').hidden = !goal;
   findElement('open-project').textContent = goal?.soloWork?.folder ?? goal?.project ?? '';

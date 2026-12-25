@@ -187,6 +187,7 @@ function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {
 }
 
 function answerFromTemplate(request: ModelRequest): ModelReply {
+  if (request.tools.length === 0) return answerPrompt(request);
   if (offers(request, 'open_page')) return workOnWeb(request);
   if (offers(request, 'tell_owner')) return workInFolder(request);
   if (offers(request, 'save_plan')) return callTool('save_plan', makePlan(request));
@@ -210,6 +211,15 @@ function answerFromTemplate(request: ModelRequest): ModelReply {
     'save_requirements',
     writePage(request, hasFinding ? PRETEND_SOURCE.url : null),
   );
+}
+
+function answerPrompt({ messages }: ModelRequest): ModelReply {
+  const [first] = messages;
+  const words = readOwnerWords(messages) || (first?.role === 'user' ? first.text : '');
+  return reply({
+    endState: 'finished',
+    text: `This is the **fake model**. It only repeats you:\n\n${words}\n\nChoose a real model next to the Send button, and it answers here.`,
+  });
 }
 
 function workInFolder(request: ModelRequest): ModelReply {

@@ -1,12 +1,17 @@
 import type { AgentId } from './agents.ts';
 import type { Usage } from './events.ts';
-import type { GoalView } from './goalView.ts';
+import { type GoalView, isPrompt } from './goalView.ts';
 
 export type TokenCount = Usage & { answerCount: number; uncountedCount: number; costUsd: number };
 
 export type TokenEntry = TokenCount & { day: string; modelId: string; agentId: AgentId };
 
-export type TokenRecord = TokenEntry & { goalId: string; goalTitle: string; project: string };
+export type TokenRecord = TokenEntry & {
+  goalId: string;
+  goalTitle: string;
+  project: string;
+  isPrompt: boolean;
+};
 
 const NO_TOKENS: TokenCount = {
   inputTokens: 0,
@@ -38,8 +43,14 @@ export function addTokenEntry(entries: TokenEntry[], added: TokenEntry): TokenEn
 }
 
 export function listTokenRecords(goals: GoalView[]): TokenRecord[] {
-  return goals.flatMap(({ id, title, project, tokenEntries }) =>
-    tokenEntries.map((entry) => ({ ...entry, goalId: id, goalTitle: title, project })),
+  return goals.flatMap((goal) =>
+    goal.tokenEntries.map((entry) => ({
+      ...entry,
+      goalId: goal.id,
+      goalTitle: goal.title,
+      project: goal.project,
+      isPrompt: isPrompt(goal),
+    })),
   );
 }
 

@@ -1,6 +1,6 @@
-import type { ModelEntry } from '../../shared/models.ts';
-import type { ProviderInfo, SettingsInfo } from '../../shared/settings.ts';
-import { createElement, findElement } from '../dom.ts';
+import type { SettingsInfo } from '../../shared/settings.ts';
+import { findElement } from '../dom.ts';
+import { showModelChoices } from './modelSelect.ts';
 import { describeSetupProblem } from './modelText.ts';
 import { saveLeadModel } from './settingsRequests.ts';
 
@@ -13,23 +13,7 @@ export function prepareLeadPicker(updatePage: () => Promise<unknown>): (info: Se
 
   function showLeadModels({ roles, providers }: SettingsInfo): void {
     savedModelId = roles.find(({ id }) => id === 'orchestrator')?.modelId ?? '';
-    const isOffered = (provider: ProviderInfo, model: ModelEntry) =>
-      provider.setupProblem === null || model.id === savedModelId;
-    const groups = providers
-      .map((provider) => ({
-        provider,
-        models: provider.models.filter((model) => isOffered(provider, model)),
-      }))
-      .filter(({ models }) => models.length > 0);
-    const leadProvider = groups.find(({ models }) =>
-      models.some(({ id }) => id === savedModelId),
-    )?.provider;
-    select.replaceChildren(
-      ...(leadProvider ? [] : [createMissingChoice()]),
-      ...groups.map(({ provider, models }) => createModelGroup(provider.label, models)),
-    );
-    select.value = leadProvider ? savedModelId : '';
-    select.disabled = false;
+    const leadProvider = showModelChoices(select, providers, savedModelId);
     showResult(leadProvider ? describeSetupProblem(leadProvider) : '', 'problem');
   }
 
@@ -48,18 +32,4 @@ export function prepareLeadPicker(updatePage: () => Promise<unknown>): (info: Se
     result.dataset.outcome = outcome;
     result.textContent = text;
   }
-}
-
-function createMissingChoice(): HTMLOptionElement {
-  return createElement('option', { value: '', disabled: true, textContent: 'Choose a model' });
-}
-
-function createModelGroup(label: string, models: ModelEntry[]): HTMLOptGroupElement {
-  return createElement(
-    'optgroup',
-    { label },
-    ...models.map(({ id, label: modelLabel }) =>
-      createElement('option', { value: id, textContent: modelLabel }),
-    ),
-  );
 }

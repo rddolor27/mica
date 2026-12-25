@@ -7,6 +7,7 @@ import {
   findOpenCorrection,
   hasStoppedByItself,
   isAtSpendingLimit,
+  isPrompt,
   readAgentState,
   type GoalView,
 } from '../shared/goalView.ts';
@@ -16,6 +17,7 @@ import {
   answerApproval,
   answerPermission,
   answerQuestions,
+  choosePromptModel,
   createGoal,
   deliverOwnerTask,
   leaveTaskOut,
@@ -23,6 +25,7 @@ import {
   sendMessage,
   startFolderWork,
   startPlan,
+  startPrompt,
   startWebWork,
   startWork,
   stopGoal,
@@ -33,6 +36,8 @@ import { forgetSentDraft, keepDraft, restoreDraft } from './drafts.ts';
 import { createActionView } from './folderWork/actionView.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
 import { createProjectFields, readChosenProject } from './projectFields.ts';
+import { createPromptModelField, readPromptModelId } from './promptWork/promptModel.ts';
+import type { WorkSection } from './sections.ts';
 import { openDocuments } from './talkTabs.ts';
 import {
   type ChosenWay,
@@ -51,9 +56,12 @@ const APPROVAL_TEXTS: Record<ApprovalSubject, { question: string; readFirst: str
 };
 
 export type ActionAreaParts = {
+  workSection: WorkSection;
   members: TeamMember[];
+  modelLabels: Record<string, string>;
   projectNames: string[];
   knownFolders: string[];
+  lastPromptModelId: string | null;
   openGoal(goalId: string): void;
   showChosenProject(): void;
 };
@@ -67,8 +75,8 @@ export function showActionArea(
   goal: GoalView | undefined,
   parts: ActionAreaParts,
 ): void {
-  const { members } = parts;
-  const draftKey = goal ? createDraftKey(goal) : 'new idea';
+  const { members, workSection, modelLabels } = parts;
+  const draftKey = goal ? createDraftKey(goal) : `new ${workSection}`;
   const key = goal?.stage === 'planned' ? `${draftKey}/${describeTeam(members)}` : draftKey;
   const container = findElement('action-area');
   if (key !== shownKey) {
@@ -79,7 +87,7 @@ export function showActionArea(
     const hadFocus = container.contains(document.activeElement);
     const isReadingTheEnd = isInView(container);
     container.replaceChildren(
-      ...(goal ? createActions(goal, members) : [createNewIdeaForm(parts)]),
+      ...(goal ? createActions(goal, members) : [createStartForm(parts)]),
     );
     restoreDraft(draftKey, container);
     if (hadFocus) container.focus({ preventScroll: true });
@@ -89,7 +97,7 @@ export function showActionArea(
     shownGoalId = goal?.id;
   }
   const status = document.getElementById('work-status');
-  const statusText = goal ? describeWork(goal) : '';
+  const statusText = goal ? describeWork(goal, modelLabels) : '';
   if (status && status.textContent !== statusText) status.textContent = statusText;
 }
 
@@ -145,6 +153,49 @@ function createActions(goal: GoalView, members: TeamMember[]): HTMLElement[] {
         }),
       ];
   }
+}
+
+function createStartForm(parts: ActionAreaParts): HTMLElement {
+  return parts.workSection === 'prompt' ? createNewPromptForm(parts) : createNewIdeaForm(parts);
+}
+
+function createNewPromptForm({ lastPromptModelId, openGoal }: ActionAreaParts): HTMLElement {
+  const input = createElement('textarea', {
+    id: 'prompt',
+    rows: 3,
+    required: true,
+    placeholder: 'For example: Explain what a token is, in three sentences',
+  });
+  return createForm(
+    async () => {
+      if (input.value.trim() === '') return { ok: false, message: 'Write your prompt first.' };
+      const modelId = readPromptModelId();
+      if (modelId === '') return { ok: false, message: 'Choose a model first.' };
+      const reply = await startPrompt(input.value, modelId);
+      if (reply.ok) openGoal(reply.value.goalId);
+      return reply;
+    },
+    createElement('label', { htmlFor: 'prompt', textContent: 'What do you want to ask?' }),
+    createElement('p', {
+      className: 'quiet start-note',
+      textContent: 'Only you and one model. No team, no files and no approvals.',
+    }),
+    createComposer(input, createPromptModelField(lastPromptModelId), createSubmitButton('Send')),
+  );
+}
+
+function createPromptModelChooser({ id, soloWork }: GoalView): HTMLElement {
+  const field = createPromptModelField(soloWork?.promptModelId ?? null);
+  field.addEventListener('change', async () => {
+    const form = field.closest('form');
+    if (!form) return;
+    const buttons = [...form.querySelectorAll('button')];
+    for (const button of buttons) button.disabled = true;
+    const reply = await choosePromptModel(id, readPromptModelId());
+    for (const button of buttons) button.disabled = false;
+    showFormProblem(form, reply.ok ? '' : reply.message);
+  });
+  return field;
 }
 
 function createNewIdeaForm({
@@ -248,11 +299,15 @@ function createMessageForm(goal: GoalView): HTMLElement {
     rows: 2,
     required: true,
     ariaLabel: 'Your next message',
-    placeholder: 'Write back, or say what to do next',
+    placeholder: isPrompt(goal) ? 'Ask more' : 'Write back, or say what to do next',
   });
   return createForm(
     () => sendMessage(goal.id, message.value),
-    createComposer(message, createSubmitButton('Send')),
+    createComposer(
+      message,
+      isPrompt(goal) && createPromptModelChooser(goal),
+      createSubmitButton('Send'),
+    ),
   );
 }
 
@@ -476,7 +531,8 @@ function createPausedBar(goal: GoalView): HTMLElement {
       createElement('p', { textContent: describePause(goal) }),
       createSubmitButton('Continue'),
     ),
-    goal.soloWork !== null && createComposer(message),
+    goal.soloWork !== null &&
+      createComposer(message, isPrompt(goal) && createPromptModelChooser(goal)),
     findOpenCorrection(goal) !== null &&
       createButtonRow(
         createCommandButton('Go back without your last change', () => withdrawCorrection(goal.id)),
@@ -494,12 +550,20 @@ function describePause(goal: GoalView): string {
   if (isAtSpendingLimit(goal)) {
     return 'The work stopped at a spending limit. What was finished is saved.';
   }
+  if (isPrompt(goal)) {
+    return hasStoppedByItself(goal)
+      ? 'There is no answer because of a problem. Press Continue to try again, or choose another model first.'
+      : 'The answer was stopped. Press Continue to try again.';
+  }
   return hasStoppedByItself(goal)
     ? 'The work stopped because of a problem. What was finished is saved. Press Continue to try again. If it stops again, choose another model in Settings.'
     : 'The work is paused. What was finished is saved.';
 }
 
-function createComposer(input: HTMLTextAreaElement, ...tools: HTMLElement[]): HTMLElement {
+function createComposer(
+  input: HTMLTextAreaElement,
+  ...tools: (HTMLElement | false)[]
+): HTMLElement {
   microphone = createMicrophone(input);
   return createElement('div', { className: 'composer' }, input, microphone.element, ...tools);
 }
@@ -588,9 +652,12 @@ function createButtonRow(...buttons: HTMLButtonElement[]): HTMLElement {
   return createElement('div', { className: 'button-row' }, ...buttons);
 }
 
-function describeWork(goal: GoalView): string {
+function describeWork(goal: GoalView, modelLabels: Record<string, string>): string {
   if (goal.openRuns.length === 0) return 'Passing the work on';
   return goal.openRuns
-    .map(({ agentId }) => `${nameAgent(agentId)}: ${readAgentState(goal, agentId).detail}`)
+    .map(({ agentId, modelId }) => {
+      const worker = isPrompt(goal) ? (modelLabels[modelId] ?? modelId) : nameAgent(agentId);
+      return `${worker}: ${readAgentState(goal, agentId).detail}`;
+    })
     .join(' \u00b7 ');
 }

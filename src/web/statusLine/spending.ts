@@ -4,6 +4,7 @@ import {
   findLocalDay,
   formatUsd,
   type GoalView,
+  isPrompt,
   type Spending,
 } from '../../shared/goalView.ts';
 import type { SpendingLimits } from '../../shared/settings.ts';
@@ -11,8 +12,8 @@ import { createElement, findElement } from '../dom.ts';
 
 const WARN_AT_SHARE = 0.8;
 
-const ideaRow = createSpendingRow('This idea');
-const todayRow = createSpendingRow('Today');
+const ideaRow = createSpendingRow();
+const todayRow = createSpendingRow();
 const note = createElement('span', { className: 'spending-note' });
 
 export function showSpending(
@@ -27,14 +28,17 @@ export function showSpending(
   const daySpending = addUpDaySpending(goals, findLocalDay(new Date()));
   const goalSpending = goal && findGoalSpending(goal);
   ideaRow.element.hidden = !goalSpending;
-  if (goalSpending) ideaRow.show(goalSpending, limits.perGoalUsd);
-  todayRow.show(daySpending, limits.perDayUsd);
+  if (goalSpending) {
+    ideaRow.show(isPrompt(goal) ? 'This prompt' : 'This idea', goalSpending, limits.perGoalUsd);
+  }
+  todayRow.show('Today', daySpending, limits.perDayUsd);
   const noteText = describeUnconfirmed(goalSpending ? [goalSpending, daySpending] : [daySpending]);
   note.textContent = noteText;
   note.title = noteText;
 }
 
-function createSpendingRow(label: string) {
+function createSpendingRow() {
+  const name = createElement('span', { className: 'spending-label' });
   const amount = createElement('span', { className: 'spending-amount' });
   const spentBar = createElement('span', { className: 'spending-bar-spent' });
   const unconfirmedBar = createElement('span', { className: 'spending-bar-unconfirmed' });
@@ -42,14 +46,15 @@ function createSpendingRow(label: string) {
   const element = createElement(
     'div',
     { className: 'spending-row' },
-    createElement('span', { className: 'spending-label', textContent: label }),
+    name,
     amount,
     createElement('div', { className: 'spending-bar', ariaHidden: 'true' }, spentBar, unconfirmedBar),
     warning,
   );
   return {
     element,
-    show({ costUsd, unconfirmedCostUsd }: Spending, limitUsd: number): void {
+    show(label: string, { costUsd, unconfirmedCostUsd }: Spending, limitUsd: number): void {
+      name.textContent = label;
       const highestCostUsd = costUsd + unconfirmedCostUsd;
       const range = unconfirmedCostUsd > 0 ? ` to ${formatUsd(highestCostUsd)}` : '';
       const warningText = describeUsedShare(highestCostUsd / limitUsd);

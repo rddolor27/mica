@@ -33,12 +33,12 @@ export const BY_MODEL: Grouping = {
 
 export const BY_AGENT: Grouping = {
   label: 'By agent',
-  findId: ({ agentId }) => agentId,
-  findName: ({ agentId }) => nameAgent(agentId),
+  findId: ({ agentId, isPrompt }) => (isPrompt ? 'prompt' : agentId),
+  findName: ({ agentId, isPrompt }) => (isPrompt ? 'Your prompts, without an agent' : nameAgent(agentId)),
 };
 
 export const BY_IDEA: Grouping = {
-  label: 'By idea',
+  label: 'By idea or prompt',
   findId: ({ goalId }) => goalId,
   findName: ({ goalTitle }) => goalTitle,
   findProject: ({ project }) => project,

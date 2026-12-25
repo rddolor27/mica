@@ -1,8 +1,25 @@
 import type { Finding } from '../shared/events.ts';
-import { createElement } from './dom.ts';
+import { copyText, createElement } from './dom.ts';
+
+const COPIED_NOTICE_MS = 2_000;
 
 export function createSection(heading: string, content: HTMLElement): HTMLElement[] {
   return [createElement('h3', { textContent: heading }), content];
+}
+
+export function createCopyButton(text: string): HTMLButtonElement {
+  const button = createElement('button', {
+    type: 'button',
+    className: 'button',
+    textContent: 'Copy',
+  });
+  button.addEventListener('click', async () => {
+    button.textContent = await copyText(text);
+    setTimeout(() => {
+      button.textContent = 'Copy';
+    }, COPIED_NOTICE_MS);
+  });
+  return button;
 }
 
 export function createFindingList(findings: Finding[]): HTMLElement {

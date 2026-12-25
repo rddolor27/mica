@@ -276,8 +276,11 @@ function canStillUseTool({ lastEndState, answersWithoutCall }: RunProgress): boo
   return lastEndState === 'finished' && answersWithoutCall <= MAX_TOOL_REMINDERS;
 }
 
-function remindToUseTool(toolNames: string[]): Message {
-  const text = `Nobody reads this text, and nothing is delivered yet. Only a tool call counts. Call one of your tools now: ${toolNames.join(', ')}.`;
+function remindToAnswer(toolNames: string[]): Message {
+  const text =
+    toolNames.length === 0
+      ? 'Your answer was empty. Write it now.'
+      : `Nobody reads this text, and nothing is delivered yet. Only a tool call counts. Call one of your tools now: ${toolNames.join(', ')}.`;
   return { role: 'user', text };
 }
 
@@ -323,7 +326,7 @@ function rebuildRunProgress(events: HarnessEvent[]): RunProgress {
       progress.lastText = message.text.trim();
       if (endState === 'finished') {
         progress.answersWithoutCall += 1;
-        progress.messages.push(remindToUseTool(toolNames));
+        progress.messages.push(remindToAnswer(toolNames));
       }
     }
     if (event.type === 'tool.finished') {

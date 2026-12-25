@@ -18,8 +18,9 @@ export type TaskKind =
   | 'writeDocument'
   | 'fixDocument'
   | 'checkDocument'
-  | 'workInFolder'
-  | 'workOnWeb';
+  | SoloTaskKind;
+
+export type SoloTaskKind = 'workInFolder' | 'workOnWeb' | 'answerPrompt';
 
 export type ApprovalSubject = 'requirements' | 'plan' | 'document' | 'result';
 
@@ -149,7 +150,13 @@ export type RunEndReason =
   | 'appError';
 
 export type EventDataByType = {
-  'goal.created': { text: string; project?: string; folder?: string; isOnWeb?: boolean };
+  'goal.created': {
+    text: string;
+    project?: string;
+    folder?: string;
+    isOnWeb?: boolean;
+    promptModelId?: string;
+  };
   'goal.paused': { reason: RunEndReason; message: string };
   'task.assigned': {
     toRoleId: RoleId;
@@ -228,6 +235,7 @@ export type EventDataByType = {
   'command.finished': FinishedCommand;
   'owner.told': { text: string; workGoesOn: boolean };
   'owner.wrote': { text: string };
+  'promptModel.chosen': { modelId: string };
   'run.ended': { reason: RunEndReason; message: string };
 };
 

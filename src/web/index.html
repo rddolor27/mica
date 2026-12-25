@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/web/actionArea.css" />
     <link rel="stylesheet" href="/web/folderWork/folderWork.css" />
     <link rel="stylesheet" href="/web/webWork/webWork.css" />
+    <link rel="stylesheet" href="/web/promptWork/promptWork.css" />
     <link rel="stylesheet" href="/web/pagePanel.css" />
     <link rel="stylesheet" href="/web/office/office.css" />
     <link rel="stylesheet" href="/web/office/map.css" />
@@ -48,7 +49,9 @@
     </header>
     <div class="workspace" id="workspace">
       <div class="rail">
-        <button type="button" class="rail-button" id="new-idea">New</button>
+        <a class="rail-button" id="open-harness" href="#" title="Your agents work for you">Harness</a>
+        <a class="rail-button" id="open-prompt" href="#/prompt" title="Only you and one model">Prompt</a>
+        <a class="rail-button" id="open-usage" href="#/usage" title="How much AI you used">Usage</a>
         <button
           type="button"
           class="rail-button"
@@ -60,17 +63,23 @@
         >
           Office
         </button>
-        <button type="button" class="rail-button" id="open-usage" title="Token usage">Usage</button>
         <button type="button" class="rail-button" id="open-settings">Settings</button>
       </div>
-      <div class="panes">
+      <div class="panes" id="panes">
         <aside class="sidebar">
-          <nav aria-label="Your ideas">
+          <nav id="idea-list-part" aria-label="Your ideas">
+            <button type="button" class="button new-work" id="new-idea">New idea</button>
             <h2>Projects</h2>
             <ul class="goal-list" id="goal-list"></ul>
             <p class="quiet">Your ideas will be here.</p>
           </nav>
-          <section aria-labelledby="team-heading" class="team">
+          <nav id="prompt-list-part" aria-label="Your prompts" hidden>
+            <button type="button" class="button new-work" id="new-prompt">New prompt</button>
+            <h2>Prompts</h2>
+            <ul class="goal-list" id="prompt-list"></ul>
+            <p class="quiet">Your prompts will be here.</p>
+          </nav>
+          <section aria-labelledby="team-heading" class="team" id="team-part">
             <div class="team-bar">
               <h2 id="team-heading">Team</h2>
               <button
@@ -150,16 +159,16 @@
           <div class="office-view" id="office-view"></div>
         </section>
       </div>
+      <main class="usage" id="usage" aria-label="AI usage" tabindex="-1" hidden></main>
     </div>
     <footer class="status-line">
       <p class="team-news status-mark" id="team-news"></p>
       <a class="owner-call" id="owner-call" hidden></a>
       <p id="model-calls"></p>
       <div class="spending" id="spending" role="group" aria-label="Spending"></div>
-      <button type="button" class="today-tokens" id="today-tokens" title="Token usage"></button>
+      <a class="today-tokens" id="today-tokens" href="#/usage" title="Open AI usage"></a>
     </footer>
     <dialog class="settings" id="settings" aria-label="Settings"></dialog>
-    <dialog class="usage" id="usage" aria-label="Token usage"></dialog>
     <noscript>This app needs JavaScript.</noscript>
   </body>
 </html>

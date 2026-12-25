@@ -155,7 +155,7 @@ form > label + .quiet {
   display: contents;
 }
 
-.composer > :is(.project-fields, .button),
+.composer > :is(.project-fields, .model-field, .button),
 .composer .microphone > .button {
   grid-row: 3;
   margin-bottom: 8px;
@@ -166,7 +166,7 @@ form > label + .quiet {
   margin-left: 8px;
 }
 
-.composer > .project-fields {
+.composer > :is(.project-fields, .model-field) {
   grid-column: 2;
 }
 
@@ -214,10 +214,9 @@ form > label + .quiet {
   clip-path: inset(50%);
 }
 
+.model-field select,
 .project-fields select {
-  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M2.75 13.25v-10.5h6v10.5M8.75 6.25h4.5v7M1.5 13.25h13M5 5.5h1.5M5 8h1.5M5 10.5h1.5'/%3E%3C/svg%3E");
   width: auto;
-  max-width: 180px;
   min-height: 34px;
   padding: 0 10px;
   border-color: transparent;
@@ -227,8 +226,13 @@ form > label + .quiet {
   text-overflow: ellipsis;
 }
 
-.project-fields select:hover {
+:is(.model-field, .project-fields) select:hover {
   background: var(--hover);
+}
+
+.project-fields select {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M2.75 13.25v-10.5h6v10.5M8.75 6.25h4.5v7M1.5 13.25h13M5 5.5h1.5M5 8h1.5M5 10.5h1.5'/%3E%3C/svg%3E");
+  max-width: 180px;
 }
 
 .new-project-name {

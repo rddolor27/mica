@@ -38,7 +38,7 @@
   color: inherit;
   font: inherit;
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
+  text-decoration: none;
 }
 
 .today-tokens:hover {

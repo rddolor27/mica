@@ -25,7 +25,7 @@ type BlockName = (typeof BLOCK_NAMES)[number];
 
 const START_OF_BLOCK_TAG = new RegExp(`<(?=[\\s/]*(?:${BLOCK_NAMES.join('|')})\\b)`, 'gi');
 
-const TASKS: Record<TaskKind, string> = {
+const TASKS: Record<Exclude<TaskKind, 'answerPrompt'>, string> = {
   understand:
     'Understand what the owner wants, share your understanding, then write the requirements page.',
   write: 'Write the requirements page. The owner has already answered your questions.',
@@ -51,6 +51,7 @@ export function buildTaskMessage(
   planTaskId: string | null,
   folderNotes: FolderNotes | null,
 ): string {
+  if (taskKind === 'answerPrompt') return writePrompt(goal);
   const inputs = goal.soloWork
     ? listSoloInputs(goal, goal.soloWork, folderNotes)
     : listInputs(goal, taskKind, team, planTaskId);
@@ -59,6 +60,16 @@ export function buildTaskMessage(
     ...inputs.filter((input) => typeof input === 'string'),
     `You have at most ${maxTurns} turns.`,
   ].join('\n\n');
+}
+
+function writePrompt(goal: GoalView): string {
+  const { conversation, soloWork } = goal;
+  const newWords = soloWork?.unansweredWords ?? [];
+  const words = newWords.join('\n\n');
+  const earlierWork = describeEarlierWork(conversation, newWords.length);
+  return earlierWork === ''
+    ? words
+    : [wrap('earlier_work', earlierWork), wrap('owner_words', words)].join('\n\n');
 }
 
 function listInputs(

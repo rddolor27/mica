@@ -64,6 +64,7 @@ const FIRST_READING: Record<TaskKind, AgentState> = {
   checkDocument: { activity: 'checking', detail: 'Comparing with the plan' },
   workInFolder: { activity: 'reading', detail: 'Reading what you said' },
   workOnWeb: { activity: 'reading', detail: 'Reading what you said' },
+  answerPrompt: { activity: 'thinking', detail: 'Thinking' },
 };
 
 const FINISHED_DETAILS: Record<TaskKind, string> = {
@@ -78,6 +79,7 @@ const FINISHED_DETAILS: Record<TaskKind, string> = {
   checkDocument: 'Checked the document',
   workInFolder: 'Answered you',
   workOnWeb: 'Answered you',
+  answerPrompt: 'Answered you',
 };
 
 export function describeModelWait(run: RunTask, turn: number): AgentState {

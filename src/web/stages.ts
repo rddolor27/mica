@@ -4,6 +4,7 @@ import {
   isAtSpendingLimit,
   needsOwner,
   readAgentState,
+  separatePrompts,
   type GoalView,
   type Stage,
 } from '../shared/goalView.ts';
@@ -52,6 +53,14 @@ export function countAgentsAtWork(goals: GoalView[]): number {
   return activities.filter((activity) => findActivityUrgency(activity) === 'working').length;
 }
 
+export function describeWorkers(goals: GoalView[]): string {
+  const { ideas, prompts } = separatePrompts(goals);
+  return joinCounts([
+    [countAgentsAtWork(ideas), 'agent'],
+    [countAgentsAtWork(prompts), 'prompt'],
+  ]);
+}
+
 export function listByUrgency(goals: GoalView[], loudestFirst: Urgency[]): GoalView[] {
   return loudestFirst.flatMap((urgency) => goals.filter((goal) => findUrgency(goal) === urgency));
 }
@@ -60,6 +69,18 @@ export function listWaitingGoals(goals: GoalView[]): GoalView[] {
   return listByUrgency(goals, ['needsOwner', 'problem']);
 }
 
-export function describeWaiting(waitingCount: number): string {
-  return `${countOf(waitingCount, 'idea')} ${waitingCount === 1 ? 'needs' : 'need'} you`;
+export function describeWaiting(waitingGoals: GoalView[]): string {
+  const { ideas, prompts } = separatePrompts(waitingGoals);
+  const names = joinCounts([
+    [ideas.length, 'idea'],
+    [prompts.length, 'prompt'],
+  ]);
+  return `${names} ${waitingGoals.length === 1 ? 'needs' : 'need'} you`;
+}
+
+function joinCounts(counts: [number, string][]): string {
+  return counts
+    .filter(([count]) => count > 0)
+    .map(([count, noun]) => countOf(count, noun))
+    .join(' and ');
 }

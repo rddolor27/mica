@@ -1,5 +1,4 @@
-.settings,
-.usage {
+.settings {
   position: fixed;
   z-index: 10;
   inset: var(--bar-height) 0 0;

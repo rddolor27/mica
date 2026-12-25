@@ -1,0 +1,27 @@
+.start-note {
+  font-size: 1.0714rem;
+  text-align: center;
+}
+
+.model-field {
+  min-width: 0;
+}
+
+.model-field select {
+  max-width: 100%;
+}
+
+.message[data-side='model'] > .author {
+  color: var(--quiet);
+}
+
+.message[data-side='model'] h3 {
+  font-size: 1.0667em;
+}
+
+.message[data-side='model'] > .button {
+  min-height: 28px;
+  margin-top: 12px;
+  padding: 2px 11px;
+  font-size: 0.9286rem;
+}

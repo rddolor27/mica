@@ -32,6 +32,7 @@ import type {
   RoleId,
   RunEndReason,
   SavedFileChange,
+  SoloTaskKind,
   TaskKind,
   Understanding,
   Usage,
@@ -97,7 +98,7 @@ export type ConversationItem =
   | ({ kind: 'fileChanged'; changeId: string; isUndone: boolean } & SavedFileChange)
   | { kind: 'changeUndone'; path: string; isNew: boolean }
   | ({ kind: 'commandFinished' } & FinishedCommand)
-  | { kind: 'ownerTold'; text: string }
+  | { kind: 'ownerTold'; text: string; modelId: string | null }
   | { kind: 'paused'; message: string };
 
 export type Stage =
@@ -130,7 +131,9 @@ type Cost = { costUsd: number; unconfirmedCostUsd: number };
 export type Spending = Cost & { openCallsMaxCostUsd: number };
 
 export type SoloWork = {
+  taskKind: SoloTaskKind;
   folder: string | null;
+  promptModelId: string | null;
   unansweredWords: string[];
   openRequest: { callId: string; action: AskedAction } | null;
   mayChangeFiles: boolean;
@@ -573,7 +576,8 @@ function applyGoalChange(
 
     case 'owner.told': {
       const { text, workGoesOn } = event.data;
-      const told = addToConversation(goal, { kind: 'ownerTold', text });
+      const modelId = findRun(goal, event.runId)?.modelId ?? null;
+      const told = addToConversation(goal, { kind: 'ownerTold', text, modelId });
       return workGoesOn
         ? told
         : { ...changeSoloWork(told, { unansweredWords: [] }), stage: 'answered' };
@@ -593,11 +597,28 @@ function applyGoalChange(
       };
     }
 
+    case 'promptModel.chosen':
+      return changeSoloWork(goal, { promptModelId: event.data.modelId });
+
     case 'run.ended': {
       const run = findRun(goal, event.runId);
       return run ? endRun(goal, run, event.data.reason) : goal;
     }
   }
+}
+
+export function isPrompt({ soloWork }: GoalView): boolean {
+  return soloWork?.taskKind === 'answerPrompt';
+}
+
+export function separatePrompts(goals: Iterable<GoalView>): {
+  ideas: GoalView[];
+  prompts: GoalView[];
+} {
+  const { ideas = [], prompts = [] } = Object.groupBy(goals, (goal) =>
+    isPrompt(goal) ? 'prompts' : 'ideas',
+  );
+  return { ideas, prompts };
 }
 
 export function needsOwner(goal: GoalView): boolean {
@@ -687,22 +708,14 @@ export function formatUsd(amountUsd: number): string {
 
 function createGoalView(
   id: string,
-  { text, project, folder, isOnWeb }: EventDataByType['goal.created'],
+  created: EventDataByType['goal.created'],
   time: string,
 ): GoalView {
+  const { text, project } = created;
   return {
     id,
     project: project ?? FIRST_PROJECT,
-    soloWork:
-      folder || isOnWeb
-        ? {
-            folder: folder ?? null,
-            unansweredWords: [text],
-            openRequest: null,
-            mayChangeFiles: false,
-            allowedWebsites: [],
-          }
-        : null,
+    soloWork: createSoloWork(created),
     title: shortenToTitle(text),
     stage: 'working',
     pauseReason: null,
@@ -734,6 +747,31 @@ function createGoalView(
     costByDay: {},
     tokenEntries: [],
   };
+}
+
+function createSoloWork(created: EventDataByType['goal.created']): SoloWork | null {
+  const taskKind = findSoloTaskKind(created);
+  return (
+    taskKind && {
+      taskKind,
+      folder: created.folder ?? null,
+      promptModelId: created.promptModelId ?? null,
+      unansweredWords: [created.text],
+      openRequest: null,
+      mayChangeFiles: false,
+      allowedWebsites: [],
+    }
+  );
+}
+
+function findSoloTaskKind({
+  folder,
+  isOnWeb,
+  promptModelId,
+}: EventDataByType['goal.created']): SoloTaskKind | null {
+  if (promptModelId) return 'answerPrompt';
+  if (folder) return 'workInFolder';
+  return isOnWeb ? 'workOnWeb' : null;
 }
 
 function addToConversation(goal: GoalView, item: ConversationItem): GoalView {

@@ -1,12 +1,10 @@
 import { nameAgent } from '../shared/agents.ts';
-import { readTextBlocks, type TextBlock } from '../shared/documentText.ts';
 import type { TaskDocument } from '../shared/events.ts';
 import type { GoalView } from '../shared/goalView.ts';
 import { findWorkTask, isFinished, isReady, type WorkTask } from '../shared/work.ts';
-import { copyText, createElement } from './dom.ts';
-import { createFindingList, createList, createSection } from './pageParts.ts';
-
-const COPIED_NOTICE_MS = 2_000;
+import { createElement } from './dom.ts';
+import { createCopyButton, createFindingList, createList, createSection } from './pageParts.ts';
+import { createTextBlocks } from './textBlocks.ts';
 
 type TaskState = {
   look: 'waiting' | 'working' | 'needsOwner' | 'problem' | 'finished' | 'leftOut';
@@ -123,7 +121,7 @@ function createDocument(
       createElement(
         'div',
         { className: 'button-row' },
-        createCopyButton(taskDocument),
+        createCopyButton(writeAsText(taskDocument)),
         createElement('a', {
           className: 'button',
           href: wordFileUrl,
@@ -134,61 +132,13 @@ function createDocument(
     ),
     createElement('p', { textContent: summary }),
     ...sections.flatMap(({ heading, text }) =>
-      createSection(heading, createElement(
-        'div',
-        { className: 'document-text' },
-        ...readTextBlocks(text).map(createTextBlock),
-      )),
+      createSection(
+        heading,
+        createElement('div', { className: 'document-text' }, ...createTextBlocks(text)),
+      ),
     ),
     ...createSection('Still open', createList(openPoints, 'Nothing is open.')),
   ];
-}
-
-function createTextBlock(block: TextBlock): HTMLElement {
-  switch (block.kind) {
-    case 'paragraph':
-      return createElement('p', { textContent: block.text });
-    case 'list':
-      return createList(block.items, '');
-    case 'table':
-      return createTable(block.header, block.rows);
-  }
-}
-
-function createTable(header: string[], rows: string[][]): HTMLElement {
-  return createElement(
-    'div',
-    { className: 'document-table' },
-    createElement(
-      'table',
-      {},
-      createElement('thead', {}, createTableRow('th', header)),
-      createElement('tbody', {}, ...rows.map((row) => createTableRow('td', row))),
-    ),
-  );
-}
-
-function createTableRow(cellTag: 'th' | 'td', cells: string[]): HTMLElement {
-  return createElement(
-    'tr',
-    {},
-    ...cells.map((cell) => createElement(cellTag, { textContent: cell })),
-  );
-}
-
-function createCopyButton(taskDocument: TaskDocument): HTMLButtonElement {
-  const button = createElement('button', {
-    type: 'button',
-    className: 'button',
-    textContent: 'Copy',
-  });
-  button.addEventListener('click', async () => {
-    button.textContent = await copyText(writeAsText(taskDocument));
-    setTimeout(() => {
-      button.textContent = 'Copy';
-    }, COPIED_NOTICE_MS);
-  });
-  return button;
 }
 
 function writeAsText({ title, summary, sections, openPoints }: TaskDocument): string {

@@ -6,7 +6,7 @@ Mica is an agent harness with its own engine, and it works with 7 others. An eng
 
 The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. You can add agents of your own, each with its own role.
 
-For work on your own files, you can also give one agent a folder. It reads the files, changes them and runs commands, and it asks you first. Or let one agent use websites for you, in a browser window of its own.
+For work on your own files, you can also give one agent a folder. It reads the files, changes them and runs commands, and it asks you first. Or let one agent use websites for you, in a browser window of its own. And when you only have a question, ask one model directly.
 
 You can also turn on an office, a map where you watch the agents work. It is off at first.
 
@@ -27,6 +27,28 @@ The first start builds the window. It downloads about 300 Rust packages and take
 Close the window to stop Mica. If agents are still working, Mica asks first. Their work is saved, and you can continue it after the next start.
 
 **Without the window,** or on another system, run `npm run browser` and open http://localhost:4700. This needs only Node.js. Press Ctrl+C in the terminal to stop it. Keep at most five tabs open: a browser allows only six connections to one address, and each tab uses one.
+
+## The parts of the screen
+
+The bar at the left opens them:
+
+- **Harness:** your agents work for you. Here are your ideas, your team and the office. This is the page you see first.
+- **Prompt:** only you and one model. See below.
+- **Usage:** how many tokens and how much of your plan you used. See [AI usage](#ai-usage).
+- **Settings:** the engines, the models, your own agents and the limits.
+
+Each part remembers what you had open.
+
+## Just ask a model
+
+Open **Prompt**, choose a model next to **Send**, and ask. The model answers you directly. There is no team, no plan and nothing to approve.
+
+- **Every model that is ready is in the list:** from the cloud, through your plan, or on this computer.
+- **Write back to go on.** The model sees what you both said before. In a very long conversation, it sees only the newest part.
+- **You can change the model** between two messages. The next one reads the same conversation.
+- **It only answers.** It can't open files or websites. For that, go to **Harness**.
+
+Your prompts are saved like your ideas. They count for the spending limits and for your plan in the same way.
 
 ## The office
 
@@ -107,7 +129,7 @@ The lead is the orchestrator: it plans the work and hands it out. Choose its mod
 
 ## Work in a folder
 
-On the start page, choose **One agent in a folder**. Press **Choose folder**, or paste the path of a folder, and say what you want, for example "Make every price 10 percent higher". There are no requirements and no plan. The lead does the work, with the model that you chose for it.
+In **Harness**, press **New idea** and choose **One agent in a folder**. Press **Choose folder**, or paste the path of a folder, and say what you want, for example "Make every price 10 percent higher". There are no requirements and no plan. The lead does the work, with the model that you chose for it.
 
 - **It does this alone:** see, read and search the files in that folder: text, Word (`.docx`) and Excel (`.xlsx`). It can't change Word and Excel files, and it can't read PDF.
 - **It asks you first:** each change of a file and each command. You see the exact lines or the exact command. You can say no and write what to do instead. **Allow all file changes here** stops the questions about files for this piece of work. Commands always ask.
@@ -123,7 +145,7 @@ Read each command before you allow it. It runs without a sandbox, so it can do e
 
 ## Work on the web
 
-On the start page, choose **One agent on the web** and say what you want, for example "Find out when this shop is open on Sunday". The lead does it in a browser window of its own, with the model that you chose for it. It needs Chrome or Microsoft Edge, and NOCA. **Settings**, then **Web**, shows if NOCA is ready.
+In **Harness**, press **New idea**, choose **One agent on the web** and say what you want, for example "Find out when this shop is open on Sunday". The lead does it in a browser window of its own, with the model that you chose for it. It needs Chrome or Microsoft Edge, and NOCA. **Settings**, then **Web**, shows if NOCA is ready.
 
 - **It does this alone:** read the pages of a website that you allowed, scroll, and open its links.
 - **It asks you first:** each new website, each button, and all texts of a form before it types them. You see the exact address and the exact words. There is no "always allow" for buttons and forms.
@@ -175,18 +197,18 @@ Speaking works in an up-to-date Chrome, but not in Mica's own window yet. While 
 
 ## Spending limits
 
-The app stops before it can spend more than $2 on one idea or $5 in one day. Work through Claude Code or Codex costs $0 here, because it uses your plan. You can change both limits in Settings. Prices are in the `models.json` file of each provider, such as `src/server/providers/claude/models.json`, with the source and the date they were checked.
+The app stops before it can spend more than $2 on one idea or one prompt, or $5 in one day. Work through Claude Code or Codex costs $0 here, because it uses your plan. You can change both limits in Settings. Prices are in the `models.json` file of each provider, such as `src/server/providers/claude/models.json`, with the source and the date they were checked.
 
-## Token usage
+## AI usage
 
 Models count text in tokens. One token is about three quarters of a word. Work through a plan or a model on this computer costs $0 here, so tokens show how much it really used.
 
-The line at the bottom shows the tokens of today. Click it, or press **Usage** at the left, to see more:
+Press **Usage** at the left to open the page. The line at the bottom shows the tokens of today, and a click on it opens the same page.
 
 - **Choose the time:** today, 7 days, 30 days or all. Work from before this page existed is counted too, but for Claude Code those older numbers are too low.
 - **Read the summary.** It says in a few sentences who used the most and how it compares with the time before. Mica makes it from the numbers, without a model. **Copy summary** copies it with the lists.
-- **See where the tokens went:** by model, by agent or by idea.
-- **See how much of your plan is used.** For Claude Code and Codex, the top of the page shows each limit, how much is used and when it starts again. Codex is asked when you open the page, at most once a minute, and this uses no tokens. Claude Code says it only together with an answer, and often without the percent.
+- **See where the tokens went:** by model, by agent, or by idea or prompt.
+- **See how much of your plan is used.** For Claude Code and Codex, **Your plans** shows each limit, how much is used and when it starts again. Codex is asked when you open the page, at most once a minute, and this uses no tokens. Claude Code says it only together with an answer, and often without the percent.
 - **"Read again from cache"** is text that the model already knew from an earlier step. It is much cheaper than new text.
 - **Answers that failed or were stopped** have no number, because the provider sends none. The page says how many there were.
 

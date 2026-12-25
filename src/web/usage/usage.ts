@@ -1,9 +1,10 @@
-import { formatUsd } from '../../shared/goalView.ts';
+import { formatUsd, type GoalView } from '../../shared/goalView.ts';
 import {
   addUpTokens,
   countAllTokens,
   formatShare,
   formatTokens,
+  listTokenRecords,
   type TokenRecord,
 } from '../../shared/tokenUsage.ts';
 import { copyText, createElement, findElement } from '../dom.ts';
@@ -26,50 +27,15 @@ import { describeUncounted, summarizeUsage, writeUsageAsText } from './usageSumm
 const INTRODUCTION =
   'A token is about three quarters of a word. Work through a plan or a model on this computer costs $0 here, but it uses tokens too.';
 
-let newestRecords: TokenRecord[] = [];
-let newestLabels: ModelLabels = {};
-let showNewest = (): void => {};
+type UsagePage = {
+  showWorkOf(goals: GoalView[], modelLabels: ModelLabels): void;
+  hide(): void;
+};
 
-export function showUsage(records: TokenRecord[], modelLabels: Record<string, string>): void {
-  newestRecords = records;
-  newestLabels = modelLabels;
-  if (findElement<HTMLDialogElement>('usage').open) showNewest();
-}
-
-export function prepareUsage(openGoal: (goalId: string) => void): void {
-  const dialog = findElement<HTMLDialogElement>('usage');
-  const workspace = findElement('workspace');
-  const page = createUsagePage(closeUsage, (goalId) => {
-    closeUsage();
-    openGoal(goalId);
-  });
-  showNewest = page.show;
-  dialog.append(page.element);
-  findElement('open-usage').addEventListener('click', openUsage);
-  findElement('today-tokens').addEventListener('click', () => {
-    if (dialog.open) closeUsage();
-    else openUsage();
-  });
-  window.addEventListener('keydown', ({ key }) => {
-    if (key === 'Escape' && dialog.open) closeUsage();
-  });
-
-  function openUsage(): void {
-    if (workspace.inert) return;
-    page.show();
-    page.loadPlanLimits();
-    dialog.show();
-    workspace.inert = true;
-    dialog.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-  }
-
-  function closeUsage(): void {
-    workspace.inert = false;
-    dialog.close();
-  }
-}
-
-function createUsagePage(closeUsage: () => void, openIdea: (goalId: string) => void) {
+export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
+  const section = findElement('usage');
+  let records: TokenRecord[] = [];
+  let labels: ModelLabels = {};
   let period = LAST_7_DAYS;
   let grouping = BY_MODEL;
   let shownKey = '';
@@ -111,7 +77,7 @@ function createUsagePage(closeUsage: () => void, openIdea: (goalId: string) => v
   );
   const empty = createElement('p', {
     className: 'usage-empty',
-    textContent: 'No agent used tokens in this time.',
+    textContent: 'No model used tokens in this time.',
   });
   const copyResult = createElement('p', { className: 'usage-copied', role: 'status' });
   const copyButton = createElement('button', {
@@ -119,41 +85,58 @@ function createUsagePage(closeUsage: () => void, openIdea: (goalId: string) => v
     className: 'button',
     textContent: 'Copy summary',
   });
-  const closeButton = createElement('button', {
-    type: 'button',
-    className: 'button',
-    textContent: 'Close',
-  });
   copyButton.addEventListener('click', async () => {
-    const text = writeUsageAsText(newestRecords, newestLabels, period, new Date());
-    copyResult.textContent = await copyText(text);
+    copyResult.textContent = await copyText(writeUsageAsText(records, labels, period, new Date()));
   });
-  closeButton.addEventListener('click', closeUsage);
-  const element = createElement(
-    'div',
-    { className: 'usage-page' },
+  section.append(
     createElement(
       'div',
-      { className: 'usage-content' },
-      createElement('h2', { textContent: 'Token usage' }),
-      createElement('p', { className: 'quiet', textContent: INTRODUCTION }),
+      { className: 'usage-page' },
+      createElement(
+        'header',
+        { className: 'usage-head' },
+        createElement(
+          'div',
+          {},
+          createElement('h2', { textContent: 'AI usage' }),
+          createElement('p', { className: 'quiet', textContent: INTRODUCTION }),
+        ),
+        copyResult,
+        copyButton,
+      ),
+      createElement(
+        'div',
+        { className: 'usage-numbers' },
+        createChoice('Time', PERIODS, period, (chosen) => {
+          period = chosen;
+          show();
+        }),
+        numbers,
+        empty,
+      ),
       planLimits.element,
-      createChoice('Time', PERIODS, period, (chosen) => {
-        period = chosen;
-        show();
-      }),
-      numbers,
-      empty,
     ),
-    createElement('div', { className: 'usage-actions' }, copyResult, copyButton, closeButton),
   );
-  return { element, show, loadPlanLimits: planLimits.load };
+  return {
+    showWorkOf(goals, modelLabels) {
+      records = listTokenRecords(goals);
+      labels = modelLabels;
+      show();
+      if (!section.hidden) return;
+      section.hidden = false;
+      section.focus();
+      void planLimits.load();
+    },
+    hide() {
+      section.hidden = true;
+    },
+  };
 
   function show(): void {
     const today = new Date();
     const key = JSON.stringify([
-      newestRecords,
-      newestLabels,
+      records,
+      labels,
       period.label,
       grouping.label,
       today.toDateString(),
@@ -161,15 +144,15 @@ function createUsagePage(closeUsage: () => void, openIdea: (goalId: string) => v
     if (key === shownKey) return;
     shownKey = key;
     copyResult.textContent = '';
-    const records = chooseRecords(newestRecords, period, today);
-    empty.hidden = records.length > 0;
-    numbers.hidden = records.length === 0;
-    copyButton.disabled = records.length === 0;
-    if (records.length === 0) return;
+    const chosenRecords = chooseRecords(records, period, today);
+    empty.hidden = chosenRecords.length > 0;
+    numbers.hidden = chosenRecords.length === 0;
+    copyButton.disabled = chosenRecords.length === 0;
+    if (chosenRecords.length === 0) return;
 
-    const count = addUpTokens(records);
+    const count = addUpTokens(chosenRecords);
     const allTokens = countAllTokens(count);
-    const sentences = summarizeUsage(newestRecords, newestLabels, period, today);
+    const sentences = summarizeUsage(records, labels, period, today);
     summary.hidden = sentences.length === 0;
     summary.textContent = sentences.join(' ');
     details.hidden = allTokens === 0;
@@ -183,8 +166,8 @@ function createUsagePage(closeUsage: () => void, openIdea: (goalId: string) => v
     uncounted.hidden = count.uncountedCount === 0;
     uncounted.textContent = describeUncounted(count.uncountedCount);
     chart.element.hidden = period.dayCount === 1;
-    if (period.dayCount !== 1) chart.show(listDays(records, period, today));
-    showGroups(groupRecords(records, grouping, newestLabels));
+    if (period.dayCount !== 1) chart.show(listDays(chosenRecords, period, today));
+    showGroups(groupRecords(chosenRecords, grouping, labels));
   }
 
   function showGroups(groups: UsageGroup[]): void {
@@ -275,7 +258,7 @@ function createIdeaButton(
   const button = createElement('button', {
     type: 'button',
     data: { goalId },
-    title: 'Open this idea',
+    title: 'Open this work',
     textContent: title,
   });
   button.addEventListener('click', () => openIdea(goalId));

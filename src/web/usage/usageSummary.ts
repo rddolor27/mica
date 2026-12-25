@@ -27,7 +27,7 @@ const SAME_WITHIN_SHARE = 0.1;
 
 const BY_AGENT_IN_SENTENCE: Grouping = {
   ...BY_AGENT,
-  findName: ({ agentId }) => nameAgentInSentence(agentId),
+  findName: ({ agentId, isPrompt }) => (isPrompt ? 'your prompts' : nameAgentInSentence(agentId)),
 };
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
@@ -50,7 +50,7 @@ export function summarizeUsage(
     addUpTokens(chooseEarlierRecords(records, period, today)),
   );
   return [
-    `${describePeriod(period)} your agents used ${formatTokens(tokenCount)} tokens in ${countAnswers(total.answerCount)}.`,
+    `${describePeriod(period)} Mica used ${formatTokens(tokenCount)} tokens in ${countAnswers(total.answerCount)}.`,
     describeChange(tokenCount, earlierTokenCount, period),
     describeBiggest(
       groupRecords(chosen, BY_AGENT_IN_SENTENCE, modelLabels),
@@ -101,7 +101,7 @@ function describeAnswersWithoutTokens(answerCount: number, period: Period): stri
   return answerCount === 0
     ? []
     : [
-        `${describePeriod(period)} your agents gave ${countAnswers(answerCount)}, but the model reported no tokens.`,
+        `${describePeriod(period)} Mica got ${countAnswers(answerCount)}, but the model reported no tokens.`,
         'The fake model never uses any.',
       ];
 }
@@ -115,11 +115,9 @@ function describeBiggest(agents: UsageGroup[], models: UsageGroup[]): string | n
   const agent = findBiggestOfMany(agents);
   const model = findBiggestOfMany(models);
   if (agent && model) {
-    return `${startWithCapital(agent.name)} used the most of all agents (${formatShare(agent.share)}), and ${model.name} the most of all models (${formatShare(model.share)}).`;
+    return `${startWithCapital(agent.name)} used the most (${formatShare(agent.share)}). Of the models, ${model.name} used the most (${formatShare(model.share)}).`;
   }
-  if (agent) {
-    return `${startWithCapital(agent.name)} used the most of all agents (${formatShare(agent.share)}).`;
-  }
+  if (agent) return `${startWithCapital(agent.name)} used the most (${formatShare(agent.share)}).`;
   return model ? `${model.name} used the most of all models (${formatShare(model.share)}).` : null;
 }
 
