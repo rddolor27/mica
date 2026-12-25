@@ -1,10 +1,10 @@
-import { type GoalView, isPrompt } from '../shared/goalView.ts';
+import { type GoalView, isChat } from '../shared/goalView.ts';
 import { findElement } from './dom.ts';
 
-const PROMPT_HASH = '#/prompt';
+const CHAT_HASH = '#/chat';
 const USAGE_HASH = '#/usage';
 
-export type WorkSection = 'harness' | 'prompt';
+export type WorkSection = 'harness' | 'chat';
 
 export type OpenPlace = {
   goal: GoalView | undefined;
@@ -12,15 +12,15 @@ export type OpenPlace = {
   isUsageOpen: boolean;
 };
 
-const lastHashes: Record<WorkSection, string> = { harness: '#', prompt: PROMPT_HASH };
+const lastHashes: Record<WorkSection, string> = { harness: '#', chat: CHAT_HASH };
 let workHash = '';
 
 export function readOpenPlace(goals: ReadonlyMap<string, GoalView>): OpenPlace {
   const isUsageOpen = location.hash === USAGE_HASH;
   if (!isUsageOpen) workHash = location.hash;
   const goal = goals.get(workHash.slice(1));
-  const showsPrompt = goal ? isPrompt(goal) : workHash === PROMPT_HASH;
-  return { goal, workSection: showsPrompt ? 'prompt' : 'harness', isUsageOpen };
+  const showsChat = goal ? isChat(goal) : workHash === CHAT_HASH;
+  return { goal, workSection: showsChat ? 'chat' : 'harness', isUsageOpen };
 }
 
 export function showSections({ workSection, isUsageOpen }: OpenPlace): void {
@@ -28,16 +28,16 @@ export function showSections({ workSection, isUsageOpen }: OpenPlace): void {
   document.body.dataset.section = isUsageOpen ? 'usage' : workSection;
   const links = {
     harness: findElement<HTMLAnchorElement>('open-harness'),
-    prompt: findElement<HTMLAnchorElement>('open-prompt'),
+    chat: findElement<HTMLAnchorElement>('open-chat'),
     usage: findElement<HTMLAnchorElement>('open-usage'),
   };
   links.harness.href = lastHashes.harness;
-  links.prompt.href = lastHashes.prompt;
+  links.chat.href = lastHashes.chat;
   for (const [section, link] of Object.entries(links)) {
     link.ariaCurrent = section === document.body.dataset.section ? 'page' : null;
   }
   findElement('idea-list-part').hidden = workSection !== 'harness';
-  findElement('prompt-list-part').hidden = workSection !== 'prompt';
+  findElement('chat-list-part').hidden = workSection !== 'chat';
   findElement('team-part').hidden = workSection !== 'harness';
 }
 
@@ -45,6 +45,6 @@ export function openWork(goalId: string): void {
   location.hash = goalId;
 }
 
-export function openNewPrompt(): void {
-  location.hash = PROMPT_HASH;
+export function openNewChat(): void {
+  location.hash = CHAT_HASH;
 }

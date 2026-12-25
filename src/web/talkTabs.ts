@@ -15,7 +15,7 @@ export function prepareTalkTabs(): void {
   showPart('conversation');
 }
 
-const START_NAMES: Record<WorkSection, string> = { harness: 'New idea', prompt: 'New prompt' };
+const START_NAMES: Record<WorkSection, string> = { harness: 'New idea', chat: 'New chat' };
 
 export function showTalkHeader(goal: GoalView | undefined, workSection: WorkSection): void {
   findElement('show-conversation').textContent = goal ? 'Conversation' : START_NAMES[workSection];

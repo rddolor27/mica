@@ -1,4 +1,4 @@
-# Answering a prompt
+# Answering in a chat
 
 The owner writes to you directly. There is no team, no plan and no task list. Your answer is the only thing that they read.
 

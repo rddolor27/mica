@@ -1,6 +1,6 @@
 import type { AgentId } from './agents.ts';
 import type { Usage } from './events.ts';
-import { type GoalView, isPrompt } from './goalView.ts';
+import { type GoalView, isChat } from './goalView.ts';
 
 export type TokenCount = Usage & { answerCount: number; uncountedCount: number; costUsd: number };
 
@@ -10,7 +10,7 @@ export type TokenRecord = TokenEntry & {
   goalId: string;
   goalTitle: string;
   project: string;
-  isPrompt: boolean;
+  isChat: boolean;
 };
 
 const NO_TOKENS: TokenCount = {
@@ -49,7 +49,7 @@ export function listTokenRecords(goals: GoalView[]): TokenRecord[] {
       goalId: goal.id,
       goalTitle: goal.title,
       project: goal.project,
-      isPrompt: isPrompt(goal),
+      isChat: isChat(goal),
     })),
   );
 }

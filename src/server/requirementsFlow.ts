@@ -24,12 +24,12 @@ import {
   findOpenApproval,
   findOpenCorrection,
   type GoalView,
-  isPrompt,
+  isChat,
   type OpenRun,
   type SoloWork,
 } from '../shared/goalView.ts';
 import { findFileChange, findUndoProblem } from '../shared/fileUndo.ts';
-import { MAX_PROJECT_NAME_LENGTH, PROMPT_PROJECT, WEB_PROJECT } from '../shared/projects.ts';
+import { CHAT_PROJECT, MAX_PROJECT_NAME_LENGTH, WEB_PROJECT } from '../shared/projects.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
 import {
   countAgentsNeeded,
@@ -71,7 +71,7 @@ const CALL_ENDINGS: HarnessEvent['type'][] = [
   'run.ended',
 ];
 
-const MISSING_PROMPT_MODEL_TEXT = 'This model is not in the list anymore. Choose another one.';
+const MISSING_CHAT_MODEL_TEXT = 'This model is not in the list anymore. Choose another one.';
 
 export type CommandResult = { ok: true } | { ok: false; message: string };
 
@@ -156,23 +156,23 @@ export class RequirementsFlow {
     return { ok: true, goalId };
   }
 
-  startPrompt(text: string, modelId: string): { ok: true; goalId: string } | Refusal {
-    if (!this.#modelChooser.hasModel(modelId)) return refuse(MISSING_PROMPT_MODEL_TEXT);
+  startChat(text: string, modelId: string): { ok: true; goalId: string } | Refusal {
+    if (!this.#modelChooser.hasModel(modelId)) return refuse(MISSING_CHAT_MODEL_TEXT);
     const goalId = randomUUID();
     this.#recordOwnerStep(goalId, {
       type: 'goal.created',
-      data: { text, project: PROMPT_PROJECT, promptModelId: modelId },
+      data: { text, project: CHAT_PROJECT, chatModelId: modelId },
     });
     this.#letTeamWork(goalId);
     return { ok: true, goalId };
   }
 
-  choosePromptModel(goalId: string, modelId: string): CommandResult {
+  chooseChatModel(goalId: string, modelId: string): CommandResult {
     const goal = this.#goals.get(goalId);
-    if (!goal || !isPrompt(goal)) return reject('Only a prompt has a model of its own.');
+    if (!goal || !isChat(goal)) return reject('Only a chat has a model of its own.');
     if (goal.stage === 'working') return reject('The model is still answering. Press Stop first.');
-    if (!this.#modelChooser.hasModel(modelId)) return reject(MISSING_PROMPT_MODEL_TEXT);
-    this.#recordOwnerStep(goalId, { type: 'promptModel.chosen', data: { modelId } });
+    if (!this.#modelChooser.hasModel(modelId)) return reject(MISSING_CHAT_MODEL_TEXT);
+    this.#recordOwnerStep(goalId, { type: 'chatModel.chosen', data: { modelId } });
     return { ok: true };
   }
 
@@ -488,15 +488,15 @@ export class RequirementsFlow {
           message: `${step.planTaskId} is for ${nameRole(roleId)}, and that agent is not on the team of this project anymore. Create it again in Settings, then press Continue.`,
         };
       }
-      const promptModelId = goal.soloWork?.promptModelId;
-      const chosen = promptModelId
-        ? this.#modelChooser.findModelIfListed(promptModelId)
+      const chatModelId = goal.soloWork?.chatModelId;
+      const chosen = chatModelId
+        ? this.#modelChooser.findModelIfListed(chatModelId)
         : this.#modelChooser.findRoleModel(role);
       if (!chosen) {
         return {
           reason: 'modelError',
-          message: promptModelId
-            ? MISSING_PROMPT_MODEL_TEXT
+          message: chatModelId
+            ? MISSING_CHAT_MODEL_TEXT
             : `${role.title} has no model. Choose one in Settings.`,
         };
       }
@@ -594,7 +594,7 @@ export class RequirementsFlow {
     const canSearch = role.maxWebSearches > 0 && canSearchWeb(chosen);
     return {
       ...this.#createRunRecord(goalId, openRun),
-      ...(openRun.taskKind === 'answerPrompt' && { agentName: chosen.model.label }),
+      ...(openRun.taskKind === 'answerInChat' && { agentName: chosen.model.label }),
       ...chosen,
       role,
       tools: createTools(

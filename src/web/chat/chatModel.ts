@@ -7,13 +7,13 @@ let leadModelId = '';
 let select: HTMLSelectElement | null = null;
 let wantedModelId: string | null = null;
 
-export function showPromptModels(info: SettingsInfo): void {
+export function showChatModels(info: SettingsInfo): void {
   providers = info.providers;
   leadModelId = info.roles.find(({ id }) => id === 'orchestrator')?.modelId ?? '';
   showChoices(select?.value || wantedModelId);
 }
 
-export function createPromptModelField(firstModelId: string | null): HTMLElement {
+export function createChatModelField(firstModelId: string | null): HTMLElement {
   wantedModelId = firstModelId;
   select = createElement(
     'select',
@@ -24,7 +24,7 @@ export function createPromptModelField(firstModelId: string | null): HTMLElement
   return createElement('div', { className: 'model-field' }, select);
 }
 
-export function readPromptModelId(): string {
+export function readChatModelId(): string {
   return select?.value ?? '';
 }
 

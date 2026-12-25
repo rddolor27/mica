@@ -187,7 +187,7 @@ function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {
 }
 
 function answerFromTemplate(request: ModelRequest): ModelReply {
-  if (request.tools.length === 0) return answerPrompt(request);
+  if (request.tools.length === 0) return answerInChat(request);
   if (offers(request, 'open_page')) return workOnWeb(request);
   if (offers(request, 'tell_owner')) return workInFolder(request);
   if (offers(request, 'save_plan')) return callTool('save_plan', makePlan(request));
@@ -213,7 +213,7 @@ function answerFromTemplate(request: ModelRequest): ModelReply {
   );
 }
 
-function answerPrompt({ messages }: ModelRequest): ModelReply {
+function answerInChat({ messages }: ModelRequest): ModelReply {
   const [first] = messages;
   const words = readOwnerWords(messages) || (first?.role === 'user' ? first.text : '');
   return reply({

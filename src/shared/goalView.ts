@@ -133,7 +133,7 @@ export type Spending = Cost & { openCallsMaxCostUsd: number };
 export type SoloWork = {
   taskKind: SoloTaskKind;
   folder: string | null;
-  promptModelId: string | null;
+  chatModelId: string | null;
   unansweredWords: string[];
   openRequest: { callId: string; action: AskedAction } | null;
   mayChangeFiles: boolean;
@@ -597,8 +597,8 @@ function applyGoalChange(
       };
     }
 
-    case 'promptModel.chosen':
-      return changeSoloWork(goal, { promptModelId: event.data.modelId });
+    case 'chatModel.chosen':
+      return changeSoloWork(goal, { chatModelId: event.data.modelId });
 
     case 'run.ended': {
       const run = findRun(goal, event.runId);
@@ -607,18 +607,18 @@ function applyGoalChange(
   }
 }
 
-export function isPrompt({ soloWork }: GoalView): boolean {
-  return soloWork?.taskKind === 'answerPrompt';
+export function isChat({ soloWork }: GoalView): boolean {
+  return soloWork?.taskKind === 'answerInChat';
 }
 
-export function separatePrompts(goals: Iterable<GoalView>): {
+export function separateChats(goals: Iterable<GoalView>): {
   ideas: GoalView[];
-  prompts: GoalView[];
+  chats: GoalView[];
 } {
-  const { ideas = [], prompts = [] } = Object.groupBy(goals, (goal) =>
-    isPrompt(goal) ? 'prompts' : 'ideas',
+  const { ideas = [], chats = [] } = Object.groupBy(goals, (goal) =>
+    isChat(goal) ? 'chats' : 'ideas',
   );
-  return { ideas, prompts };
+  return { ideas, chats };
 }
 
 export function needsOwner(goal: GoalView): boolean {
@@ -755,7 +755,7 @@ function createSoloWork(created: EventDataByType['goal.created']): SoloWork | nu
     taskKind && {
       taskKind,
       folder: created.folder ?? null,
-      promptModelId: created.promptModelId ?? null,
+      chatModelId: created.chatModelId ?? null,
       unansweredWords: [created.text],
       openRequest: null,
       mayChangeFiles: false,
@@ -767,9 +767,9 @@ function createSoloWork(created: EventDataByType['goal.created']): SoloWork | nu
 function findSoloTaskKind({
   folder,
   isOnWeb,
-  promptModelId,
+  chatModelId,
 }: EventDataByType['goal.created']): SoloTaskKind | null {
-  if (promptModelId) return 'answerPrompt';
+  if (chatModelId) return 'answerInChat';
   if (folder) return 'workInFolder';
   return isOnWeb ? 'workOnWeb' : null;
 }

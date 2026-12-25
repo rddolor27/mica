@@ -9,10 +9,10 @@ export const startFolderWork = (text: string, folder: string) =>
 
 export const startWebWork = (text: string) => request<{ goalId: string }>('/api/web-work', { text });
 
-export const startPrompt = (text: string, modelId: string) =>
-  request<{ goalId: string }>('/api/prompts', { text, modelId });
+export const startChat = (text: string, modelId: string) =>
+  request<{ goalId: string }>('/api/chats', { text, modelId });
 
-export const choosePromptModel = (goalId: string, modelId: string) =>
+export const chooseChatModel = (goalId: string, modelId: string) =>
   request(`/api/goals/${goalId}/model`, { modelId });
 
 export const chooseFolder = (startFolder: string) =>

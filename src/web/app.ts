@@ -1,4 +1,4 @@
-import { separatePrompts } from '../shared/goalView.ts';
+import { separateChats } from '../shared/goalView.ts';
 import { groupByProject } from '../shared/projects.ts';
 import { listMembers } from '../shared/teamInfo.ts';
 import { showActionArea } from './actionArea.ts';
@@ -15,9 +15,9 @@ import {
 import { showPagePanel } from './pagePanel.ts';
 import { chooseProject, readChosenProject } from './projectFields.ts';
 import { fetchTeamInfo } from './requests.ts';
-import { openNewPrompt, openWork, readOpenPlace, showSections } from './sections.ts';
+import { openNewChat, openWork, readOpenPlace, showSections } from './sections.ts';
 import { prepareSettings } from './settings/settings.ts';
-import { showGoalList, showPromptList, showTeam } from './sidebar.ts';
+import { showChatList, showGoalList, showTeam } from './sidebar.ts';
 import { listWaitingGoals } from './stages.ts';
 import { prepareStartBackground } from './startBackground.ts';
 import { showStatusLine } from './statusLine/statusLine.ts';
@@ -49,7 +49,7 @@ prepareSettings(async () => {
 }, listProjectNames);
 prepareTalkTabs();
 findElement('new-idea').addEventListener('click', () => startIdea(lastOpenProject));
-findElement('new-prompt').addEventListener('click', startPrompt);
+findElement('new-chat').addEventListener('click', startChat);
 window.addEventListener('hashchange', showEverything);
 followOfficeSetting(teamInfo.showsOffice);
 
@@ -67,14 +67,14 @@ function startIdea(projectName: string | undefined): void {
   document.getElementById('idea')?.focus();
 }
 
-function startPrompt(): void {
-  openNewPrompt();
+function startChat(): void {
+  openNewChat();
   showEverything();
-  document.getElementById('prompt')?.focus();
+  document.getElementById('chat-text')?.focus();
 }
 
 function listProjectNames(): string[] {
-  return groupByProject(separatePrompts(goals.values()).ideas).map(({ name }) => name);
+  return groupByProject(separateChats(goals.values()).ideas).map(({ name }) => name);
 }
 
 function listKnownFolders(): string[] {
@@ -87,15 +87,15 @@ function showEverything(): void {
   const openPlace = readOpenPlace(goals);
   const { goal, workSection, isUsageOpen } = openPlace;
   const oldestFirst = [...goals.values()];
-  const { ideas, prompts } = separatePrompts(oldestFirst);
+  const { ideas, chats } = separateChats(oldestFirst);
   const projects = groupByProject(ideas);
   const waitingCount = listWaitingGoals(oldestFirst).length;
   document.title = waitingCount > 0 ? `(${waitingCount}) Mica` : 'Mica';
   if (goal && workSection === 'harness') lastOpenProject = goal.project;
   showSections(openPlace);
   showGoalList(projects, goal?.id ?? null);
-  showPromptList(prompts, goal?.id ?? null);
-  findElement('fake-notice').hidden = !teamInfo.usesFakeModel || workSection === 'prompt';
+  showChatList(chats, goal?.id ?? null);
+  findElement('fake-notice').hidden = !teamInfo.usesFakeModel || workSection === 'chat';
   showStatusLine(teamInfo.limits, isUsageOpen ? undefined : goal, oldestFirst);
   findElement('panes').inert = isUsageOpen;
   if (isUsageOpen) usagePage.showWorkOf(oldestFirst, teamInfo.modelLabels);
@@ -108,7 +108,7 @@ function showEverything(): void {
     modelLabels: teamInfo.modelLabels,
     projectNames: listProjectNames(),
     knownFolders: listKnownFolders(),
-    lastPromptModelId: prompts.at(-1)?.soloWork?.promptModelId ?? null,
+    lastChatModelId: chats.at(-1)?.soloWork?.chatModelId ?? null,
     openGoal,
     showChosenProject: showEverything,
   });
@@ -120,7 +120,7 @@ function showEverything(): void {
   showOffice({
     teamInfo,
     projects,
-    prompts,
+    chats,
     openGoal: goal,
     openProjectName,
     startIdea,

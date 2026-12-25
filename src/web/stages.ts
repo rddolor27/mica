@@ -4,7 +4,7 @@ import {
   isAtSpendingLimit,
   needsOwner,
   readAgentState,
-  separatePrompts,
+  separateChats,
   type GoalView,
   type Stage,
 } from '../shared/goalView.ts';
@@ -54,10 +54,10 @@ export function countAgentsAtWork(goals: GoalView[]): number {
 }
 
 export function describeWorkers(goals: GoalView[]): string {
-  const { ideas, prompts } = separatePrompts(goals);
+  const { ideas, chats } = separateChats(goals);
   return joinCounts([
     [countAgentsAtWork(ideas), 'agent'],
-    [countAgentsAtWork(prompts), 'prompt'],
+    [countAgentsAtWork(chats), 'chat'],
   ]);
 }
 
@@ -70,10 +70,10 @@ export function listWaitingGoals(goals: GoalView[]): GoalView[] {
 }
 
 export function describeWaiting(waitingGoals: GoalView[]): string {
-  const { ideas, prompts } = separatePrompts(waitingGoals);
+  const { ideas, chats } = separateChats(waitingGoals);
   const names = joinCounts([
     [ideas.length, 'idea'],
-    [prompts.length, 'prompt'],
+    [chats.length, 'chat'],
   ]);
   return `${names} ${waitingGoals.length === 1 ? 'needs' : 'need'} you`;
 }

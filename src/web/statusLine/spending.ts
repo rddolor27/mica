@@ -4,7 +4,7 @@ import {
   findLocalDay,
   formatUsd,
   type GoalView,
-  isPrompt,
+  isChat,
   type Spending,
 } from '../../shared/goalView.ts';
 import type { SpendingLimits } from '../../shared/settings.ts';
@@ -29,7 +29,7 @@ export function showSpending(
   const goalSpending = goal && findGoalSpending(goal);
   ideaRow.element.hidden = !goalSpending;
   if (goalSpending) {
-    ideaRow.show(isPrompt(goal) ? 'This prompt' : 'This idea', goalSpending, limits.perGoalUsd);
+    ideaRow.show(isChat(goal) ? 'This chat' : 'This idea', goalSpending, limits.perGoalUsd);
   }
   todayRow.show('Today', daySpending, limits.perDayUsd);
   const noteText = describeUnconfirmed(goalSpending ? [goalSpending, daySpending] : [daySpending]);

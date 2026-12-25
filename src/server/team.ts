@@ -142,7 +142,7 @@ export function loadTeamFiles(folder: string): TeamFiles {
     soloRoles: {
       workInFolder: loadSoloRole(folder, roles, 'folder-work'),
       workOnWeb: loadSoloRole(folder, roles, 'web-work'),
-      answerPrompt: loadSoloRole(folder, roles, 'prompt'),
+      answerInChat: loadSoloRole(folder, roles, 'chat'),
     },
   };
 }

@@ -7,7 +7,7 @@ import {
   findOpenCorrection,
   hasStoppedByItself,
   isAtSpendingLimit,
-  isPrompt,
+  isChat,
   readAgentState,
   type GoalView,
 } from '../shared/goalView.ts';
@@ -17,15 +17,15 @@ import {
   answerApproval,
   answerPermission,
   answerQuestions,
-  choosePromptModel,
+  chooseChatModel,
   createGoal,
   deliverOwnerTask,
   leaveTaskOut,
   resumeGoal,
   sendMessage,
+  startChat,
   startFolderWork,
   startPlan,
-  startPrompt,
   startWebWork,
   startWork,
   stopGoal,
@@ -36,7 +36,7 @@ import { forgetSentDraft, keepDraft, restoreDraft } from './drafts.ts';
 import { createActionView } from './folderWork/actionView.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
 import { createProjectFields, readChosenProject } from './projectFields.ts';
-import { createPromptModelField, readPromptModelId } from './promptWork/promptModel.ts';
+import { createChatModelField, readChatModelId } from './chat/chatModel.ts';
 import type { WorkSection } from './sections.ts';
 import { openDocuments } from './talkTabs.ts';
 import {
@@ -61,7 +61,7 @@ export type ActionAreaParts = {
   modelLabels: Record<string, string>;
   projectNames: string[];
   knownFolders: string[];
-  lastPromptModelId: string | null;
+  lastChatModelId: string | null;
   openGoal(goalId: string): void;
   showChosenProject(): void;
 };
@@ -156,42 +156,42 @@ function createActions(goal: GoalView, members: TeamMember[]): HTMLElement[] {
 }
 
 function createStartForm(parts: ActionAreaParts): HTMLElement {
-  return parts.workSection === 'prompt' ? createNewPromptForm(parts) : createNewIdeaForm(parts);
+  return parts.workSection === 'chat' ? createNewChatForm(parts) : createNewIdeaForm(parts);
 }
 
-function createNewPromptForm({ lastPromptModelId, openGoal }: ActionAreaParts): HTMLElement {
+function createNewChatForm({ lastChatModelId, openGoal }: ActionAreaParts): HTMLElement {
   const input = createElement('textarea', {
-    id: 'prompt',
+    id: 'chat-text',
     rows: 3,
     required: true,
     placeholder: 'For example: Explain what a token is, in three sentences',
   });
   return createForm(
     async () => {
-      if (input.value.trim() === '') return { ok: false, message: 'Write your prompt first.' };
-      const modelId = readPromptModelId();
+      if (input.value.trim() === '') return { ok: false, message: 'Write your message first.' };
+      const modelId = readChatModelId();
       if (modelId === '') return { ok: false, message: 'Choose a model first.' };
-      const reply = await startPrompt(input.value, modelId);
+      const reply = await startChat(input.value, modelId);
       if (reply.ok) openGoal(reply.value.goalId);
       return reply;
     },
-    createElement('label', { htmlFor: 'prompt', textContent: 'What do you want to ask?' }),
+    createElement('label', { htmlFor: 'chat-text', textContent: 'What do you want to ask?' }),
     createElement('p', {
       className: 'quiet start-note',
       textContent: 'Only you and one model. No team, no files and no approvals.',
     }),
-    createComposer(input, createPromptModelField(lastPromptModelId), createSubmitButton('Send')),
+    createComposer(input, createChatModelField(lastChatModelId), createSubmitButton('Send')),
   );
 }
 
-function createPromptModelChooser({ id, soloWork }: GoalView): HTMLElement {
-  const field = createPromptModelField(soloWork?.promptModelId ?? null);
+function createChatModelChooser({ id, soloWork }: GoalView): HTMLElement {
+  const field = createChatModelField(soloWork?.chatModelId ?? null);
   field.addEventListener('change', async () => {
     const form = field.closest('form');
     if (!form) return;
     const buttons = [...form.querySelectorAll('button')];
     for (const button of buttons) button.disabled = true;
-    const reply = await choosePromptModel(id, readPromptModelId());
+    const reply = await chooseChatModel(id, readChatModelId());
     for (const button of buttons) button.disabled = false;
     showFormProblem(form, reply.ok ? '' : reply.message);
   });
@@ -299,13 +299,13 @@ function createMessageForm(goal: GoalView): HTMLElement {
     rows: 2,
     required: true,
     ariaLabel: 'Your next message',
-    placeholder: isPrompt(goal) ? 'Ask more' : 'Write back, or say what to do next',
+    placeholder: isChat(goal) ? 'Ask more' : 'Write back, or say what to do next',
   });
   return createForm(
     () => sendMessage(goal.id, message.value),
     createComposer(
       message,
-      isPrompt(goal) && createPromptModelChooser(goal),
+      isChat(goal) && createChatModelChooser(goal),
       createSubmitButton('Send'),
     ),
   );
@@ -532,7 +532,7 @@ function createPausedBar(goal: GoalView): HTMLElement {
       createSubmitButton('Continue'),
     ),
     goal.soloWork !== null &&
-      createComposer(message, isPrompt(goal) && createPromptModelChooser(goal)),
+      createComposer(message, isChat(goal) && createChatModelChooser(goal)),
     findOpenCorrection(goal) !== null &&
       createButtonRow(
         createCommandButton('Go back without your last change', () => withdrawCorrection(goal.id)),
@@ -550,7 +550,7 @@ function describePause(goal: GoalView): string {
   if (isAtSpendingLimit(goal)) {
     return 'The work stopped at a spending limit. What was finished is saved.';
   }
-  if (isPrompt(goal)) {
+  if (isChat(goal)) {
     return hasStoppedByItself(goal)
       ? 'There is no answer because of a problem. Press Continue to try again, or choose another model first.'
       : 'The answer was stopped. Press Continue to try again.';
@@ -656,7 +656,7 @@ function describeWork(goal: GoalView, modelLabels: Record<string, string>): stri
   if (goal.openRuns.length === 0) return 'Passing the work on';
   return goal.openRuns
     .map(({ agentId, modelId }) => {
-      const worker = isPrompt(goal) ? (modelLabels[modelId] ?? modelId) : nameAgent(agentId);
+      const worker = isChat(goal) ? (modelLabels[modelId] ?? modelId) : nameAgent(agentId);
       return `${worker}: ${readAgentState(goal, agentId).detail}`;
     })
     .join(' \u00b7 ');

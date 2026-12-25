@@ -33,7 +33,7 @@ export const TOOL_NAMES: Record<TaskKind, string[]> = {
     'fill_in',
     'tell_owner',
   ],
-  answerPrompt: [],
+  answerInChat: [],
 };
 
 type PageTaskKind = 'understand' | 'write' | 'fix' | 'revise' | 'check' | 'plan';

@@ -1,4 +1,4 @@
-import { separatePrompts } from '../shared/goalView.ts';
+import { separateChats } from '../shared/goalView.ts';
 import { groupByProject } from '../shared/projects.ts';
 import { findElement } from './dom.ts';
 import { followGoals } from './goalFeed.ts';
@@ -31,7 +31,7 @@ function showConnection(isConnectedNow: boolean): void {
 }
 
 function showPage(): void {
-  const { ideas, prompts } = separatePrompts(goals.values());
+  const { ideas, chats } = separateChats(goals.values());
   const chosenGoal = goals.get(location.hash.slice(1));
   const openGoal = chosenGoal ?? goals.get(openGoalId) ?? ideas.at(-1);
   openGoalId = openGoal?.id ?? '';
@@ -43,7 +43,7 @@ function showPage(): void {
   showOffice({
     teamInfo,
     projects: groupByProject(ideas),
-    prompts,
+    chats,
     openGoal,
     openProjectName: openGoal?.project ?? 'New project',
     startsInBuilding: chosenGoal !== undefined,
@@ -70,7 +70,7 @@ function findNews(): News {
       text: 'The office is off. Turn it on in the Settings of Mica, then come back here.',
     };
   }
-  const { ideas } = separatePrompts(goals.values());
+  const { ideas } = separateChats(goals.values());
   if (ideas.length === 0) {
     return { urgency: 'quiet', text: 'There are no ideas yet. Start one in Mica.' };
   }

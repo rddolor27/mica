@@ -246,7 +246,7 @@ const permissionSchema: ObjectSchema = {
   additionalProperties: false,
 };
 
-const promptSchema: ObjectSchema = {
+const chatSchema: ObjectSchema = {
   type: 'object',
   properties: {
     text: { ...ownerText, minLength: 1 },
@@ -418,12 +418,12 @@ function createAppCommands({
       },
     ],
     [
-      '/api/prompts',
+      '/api/chats',
       {
-        schema: promptSchema,
+        schema: chatSchema,
         run(body) {
           const { text, modelId } = body as { text: string; modelId: string };
-          const started = flow.startPrompt(text.trim(), modelId);
+          const started = flow.startChat(text.trim(), modelId);
           return started.ok
             ? { status: 201, body: { goalId: started.goalId } }
             : { status: 409, body: { message: started.message } };
@@ -539,7 +539,7 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
         schema: modelChoiceSchema,
         run(goalId, body) {
           const { modelId } = body as { modelId: string };
-          return flow.choosePromptModel(goalId, modelId);
+          return flow.chooseChatModel(goalId, modelId);
         },
       },
     ],

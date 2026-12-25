@@ -1,7 +1,7 @@
 import { type AgentId, describeAgentCounts, nameAgent } from '../shared/agents.ts';
 import type { Finding, WebFinding } from '../shared/events.ts';
 import { describeAction } from '../shared/askedActions.ts';
-import { type ConversationItem, type GoalView, isPrompt } from '../shared/goalView.ts';
+import { type ConversationItem, type GoalView, isChat } from '../shared/goalView.ts';
 import type { PageChanges } from '../shared/pageChanges.ts';
 import { countOf, createElement, createWebLink, findElement, isInView } from './dom.ts';
 import {
@@ -12,7 +12,7 @@ import {
 import { createUndoableChange, showUndoButtons } from './folderWork/undoButtons.ts';
 import { createPortrait } from './office/portrait.ts';
 import { createCopyButton, createFindingList } from './pageParts.ts';
-import { createAnswerText } from './promptWork/answerText.ts';
+import { createAnswerText } from './chat/answerText.ts';
 import { describeAllowedWebAction } from './webWork/webActionView.ts';
 
 let shownGoalId: string | null = null;
@@ -35,7 +35,7 @@ export function showConversation(
     const newItems = goal.conversation.slice(shownCount);
     container.append(
       ...newItems.map((item) =>
-        item.kind === 'ownerTold' && isPrompt(goal)
+        item.kind === 'ownerTold' && isChat(goal)
           ? createModelAnswer(item)
           : createConversationItem(goal.id, item),
       ),

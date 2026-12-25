@@ -20,7 +20,7 @@ export type TaskKind =
   | 'checkDocument'
   | SoloTaskKind;
 
-export type SoloTaskKind = 'workInFolder' | 'workOnWeb' | 'answerPrompt';
+export type SoloTaskKind = 'workInFolder' | 'workOnWeb' | 'answerInChat';
 
 export type ApprovalSubject = 'requirements' | 'plan' | 'document' | 'result';
 
@@ -155,7 +155,7 @@ export type EventDataByType = {
     project?: string;
     folder?: string;
     isOnWeb?: boolean;
-    promptModelId?: string;
+    chatModelId?: string;
   };
   'goal.paused': { reason: RunEndReason; message: string };
   'task.assigned': {
@@ -235,7 +235,7 @@ export type EventDataByType = {
   'command.finished': FinishedCommand;
   'owner.told': { text: string; workGoesOn: boolean };
   'owner.wrote': { text: string };
-  'promptModel.chosen': { modelId: string };
+  'chatModel.chosen': { modelId: string };
   'run.ended': { reason: RunEndReason; message: string };
 };
 
