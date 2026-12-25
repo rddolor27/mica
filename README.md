@@ -246,7 +246,7 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 
 ## Open source
 
-Mica is open source, and it is not made to earn money. It uses the work of many other people. Here is all of it, checked on 25 December 2026. The licence texts of the parts inside Mica are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). An installed Mica also has the texts of Node.js, Rust and all Rust packages, in its folder `licences`. All names and logos belong to their owners, who did not make or approve Mica.
+Mica is open source under the [MIT licence](LICENSE), and it is not made to earn money. It uses the work of many other people. Here is all of it, checked on 25 December 2026. The licence texts of the parts inside Mica are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). An installed Mica also has the texts of Node.js, Rust and all Rust packages, in its folder `licences`. All names and logos belong to their owners, who did not make or approve Mica.
 
 **Inside Mica**
 

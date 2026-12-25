@@ -36,6 +36,7 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 22 | NOCA, the open computer agent from NVIDIA, is part of Mica by default | Who installs Mica gets NOCA too. How it works in Mica is proposed, not decided. See `.claude/docs/requirements/noca.md` |
 | 23 | Mica tracks the tokens that the agents use, and can summarize them | The office map also gets a view like a warehouse, where the tokens are a data center. See `.claude/docs/requirements/token-usage.md` |
 | 24 | Mica has a section for the harness and a section for only a prompt. AI usage is a page of its own | How the prompt section works is assumed until the owner confirms it. See `.claude/docs/requirements/prompt-section.md` |
+| 25 | Mica has the MIT licence | Everyone may use, change and share it. Parts from other projects keep their own licence |
 
 ## The first job: idea to requirements
 
@@ -63,4 +64,3 @@ It needs three roles: orchestrator, business analyst and QA. The orchestrator pa
 |---|---|---|
 | 1 | What are the spending limits per day and per goal? | The app uses $2 for one goal and $5 for one day until the owner chooses. Both can be changed in Settings |
 | 2 | Which provider gets the first API key? The owner has none yet | Claude, OpenAI, Gemini and DeepSeek are built, but none was used with a real key. The first key decides which one we check first |
-| 3 | Which licence does Mica get? MIT is suggested | Without a licence file, nobody else may legally use or change the code, even when they can read it |
