@@ -76,8 +76,15 @@
           <nav id="chat-list-part" aria-label="Your chats" hidden>
             <button type="button" class="button new-work" id="new-chat">New chat</button>
             <h2>Chats</h2>
+            <input
+              type="search"
+              id="chat-search"
+              placeholder="Search your chats"
+              aria-label="Search your chats"
+              hidden
+            />
             <ul class="goal-list" id="chat-list"></ul>
-            <p class="quiet">Your chats will be here.</p>
+            <p class="quiet" id="chat-list-note" role="status"></p>
           </nav>
           <section aria-labelledby="team-heading" class="team" id="team-part">
             <div class="team-bar">
@@ -126,6 +133,7 @@
             ></section>
             <div class="conversation" id="conversation" role="log" aria-label="Conversation"></div>
             <div class="action-area" id="action-area" tabindex="-1"></div>
+            <div class="action-area" id="chat-area" hidden></div>
           </div>
         </main>
         <section class="office" id="office" aria-label="Office" hidden>

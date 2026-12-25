@@ -7,7 +7,6 @@ import { describeStage, findActivityUrgency, findUrgency } from './stages.ts';
 
 const closedProjects = new Set<string>();
 let shownListKey = '';
-let shownChatKey = '';
 
 export function showGoalList(projects: Project[], selectedId: string | null): void {
   const key = JSON.stringify([
@@ -22,20 +21,6 @@ export function showGoalList(projects: Project[], selectedId: string | null): vo
     ...projects.toReversed().map((project) =>
       createElement('li', {}, createProjectFolder(project, selectedId)),
     ),
-  );
-}
-
-export function showChatList(chatsOldestFirst: GoalView[], selectedId: string | null): void {
-  const key = JSON.stringify([
-    selectedId,
-    ...chatsOldestFirst.map((chat) => [chat.id, chat.title, describeStage(chat)]),
-  ]);
-  if (key === shownChatKey) return;
-  shownChatKey = key;
-  findElement('chat-list').replaceChildren(
-    ...chatsOldestFirst
-      .map((chat) => createGoalItem(chat, chat.id === selectedId))
-      .toReversed(),
   );
 }
 

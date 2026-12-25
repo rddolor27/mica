@@ -24,6 +24,8 @@ function describeStep(item: ConversationItem): string | null {
       return `The owner: ${item.text}`;
     case 'ownerTold':
       return `You said: ${item.text}`;
+    case 'answerCutOff':
+      return `You started to say this, but it was cut off: ${item.text}`;
     case 'folderLooked':
       return describeLook(item);
     case 'fileChanged':

@@ -22,7 +22,7 @@ export type Grouping = {
   label: string;
   findId(record: TokenRecord): string;
   findName(record: TokenRecord, modelLabels: ModelLabels): string;
-  findProject?(record: TokenRecord): string;
+  findProject?(record: TokenRecord): string | null;
 };
 
 export const BY_MODEL: Grouping = {
@@ -39,9 +39,9 @@ export const BY_AGENT: Grouping = {
 
 export const BY_IDEA: Grouping = {
   label: 'By idea or chat',
-  findId: ({ goalId }) => goalId,
-  findName: ({ goalTitle }) => goalTitle,
-  findProject: ({ project }) => project,
+  findId: ({ goalId, isDeleted }) => (isDeleted ? 'deleted' : goalId),
+  findName: ({ goalTitle, isDeleted }) => (isDeleted ? 'Your deleted chats' : goalTitle),
+  findProject: ({ project, isDeleted }) => (isDeleted ? null : project),
 };
 
 export const GROUPINGS = [BY_MODEL, BY_AGENT, BY_IDEA];

@@ -114,18 +114,17 @@ export function findLimitProblem(
       reason: 'goalBudget',
       limitUsd: limits.perGoalUsd,
       spending: goalSpending,
-      limitedTo: 'one idea',
-      spender: 'This idea has',
-      advice: 'To go on, raise the limit in Settings and press Continue.',
+      limitedTo: 'one idea or chat',
+      spender: 'So far this one has',
+      advice: 'To go on, raise the limit in Settings first.',
     },
     {
       reason: 'dayBudget',
       limitUsd: limits.perDayUsd,
       spending: daySpending,
       limitedTo: 'one day',
-      spender: 'Today, all ideas together have',
-      advice:
-        'To go on, raise the limit in Settings and press Continue, or press Continue tomorrow.',
+      spender: 'Today, all ideas and chats together have',
+      advice: 'To go on, raise the limit in Settings first, or wait until tomorrow.',
     },
   ];
   const isPassed = ({ limitUsd, spending }: CheckedLimit, openCallsMaxCostUsd: number) =>

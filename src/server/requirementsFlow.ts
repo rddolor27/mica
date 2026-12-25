@@ -54,6 +54,7 @@ import { readFolderNotes } from './folderWork/folderNotes.ts';
 import { createFolderTools } from './folderWork/folderTools.ts';
 import { undoChange } from './folderWork/undoChange.ts';
 import { findWorkFolder, refuse, type Refusal } from './folderWork/workFolder.ts';
+import type { LiveAnswers } from './liveAnswers.ts';
 import { doesOneJobAtATime, type ChosenModel, type ModelChooser } from './modelChooser.ts';
 import { buildTaskMessage } from './taskMessage.ts';
 import type { LoadedRole, Team } from './team.ts';
@@ -72,6 +73,8 @@ const CALL_ENDINGS: HarnessEvent['type'][] = [
 ];
 
 const MISSING_CHAT_MODEL_TEXT = 'This model is not in the list anymore. Choose another one.';
+const MISSING_CHAT_TEXT = 'This chat is not there anymore.';
+const STILL_ANSWERING_TEXT = 'The model is still answering. Press Stop first.';
 
 export type CommandResult = { ok: true } | { ok: false; message: string };
 
@@ -88,6 +91,7 @@ export class RequirementsFlow {
   readonly #readLimits: () => SpendingLimits;
   readonly #searchInstructions: string;
   readonly #webWork: WebWork;
+  readonly #liveAnswers: LiveAnswers;
   readonly #goals = new Map<string, GoalView>();
   readonly #stopControls = new Map<string, AbortController>();
 
@@ -98,6 +102,7 @@ export class RequirementsFlow {
     readLimits: () => SpendingLimits,
     searchInstructions: string,
     webWork: WebWork,
+    liveAnswers: LiveAnswers,
   ) {
     this.#log = log;
     this.#team = team;
@@ -105,6 +110,7 @@ export class RequirementsFlow {
     this.#readLimits = readLimits;
     this.#searchInstructions = searchInstructions;
     this.#webWork = webWork;
+    this.#liveAnswers = liveAnswers;
     log.subscribe((event) => {
       this.#goals.set(event.goalId, applyEvent(this.#goals.get(event.goalId), event));
     });
@@ -168,16 +174,40 @@ export class RequirementsFlow {
   }
 
   chooseChatModel(goalId: string, modelId: string): CommandResult {
-    const goal = this.#goals.get(goalId);
-    if (!goal || !isChat(goal)) return reject('Only a chat has a model of its own.');
-    if (goal.stage === 'working') return reject('The model is still answering. Press Stop first.');
+    const chat = this.#findChat(goalId);
+    if (!chat) return reject(MISSING_CHAT_TEXT);
+    if (chat.stage === 'working') return reject(STILL_ANSWERING_TEXT);
     if (!this.#modelChooser.hasModel(modelId)) return reject(MISSING_CHAT_MODEL_TEXT);
     this.#recordOwnerStep(goalId, { type: 'chatModel.chosen', data: { modelId } });
     return { ok: true };
   }
 
+  renameChat(goalId: string, typedTitle: string): CommandResult {
+    if (!this.#findChat(goalId)) return reject(MISSING_CHAT_TEXT);
+    const title = typedTitle.trim();
+    if (title === '') return reject('Give the chat a name.');
+    this.#recordOwnerStep(goalId, { type: 'chat.renamed', data: { title } });
+    return { ok: true };
+  }
+
+  deleteChat(goalId: string): CommandResult {
+    const chat = this.#findChat(goalId);
+    if (!chat) return reject(MISSING_CHAT_TEXT);
+    if (this.#stopControls.has(goalId)) return reject(STILL_ANSWERING_TEXT);
+    const { soloWork, costByDay, tokenEntries } = chat;
+    this.#log.deleteGoal({
+      type: 'chat.deleted',
+      goalId,
+      runId: null,
+      roleId: null,
+      data: { chatModelId: soloWork?.chatModelId ?? '', costByDay, tokenEntries },
+    });
+    return { ok: true };
+  }
+
   sendMessage(goalId: string, text: string): CommandResult {
     const goal = this.#goals.get(goalId);
+    if (goal?.isDeleted) return reject(MISSING_CHAT_TEXT);
     if (!goal?.soloWork) return reject('Only an agent that works alone takes messages.');
     if (goal.stage !== 'answered' && goal.stage !== 'paused') {
       return reject('The agent is still working. Press Stop first.');
@@ -592,9 +622,10 @@ export class RequirementsFlow {
   ): AgentRun {
     const toolNames = TOOL_NAMES[openRun.taskKind];
     const canSearch = role.maxWebSearches > 0 && canSearchWeb(chosen);
+    const isInChat = openRun.taskKind === 'answerInChat';
     return {
       ...this.#createRunRecord(goalId, openRun),
-      ...(openRun.taskKind === 'answerInChat' && { agentName: chosen.model.label }),
+      ...(isInChat && { agentName: chosen.model.label }),
       ...chosen,
       role,
       tools: createTools(
@@ -606,6 +637,7 @@ export class RequirementsFlow {
       searchInstructions: this.#searchInstructions,
       planTaskId: openRun.planTaskId,
       acceptsPlainAnswer: soloWork !== null,
+      showAnswerSoFar: isInChat ? (text) => this.#liveAnswers.show(goalId, text) : null,
       readGoal: () => this.#readGoal(goalId),
       findLimitProblem: (maxCostUsd) =>
         findLimitProblem(
@@ -660,6 +692,11 @@ export class RequirementsFlow {
 
   #recordOrchestratorStep(goalId: string, event: RunEvent): void {
     this.#log.append({ ...event, goalId, runId: null, roleId: 'orchestrator' });
+  }
+
+  #findChat(goalId: string): GoalView | undefined {
+    const goal = this.#goals.get(goalId);
+    return goal && isChat(goal) && !goal.isDeleted ? goal : undefined;
   }
 
   #readGoal(goalId: string): GoalView {

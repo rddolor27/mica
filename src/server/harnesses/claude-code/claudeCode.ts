@@ -67,6 +67,7 @@ export const claudeCode: HarnessConnection = {
   readSignIn,
   describeTurn,
   readReply,
+  readAnswerPiece,
   modelList: {
     request: { arguments: ['--version'], input: '' },
     readModels: listModelVersions,
@@ -105,13 +106,20 @@ function readSignIn({ output }: ProgramResult): SignIn {
   return status.authMethod === 'claude.ai' ? 'withPlan' : 'paidPerUse';
 }
 
-function describeTurn({ model, instructions, messages, tools }: ModelRequest): ProgramRequest {
+function describeTurn({
+  model,
+  instructions,
+  messages,
+  tools,
+  showAnswerSoFar,
+}: ModelRequest): ProgramRequest {
   const answerForm = { ...createAnswerForm(tools), ...ONE_FIELD };
   return {
     arguments: [
       ...describeCall(model.providerModelId, EFFORT),
       '--tools',
       '',
+      ...(showAnswerSoFar ? ['--include-partial-messages'] : []),
       ...(tools.length > 0 ? ['--json-schema', JSON.stringify(answerForm)] : []),
     ],
     input: [writeConversation(messages), ...(tools.length > 0 ? [WAY_TO_ANSWER] : [])].join('\n\n'),
@@ -165,6 +173,13 @@ function readReply(result: ProgramResult, facts: HarnessFacts): ModelReply {
     endState: turn.stop_reason === 'refusal' ? 'refused' : endState,
     usage,
   };
+}
+
+function readAnswerPiece(line: string): string {
+  const message = parseJson(line);
+  const event = isRecord(message) && message.type === 'stream_event' ? message.event : null;
+  const delta = isRecord(event) ? event.delta : null;
+  return isRecord(delta) && typeof delta.text === 'string' ? delta.text : '';
 }
 
 function readSearchReply(result: ProgramResult, facts: HarnessFacts): WebSearchReply {

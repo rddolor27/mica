@@ -30,6 +30,7 @@ export class EventLog {
       PRAGMA locking_mode = EXCLUSIVE;
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
+      PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS events (
         seq INTEGER PRIMARY KEY AUTOINCREMENT,
         id TEXT NOT NULL UNIQUE,
@@ -46,6 +47,31 @@ export class EventLog {
   }
 
   append(event: NewEvent): HarnessEvent {
+    const saved = this.#save(event);
+    this.#tellListeners(saved);
+    return saved;
+  }
+
+  deleteGoal(lastEvent: NewEvent): void {
+    this.#database.exec('BEGIN IMMEDIATE');
+    let saved: HarnessEvent;
+    try {
+      this.#database.prepare('DELETE FROM events WHERE goal_id = ?').run(lastEvent.goalId);
+      saved = this.#save(lastEvent);
+      this.#database.exec('COMMIT');
+    } catch (error) {
+      this.#database.exec('ROLLBACK');
+      throw error;
+    }
+    this.#database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    this.#tellListeners(saved);
+  }
+
+  #tellListeners(event: HarnessEvent): void {
+    for (const listener of this.#listeners) listener(event);
+  }
+
+  #save(event: NewEvent): HarnessEvent {
     const data = redactSecrets(JSON.stringify(event.data));
     const stamp = { id: randomUUID(), time: new Date().toISOString(), formVersion: 1 as const };
     const { lastInsertRowid } = this.#database
@@ -63,14 +89,12 @@ export class EventLog {
         event.type,
         data,
       );
-    const saved = {
+    return {
       ...event,
       ...stamp,
       data: JSON.parse(data),
       seq: Number(lastInsertRowid),
     } as HarnessEvent;
-    for (const listener of this.#listeners) listener(saved);
-    return saved;
   }
 
   readAfter(seq: number): HarnessEvent[] {

@@ -10,6 +10,7 @@ import { FolderPicker } from './folderWork/folderPicker.ts';
 import { loadHarnesses } from './harnesses/harnessCatalogue.ts';
 import { HarnessDetector } from './harnesses/harnessDetector.ts';
 import { PlanLimitBook } from './harnesses/planLimitBook.ts';
+import { LiveAnswers } from './liveAnswers.ts';
 import { LogoShelf } from './logoShelf.ts';
 import { loadModelCatalogue } from './modelCatalogue.ts';
 import { ModelChooser } from './modelChooser.ts';
@@ -82,6 +83,7 @@ export async function startServer(): Promise<RunningServer> {
   const log = startOrExplain(() => new EventLog(databasePath), explainSavedWork);
   const webKit = new NocaKit(join(dataFolder, 'tools'));
   const webBrowser = new WebBrowser(webKit, join(dataFolder, 'web-sessions'));
+  const liveAnswers = new LiveAnswers();
   const flow = new RequirementsFlow(
     log,
     team,
@@ -89,14 +91,17 @@ export async function startServer(): Promise<RunningServer> {
     () => settings.read().limits,
     searchInstructions,
     { browser: webBrowser, tools: createWebTools(webBrowser, port) },
+    liveAnswers,
   );
   log.subscribe((event) => webBrowser.followWork(event));
+  log.subscribe((event) => liveAnswers.followWork(event));
   startOrExplain(() => flow.loadSavedGoals(), explainSavedWork);
 
   const server = createWebServer({
     sourceFolder: join(projectFolder, 'src'),
     port,
     log,
+    liveAnswers,
     flow,
     modelChooser,
     engineDetector,

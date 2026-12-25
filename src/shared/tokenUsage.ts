@@ -11,6 +11,7 @@ export type TokenRecord = TokenEntry & {
   goalTitle: string;
   project: string;
   isChat: boolean;
+  isDeleted: boolean;
 };
 
 const NO_TOKENS: TokenCount = {
@@ -50,6 +51,7 @@ export function listTokenRecords(goals: GoalView[]): TokenRecord[] {
       goalTitle: goal.title,
       project: goal.project,
       isChat: isChat(goal),
+      isDeleted: goal.isDeleted,
     })),
   );
 }

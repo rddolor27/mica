@@ -52,6 +52,7 @@ export type AgentRun = RunRecord & {
   searchInstructions: string;
   planTaskId: string | null;
   acceptsPlainAnswer: boolean;
+  showAnswerSoFar: ((text: string) => void) | null;
   readGoal(): GoalView;
   findLimitProblem(maxCostUsd: number): LimitProblem | null;
   isComputerBusy(): boolean;
@@ -173,12 +174,21 @@ async function requestModelTurn(
         ? { type: 'engine.starting', data: { engineLabel } }
         : { type: 'engine.started', data: { engineLabel, turn } },
     );
+  let answerSoFar = '';
+  const showAnswerSoFar = (text: string) => {
+    answerSoFar = text;
+    run.showAnswerSoFar?.(text);
+  };
   appendRunEvent(run, { type: 'model.requested', data: { turn, maxCostUsd } });
   try {
-    const reply = await run.provider.requestReply({ ...request, showEngineStart });
+    const reply = await run.provider.requestReply({
+      ...request,
+      showEngineStart,
+      ...(run.showAnswerSoFar && { showAnswerSoFar }),
+    });
     if (!reply.ok) {
       const unconfirmedCostUsd = canFailedCallCost(reply.kind) ? maxCostUsd : 0;
-      recordFailedCall(run, reply.message, unconfirmedCostUsd);
+      recordFailedCall(run, reply.message, unconfirmedCostUsd, answerSoFar);
       return { reason: 'modelError', message: reply.message };
     }
     const { message, endState, usage } = reply;
@@ -187,13 +197,21 @@ async function requestModelTurn(
     return 'answered';
   } catch (error) {
     if (!signal.aborted) throw error;
-    recordFailedCall(run, 'Stopped before the answer came.', maxCostUsd);
+    recordFailedCall(run, 'Stopped before the answer came.', maxCostUsd, answerSoFar);
     return 'answered';
   }
 }
 
-function recordFailedCall(run: AgentRun, message: string, unconfirmedCostUsd: number): void {
-  appendRunEvent(run, { type: 'model.failed', data: { message, unconfirmedCostUsd } });
+function recordFailedCall(
+  run: AgentRun,
+  message: string,
+  unconfirmedCostUsd: number,
+  answerSoFar: string,
+): void {
+  appendRunEvent(run, {
+    type: 'model.failed',
+    data: { message, unconfirmedCostUsd, ...(answerSoFar.trim() !== '' && { answerSoFar }) },
+  });
 }
 
 function findMaxDurationMs(run: AgentRun): number {

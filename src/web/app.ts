@@ -1,7 +1,10 @@
-import { separateChats } from '../shared/goalView.ts';
+import { type GoalView, separateChats } from '../shared/goalView.ts';
 import { groupByProject } from '../shared/projects.ts';
 import { listMembers } from '../shared/teamInfo.ts';
-import { showActionArea } from './actionArea.ts';
+import { hideActionArea, showActionArea } from './actionArea.ts';
+import { createChatForm } from './chat/chatForm.ts';
+import { createChatList } from './chat/chatList.ts';
+import { followTalkEnd } from './chat/talkEnd.ts';
 import { showConversation } from './conversation.ts';
 import { findElement } from './dom.ts';
 import { followGoals } from './goalFeed.ts';
@@ -17,7 +20,7 @@ import { chooseProject, readChosenProject } from './projectFields.ts';
 import { fetchTeamInfo } from './requests.ts';
 import { openNewChat, openWork, readOpenPlace, showSections } from './sections.ts';
 import { prepareSettings } from './settings/settings.ts';
-import { showChatList, showGoalList, showTeam } from './sidebar.ts';
+import { showGoalList, showTeam } from './sidebar.ts';
 import { listWaitingGoals } from './stages.ts';
 import { prepareStartBackground } from './startBackground.ts';
 import { showStatusLine } from './statusLine/statusLine.ts';
@@ -32,13 +35,19 @@ let teamInfo = await fetchTeamInfo();
 let lastOpenProject: string | undefined;
 let hasReadGoals = false;
 const usagePage = createUsagePage(openGoal);
-const goals = followGoals({
+const chatForm = createChatForm(openGoal);
+const chatList = createChatList();
+const { goals, liveAnswers } = followGoals({
   showGoals() {
     hasReadGoals = true;
     showEverything();
   },
   showConnection(isConnected) {
     findElement('connection-notice').hidden = isConnected;
+  },
+  showLiveAnswer(goalId) {
+    const { goal } = readOpenPlace(goals);
+    if (goal?.id === goalId) showTalk(goal);
   },
 });
 
@@ -48,6 +57,7 @@ prepareSettings(async () => {
   followOfficeSetting(teamInfo.showsOffice);
 }, listProjectNames);
 prepareTalkTabs();
+followTalkEnd();
 findElement('new-idea').addEventListener('click', () => startIdea(lastOpenProject));
 findElement('new-chat').addEventListener('click', startChat);
 window.addEventListener('hashchange', showEverything);
@@ -70,7 +80,7 @@ function startIdea(projectName: string | undefined): void {
 function startChat(): void {
   openNewChat();
   showEverything();
-  document.getElementById('chat-text')?.focus();
+  chatForm.focus();
 }
 
 function listProjectNames(): string[] {
@@ -82,19 +92,23 @@ function listKnownFolders(): string[] {
   return [...new Set(folders.toReversed())];
 }
 
+function showTalk(goal: GoalView | undefined): void {
+  showConversation(goal, teamInfo.modelLabels, goal && liveAnswers.get(goal.id));
+}
+
 function showEverything(): void {
   if (!hasReadGoals) return;
   const openPlace = readOpenPlace(goals);
   const { goal, workSection, isUsageOpen } = openPlace;
   const oldestFirst = [...goals.values()];
-  const { ideas, chats } = separateChats(oldestFirst);
+  const { ideas, chats, deletedChats } = separateChats(oldestFirst);
   const projects = groupByProject(ideas);
   const waitingCount = listWaitingGoals(oldestFirst).length;
   document.title = waitingCount > 0 ? `(${waitingCount}) Mica` : 'Mica';
   if (goal && workSection === 'harness') lastOpenProject = goal.project;
   showSections(openPlace);
   showGoalList(projects, goal?.id ?? null);
-  showChatList(chats, goal?.id ?? null);
+  chatList.show(chats, goal?.id ?? null);
   findElement('fake-notice').hidden = !teamInfo.usesFakeModel || workSection === 'chat';
   showStatusLine(teamInfo.limits, isUsageOpen ? undefined : goal, oldestFirst);
   findElement('panes').inert = isUsageOpen;
@@ -102,17 +116,20 @@ function showEverything(): void {
   else usagePage.hide();
   showTalkHeader(goal, workSection);
   showPagePanel(goal);
-  showActionArea(goal, {
-    workSection,
-    members: listMembers(teamInfo, goal?.project ?? ''),
-    modelLabels: teamInfo.modelLabels,
-    projectNames: listProjectNames(),
-    knownFolders: listKnownFolders(),
-    lastChatModelId: chats.at(-1)?.soloWork?.chatModelId ?? null,
-    openGoal,
-    showChosenProject: showEverything,
-  });
-  showConversation(goal, teamInfo.modelLabels);
+  if (workSection === 'chat') {
+    hideActionArea();
+    chatForm.show(goal, chats.at(-1)?.soloWork?.chatModelId ?? null);
+  } else {
+    chatForm.hide();
+    showActionArea(goal, {
+      members: listMembers(teamInfo, goal?.project ?? ''),
+      projectNames: listProjectNames(),
+      knownFolders: listKnownFolders(),
+      openGoal,
+      showChosenProject: showEverything,
+    });
+  }
+  showTalk(goal);
   const openProjectName = goal?.project ?? (readChosenProject() || 'New project');
   showTeam(listMembers(teamInfo, openProjectName), goal);
   followWorkSection(workSection);
@@ -120,7 +137,7 @@ function showEverything(): void {
   showOffice({
     teamInfo,
     projects,
-    chats,
+    chats: [...chats, ...deletedChats],
     openGoal: goal,
     openProjectName,
     startIdea,

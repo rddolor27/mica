@@ -1,6 +1,7 @@
 import { type ChildProcess, execFile, spawn, spawnSync } from 'node:child_process';
 import { platform } from 'node:os';
 import { join } from 'node:path';
+import { createLineReader, type LineReader } from './liveLines.ts';
 
 const PASSED_VARIABLES = [
   'PATH',
@@ -32,7 +33,11 @@ export type ProgramStart = {
   variables?: NodeJS.ProcessEnv;
 };
 
-export type ProgramTalk = { input: string; isAnswered?(output: string): boolean };
+export type ProgramTalk = {
+  input: string;
+  isAnswered?(output: string): boolean;
+  followLine?: LineReader;
+};
 
 export type ProgramResult = { exitCode: number | null; output: string; errorOutput: string };
 
@@ -56,7 +61,7 @@ export function startCommand(command: string, folder: string) {
 export function runToEnd(
   start: ProgramStart,
   signal: AbortSignal,
-  { input, isAnswered }: ProgramTalk = { input: '' },
+  { input, isAnswered, followLine }: ProgramTalk = { input: '' },
 ): Promise<ProgramResult> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -64,8 +69,10 @@ export function runToEnd(
     const stop = () => stopWithItsChildren(child);
     let output = '';
     let errorOutput = '';
+    const followText = followLine && createLineReader(followLine);
     child.stdout.setEncoding('utf8').on('data', (text) => {
       output += text;
+      followText?.(text);
       if (isAnswered?.(output)) child.stdin.end();
     });
     child.stderr.setEncoding('utf8').on('data', (text) => (errorOutput += text));

@@ -163,7 +163,7 @@ code {
   mask: radial-gradient(470px 243px at 50% 46%, rgb(0 0 0 / 0.08) 70%, #000);
 }
 
-.talk:not(:has(> .talk-scroll > [data-stage='newIdea'])) .start-background {
+.talk:not(:has(> .talk-scroll > [data-stage='newIdea']:not([hidden]))) .start-background {
   display: none;
 }
 
@@ -253,7 +253,7 @@ label {
 
 textarea,
 select,
-input[type='text'] {
+input:is([type='text'], [type='search']) {
   width: 100%;
   min-height: 36px;
   padding: 7px 12px;
@@ -264,7 +264,7 @@ input[type='text'] {
   font: inherit;
 }
 
-:is(textarea, input[type='text']):focus-visible {
+:is(textarea, input[type='text'], input[type='search']):focus-visible {
   border-color: var(--main-edge);
   outline: 1px solid var(--main-edge);
   outline-offset: 0;

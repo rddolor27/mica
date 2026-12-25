@@ -44,11 +44,16 @@ Each part remembers what you had open.
 Open **Chat**, choose a model next to **Send**, and ask. The model answers you directly. There is no team, no plan and nothing to approve.
 
 - **Every model that is ready is in the list:** from the cloud, through your plan, or on this computer.
+- **Enter sends.** Shift + Enter makes a new line.
+- **You see the words while the model writes,** with Claude Code, Ollama and Strata. The other models show the whole answer at once.
+- **You can write your next message during an answer,** and send it when the answer is there. **Stop** ends the answer and keeps what was written.
 - **Write back to go on.** The model sees what you both said before. In a very long conversation, it sees only the newest part.
 - **You can change the model** between two messages. The next one reads the same conversation.
 - **It only answers.** It can't open files or websites. For that, go to **Harness**.
 
 Your chats are saved like your ideas. They count for the spending limits and for your plan in the same way.
+
+**The list of chats** has the last one you wrote in on top. The search box looks in the names and in the text. The three dots next to a chat rename it or delete it. A deleted chat is gone for good: its text is removed from the saved file. Its tokens and its cost still count.
 
 ## The office
 

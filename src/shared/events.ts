@@ -1,4 +1,5 @@
 import type { AgentCounts, AgentId } from './agents.ts';
+import type { TokenEntry } from './tokenUsage.ts';
 
 export type OwnAgentId = `own:${string}`;
 
@@ -132,6 +133,8 @@ export type Usage = {
   outputTokens: number;
 };
 
+export type Cost = { costUsd: number; unconfirmedCostUsd: number };
+
 export type EndState = 'toolCalls' | 'finished' | 'cutOff' | 'refused';
 
 export type RunEndReason =
@@ -183,7 +186,7 @@ export type EventDataByType = {
     usage: Usage;
     costUsd: number;
   };
-  'model.failed': { message: string; unconfirmedCostUsd: number };
+  'model.failed': { message: string; unconfirmedCostUsd: number; answerSoFar?: string };
   'tool.requested': { callId: string; toolName: string; input: unknown };
   'tool.finished': { callId: string; succeeded: boolean; resultText: string };
   'search.requested': { maxCostUsd: number };
@@ -236,6 +239,12 @@ export type EventDataByType = {
   'owner.told': { text: string; workGoesOn: boolean };
   'owner.wrote': { text: string };
   'chatModel.chosen': { modelId: string };
+  'chat.renamed': { title: string };
+  'chat.deleted': {
+    chatModelId: string;
+    costByDay: Record<string, Cost>;
+    tokenEntries: TokenEntry[];
+  };
   'run.ended': { reason: RunEndReason; message: string };
 };
 

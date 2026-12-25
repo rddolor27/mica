@@ -1,4 +1,5 @@
 import type { Usage } from '../../../shared/events.ts';
+import { followAnswer } from '../../liveLines.ts';
 import type { ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../../model.ts';
 import { isRecord, isTokenCount } from '../../providers/shared/answerParts.ts';
 import { buildChatParts, failAsServerError, readChatReply } from '../../providers/shared/chatFormat.ts';
@@ -6,6 +7,7 @@ import { findErrorDetail } from '../../providers/shared/http.ts';
 import { askForModels, REQUEST_TIME_LIMIT_MS } from '../detection/askForModels.ts';
 import type { EngineDetector } from '../detection/engineDetector.ts';
 import type { Engine, EngineConnection, ServedModel } from '../engine.ts';
+import { readTextInPiece } from './answerPieces.ts';
 import {
   describeLostConnection,
   failAsAskingForKey,
@@ -79,7 +81,12 @@ async function requestAnswer(
   };
   let response: LocalResponse;
   try {
-    response = await postLocally(url, body, request.signal);
+    response = await postLocally(
+      url,
+      body,
+      request.signal,
+      followAnswer(request, readTextInPiece),
+    );
   } catch (error) {
     if (request.signal.aborted) throw error;
     return describeLostConnection(engine, error);

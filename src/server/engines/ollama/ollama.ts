@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { EndState, ToolCall, Usage } from '../../../shared/events.ts';
 import type { ModelEntry } from '../../../shared/models.ts';
+import { followAnswer } from '../../liveLines.ts';
 import type { Message, ModelFailure, ModelProvider, ModelReply, ModelRequest } from '../../model.ts';
 import {
   cleanErrorDetail,
@@ -9,6 +10,7 @@ import {
   isRecordList,
   isTokenCount,
   type JsonRecord,
+  parseJson,
 } from '../../providers/shared/answerParts.ts';
 import { failAsServerError } from '../../providers/shared/chatFormat.ts';
 import { askForModels, REQUEST_TIME_LIMIT_MS } from '../detection/askForModels.ts';
@@ -33,6 +35,7 @@ import { ollamaModelStore } from './ollamaModelStore.ts';
 
 const LABEL = 'Ollama';
 const RETRY_DELAY_MS = 2000;
+const BROKEN_OFF_STATUS = 500;
 const CLOUD_NAME = /:([^:/]*-)?cloud$/i;
 const NEEDED_CAPABILITIES = ['completion', 'tools'];
 
@@ -118,17 +121,32 @@ async function requestOnce(engine: Engine, request: ModelRequest): Promise<Model
   const url = `${engine.address}/api/chat`;
   let response: LocalResponse;
   try {
-    response = await postLocally(url, buildChatRequest(request), request.signal);
+    response = await postLocally(
+      url,
+      buildChatRequest(request),
+      request.signal,
+      followAnswer(request, readAnswerPiece),
+    );
   } catch (error) {
     if (request.signal.aborted) throw error;
     return describeLostConnection(engine, error);
   }
-  return response.status === 200
-    ? readReply(response.value, request.model)
-    : readFailure(engine, response, request.model);
+  const { status } = response;
+  const value = joinAnswerLines(response.value);
+  if (status !== 200) return readFailure(engine, { status, value }, request.model);
+  return isRecord(value) && value.error !== undefined
+    ? readFailure(engine, { status: BROKEN_OFF_STATUS, value }, request.model)
+    : readReply(value, request.model);
 }
 
-function buildChatRequest({ model, instructions, messages, tools, maxOutputTokens }: ModelRequest) {
+function buildChatRequest({
+  model,
+  instructions,
+  messages,
+  tools,
+  maxOutputTokens,
+  showAnswerSoFar,
+}: ModelRequest) {
   return {
     model: model.providerModelId,
     messages: [{ role: 'system', content: instructions }, ...toChatMessages(messages)],
@@ -142,7 +160,7 @@ function buildChatRequest({ model, instructions, messages, tools, maxOutputToken
     truncate: false,
     shift: false,
     think: false,
-    stream: false,
+    stream: showAnswerSoFar !== undefined,
   };
 }
 
@@ -164,6 +182,19 @@ function toChatMessages(messages: Message[]): unknown[] {
         }));
     }
   });
+}
+
+function readAnswerPiece(line: string): string {
+  const piece = parseJson(line);
+  const message = isRecord(piece) ? piece.message : null;
+  return isRecord(message) && typeof message.content === 'string' ? message.content : '';
+}
+
+function joinAnswerLines(value: unknown): unknown {
+  if (!isRecordList(value)) return value;
+  const messages = value.map(({ message }) => message).filter(isRecord);
+  const content = messages.map((message) => String(message.content ?? '')).join('');
+  return { ...value.at(-1), message: { ...messages.at(-1), content } };
 }
 
 function readReply(value: unknown, model: ModelEntry): ModelReply {

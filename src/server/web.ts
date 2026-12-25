@@ -8,8 +8,9 @@ import type {
   EventDataByType,
   HarnessEvent,
 } from '../shared/events.ts';
-import { MAX_PROJECT_NAME_LENGTH } from '../shared/projects.ts';
+import { MAX_PROJECT_NAME_LENGTH, MAX_TITLE_LENGTH } from '../shared/projects.ts';
 import type { EngineAction, ModelAction } from '../shared/engines.ts';
+import type { LiveAnswer } from '../shared/liveAnswer.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import { checkConnection } from './connectionCheck.ts';
@@ -17,6 +18,7 @@ import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import { describeSaveProblem, type EventLog } from './eventLog.ts';
 import type { FolderPicker } from './folderWork/folderPicker.ts';
 import type { PlanLimitBook } from './harnesses/planLimitBook.ts';
+import type { LiveAnswers } from './liveAnswers.ts';
 import type { LogoShelf } from './logoShelf.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import { nameWordFile, writeWordFile } from './officeFiles/wordFile.ts';
@@ -75,6 +77,7 @@ export type WebParts = {
   sourceFolder: string;
   port: number;
   log: EventLog;
+  liveAnswers: LiveAnswers;
   flow: RequirementsFlow;
   modelChooser: ModelChooser;
   engineDetector: EngineDetector;
@@ -122,7 +125,7 @@ export function createWebServer(parts: WebParts): Server {
     response: ServerResponse,
     pathname: string,
   ): Promise<void> {
-    if (pathname === '/api/events') return streamEvents(request, response, parts.log);
+    if (pathname === '/api/events') return streamEvents(request, response, parts);
     if (pathname === '/api/team') return sendJson(response, 200, parts.readTeamInfo());
     if (pathname === '/api/settings') {
       return sendJson(response, 200, await parts.settingsEditor.readInfo());
@@ -253,6 +256,13 @@ const chatSchema: ObjectSchema = {
     modelId: { type: 'string', minLength: 1 },
   },
   required: ['text', 'modelId'],
+  additionalProperties: false,
+};
+
+const titleSchema: ObjectSchema = {
+  type: 'object',
+  properties: { title: { type: 'string', minLength: 1, maxLength: MAX_TITLE_LENGTH } },
+  required: ['title'],
   additionalProperties: false,
 };
 
@@ -544,6 +554,17 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
       },
     ],
     [
+      'rename',
+      {
+        schema: titleSchema,
+        run(goalId, body) {
+          const { title } = body as { title: string };
+          return flow.renameChat(goalId, title);
+        },
+      },
+    ],
+    ['delete', { schema: emptySchema, run: (goalId) => flow.deleteChat(goalId) }],
+    [
       'permission',
       {
         schema: permissionSchema,
@@ -641,17 +662,26 @@ function listServedFiles(sourceFolder: string): Map<string, string> {
   ]);
 }
 
-function streamEvents(request: IncomingMessage, response: ServerResponse, log: EventLog): void {
+function streamEvents(
+  request: IncomingMessage,
+  response: ServerResponse,
+  { log, liveAnswers }: Pick<WebParts, 'log' | 'liveAnswers'>,
+): void {
   const lastSeenSeq = Number(request.headers['last-event-id'] ?? 0) || 0;
   response.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/event-stream' });
   const send = (event: HarnessEvent) =>
     response.write(`id: ${event.seq}\ndata: ${JSON.stringify(leaveOutUnread(event))}\n\n`);
   for (const event of log.readAfter(lastSeenSeq)) send(event);
+  const sendLiveAnswer = (answer: LiveAnswer) =>
+    response.write(`event: liveAnswer\ndata: ${JSON.stringify(answer)}\n\n`);
+  for (const answer of liveAnswers.listOpen()) sendLiveAnswer(answer);
   response.write('event: caughtUp\ndata: {}\n\n');
   const unsubscribe = log.subscribe(send);
+  const unsubscribeAnswers = liveAnswers.subscribe(sendLiveAnswer);
   const keepAlive = setInterval(() => response.write(': still here\n\n'), KEEP_ALIVE_MS);
   request.on('close', () => {
     unsubscribe();
+    unsubscribeAnswers();
     clearInterval(keepAlive);
   });
 }

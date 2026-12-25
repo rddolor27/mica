@@ -13,6 +13,8 @@ import { createUndoableChange, showUndoButtons } from './folderWork/undoButtons.
 import { createPortrait } from './office/portrait.ts';
 import { createCopyButton, createFindingList } from './pageParts.ts';
 import { createAnswerText } from './chat/answerText.ts';
+import { showLiveMessage } from './chat/liveMessage.ts';
+import { goToTalkEnd } from './chat/talkEnd.ts';
 import { describeAllowedWebAction } from './webWork/webActionView.ts';
 
 let shownGoalId: string | null = null;
@@ -21,6 +23,7 @@ let shownCount = 0;
 export function showConversation(
   goal: GoalView | undefined,
   modelLabels: Record<string, string>,
+  answerSoFar: string | undefined,
 ): void {
   const container = findElement('conversation');
   const isOtherGoal = shownGoalId !== (goal?.id ?? null);
@@ -30,17 +33,15 @@ export function showConversation(
     shownCount = 0;
   }
   if (!goal) return;
-  if (goal.conversation.length > shownCount) {
+  const newItems = goal.conversation.slice(shownCount);
+  shownCount = goal.conversation.length;
+  if (isChat(goal)) {
+    container.append(...newItems.map((item) => createChatItem(goal.id, item)));
+    showLiveMessage(container, goal, answerSoFar);
+    if (isOtherGoal || newItems.some(({ kind }) => kind === 'ownerText')) goToTalkEnd();
+  } else if (newItems.length > 0) {
     const isReadingTheEnd = isInView(findElement('action-area'));
-    const newItems = goal.conversation.slice(shownCount);
-    container.append(
-      ...newItems.map((item) =>
-        item.kind === 'ownerTold' && isChat(goal)
-          ? createModelAnswer(item)
-          : createConversationItem(goal.id, item),
-      ),
-    );
-    shownCount = goal.conversation.length;
+    container.append(...newItems.map((item) => createConversationItem(goal.id, item)));
     if (isOtherGoal || isReadingTheEnd) {
       container.lastElementChild?.scrollIntoView({ block: 'start' });
     }
@@ -53,6 +54,31 @@ function showModelNames(container: HTMLElement, modelLabels: Record<string, stri
   for (const author of container.querySelectorAll<HTMLElement>('.author[data-model-id]')) {
     const { modelId = '' } = author.dataset;
     author.textContent = modelLabels[modelId] ?? modelId;
+  }
+}
+
+function createChatItem(goalId: string, item: ConversationItem): HTMLElement {
+  switch (item.kind) {
+    case 'ownerTold':
+      return createModelAnswer(item);
+    case 'paused':
+      return createChatPause(item);
+    default:
+      return createConversationItem(goalId, item);
+  }
+}
+
+function createChatPause({
+  reason,
+  message,
+}: Extract<ConversationItem, { kind: 'paused' }>): HTMLElement {
+  switch (reason) {
+    case 'stoppedByOwner':
+      return createNote('You', 'Stopped the answer.');
+    case 'interrupted':
+      return createNote('No answer', 'Mica was closed before the answer was finished.');
+    default:
+      return createNote('No answer', message);
   }
 }
 
@@ -192,6 +218,9 @@ function createConversationItem(goalId: string, item: ConversationItem): HTMLEle
     case 'ownerTold':
       return createAgentMessage('orchestrator', createElement('p', { textContent: item.text }));
 
+    case 'answerCutOff':
+      return createModelAnswer(item);
+
     case 'paused':
       return createNote('Paused', item.message);
   }
@@ -286,7 +315,7 @@ function createAgentMessage(agentId: AgentId, ...content: (HTMLElement | false)[
 function createModelAnswer({
   text,
   modelId,
-}: Extract<ConversationItem, { kind: 'ownerTold' }>): HTMLElement {
+}: Extract<ConversationItem, { kind: 'ownerTold' | 'answerCutOff' }>): HTMLElement {
   return createElement(
     'article',
     { className: 'message', data: { side: 'model' } },

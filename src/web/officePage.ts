@@ -11,7 +11,7 @@ type News = { urgency: Urgency; text: string };
 let teamInfo = await fetchTeamInfo();
 let isConnected = true;
 let openGoalId = '';
-const goals = followGoals({ showGoals: showPage, showConnection });
+const { goals } = followGoals({ showGoals: showPage, showConnection });
 
 window.addEventListener('hashchange', showPage);
 document.addEventListener('visibilitychange', () => {
@@ -31,7 +31,7 @@ function showConnection(isConnectedNow: boolean): void {
 }
 
 function showPage(): void {
-  const { ideas, chats } = separateChats(goals.values());
+  const { ideas, chats, deletedChats } = separateChats(goals.values());
   const chosenGoal = goals.get(location.hash.slice(1));
   const openGoal = chosenGoal ?? goals.get(openGoalId) ?? ideas.at(-1);
   openGoalId = openGoal?.id ?? '';
@@ -43,7 +43,7 @@ function showPage(): void {
   showOffice({
     teamInfo,
     projects: groupByProject(ideas),
-    chats,
+    chats: [...chats, ...deletedChats],
     openGoal,
     openProjectName: openGoal?.project ?? 'New project',
     startsInBuilding: chosenGoal !== undefined,

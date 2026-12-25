@@ -19,6 +19,7 @@ import type {
   Answer,
   ApprovalSubject,
   AskedAction,
+  Cost,
   EventDataByType,
   Finding,
   FinishedCommand,
@@ -41,7 +42,7 @@ import type {
 } from './events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from './events.ts';
 import { findPageChanges, type PageChanges } from './pageChanges.ts';
-import { FIRST_PROJECT } from './projects.ts';
+import { CHAT_PROJECT, FIRST_PROJECT } from './projects.ts';
 import { addTokenEntry, countAnswer, type TokenEntry } from './tokenUsage.ts';
 import { readWebsite } from './webAddress.ts';
 import {
@@ -99,7 +100,8 @@ export type ConversationItem =
   | { kind: 'changeUndone'; path: string; isNew: boolean }
   | ({ kind: 'commandFinished' } & FinishedCommand)
   | { kind: 'ownerTold'; text: string; modelId: string | null }
-  | { kind: 'paused'; message: string };
+  | { kind: 'answerCutOff'; text: string; modelId: string | null }
+  | { kind: 'paused'; reason: RunEndReason; message: string };
 
 export type Stage =
   | 'working'
@@ -126,8 +128,6 @@ export type OpenRun = {
   openCall: { day: string; maxCostUsd: number } | null;
 };
 
-type Cost = { costUsd: number; unconfirmedCostUsd: number };
-
 export type Spending = Cost & { openCallsMaxCostUsd: number };
 
 export type SoloWork = {
@@ -145,10 +145,12 @@ export type GoalView = {
   project: string;
   soloWork: SoloWork | null;
   title: string;
+  isDeleted: boolean;
   stage: Stage;
   pauseReason: RunEndReason | null;
   conversation: ConversationItem[];
   ownerWords: string[];
+  lastWordsTime: string;
   answers: Answer[];
   webFindings: WebFinding[];
   isUnderstood: boolean;
@@ -201,6 +203,9 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
   if (event.type === 'goal.created') {
     return createGoalView(event.goalId, event.data, event.time);
   }
+  if (event.type === 'chat.deleted') {
+    return createDeletedChatView(event.goalId, event.data, event.time);
+  }
   if (!goal) throw new Error(`Event ${event.seq} belongs to a goal that was never created`);
   const changedGoal = applyGoalChange(goal, event);
   return { ...changedGoal, agentsSince: findAgentTimes(goal, changedGoal, event.time) };
@@ -208,19 +213,21 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
 
 function applyGoalChange(
   goal: GoalView,
-  event: Exclude<HarnessEvent, { type: 'goal.created' }>,
+  event: Exclude<HarnessEvent, { type: 'goal.created' | 'chat.deleted' }>,
 ): GoalView {
   switch (event.type) {
-    case 'goal.paused':
+    case 'goal.paused': {
+      const { reason, message } = event.data;
       return {
         ...goal,
         stage: 'paused',
-        pauseReason: event.data.reason,
+        pauseReason: reason,
         pendingQuestions: null,
         soloWork: goal.soloWork && { ...goal.soloWork, openRequest: null },
         agents: { ...goal.agents, orchestrator: endOpenRequest(goal.agents.orchestrator) },
-        conversation: [...goal.conversation, { kind: 'paused', message: event.data.message }],
+        conversation: [...goal.conversation, { kind: 'paused', reason, message }],
       };
+    }
 
     case 'plan.requested':
       return {
@@ -344,13 +351,16 @@ function applyGoalChange(
         event.data.usage,
       );
 
-    case 'model.failed':
+    case 'model.failed': {
+      const { unconfirmedCostUsd, answerSoFar: text } = event.data;
+      const modelId = findRun(goal, event.runId)?.modelId ?? null;
       return closeModelCall(
-        goal,
+        text ? addToConversation(goal, { kind: 'answerCutOff', text, modelId }) : goal,
         event.runId,
-        { costUsd: 0, unconfirmedCostUsd: event.data.unconfirmedCostUsd },
+        { costUsd: 0, unconfirmedCostUsd },
         null,
       );
+    }
 
     case 'tool.requested':
       return withRunState(goal, event.runId, (run) => describeToolUse(run, event.data.toolName));
@@ -593,12 +603,16 @@ function applyGoalChange(
         }),
         stage: 'working',
         ownerWords: [...goal.ownerWords, text],
+        lastWordsTime: event.time,
         agents: endProblems(goal),
       };
     }
 
     case 'chatModel.chosen':
       return changeSoloWork(goal, { chatModelId: event.data.modelId });
+
+    case 'chat.renamed':
+      return { ...goal, title: event.data.title };
 
     case 'run.ended': {
       const run = findRun(goal, event.runId);
@@ -614,11 +628,13 @@ export function isChat({ soloWork }: GoalView): boolean {
 export function separateChats(goals: Iterable<GoalView>): {
   ideas: GoalView[];
   chats: GoalView[];
+  deletedChats: GoalView[];
 } {
-  const { ideas = [], chats = [] } = Object.groupBy(goals, (goal) =>
-    isChat(goal) ? 'chats' : 'ideas',
-  );
-  return { ideas, chats };
+  const { ideas = [], chats = [], deletedChats = [] } = Object.groupBy(goals, (goal) => {
+    if (goal.isDeleted) return 'deletedChats';
+    return isChat(goal) ? 'chats' : 'ideas';
+  });
+  return { ideas, chats, deletedChats };
 }
 
 export function needsOwner(goal: GoalView): boolean {
@@ -717,10 +733,12 @@ function createGoalView(
     project: project ?? FIRST_PROJECT,
     soloWork: createSoloWork(created),
     title: shortenToTitle(text),
+    isDeleted: false,
     stage: 'working',
     pauseReason: null,
     conversation: [{ kind: 'ownerText', text }],
     ownerWords: [text],
+    lastWordsTime: time,
     answers: [],
     webFindings: [],
     isUnderstood: false,
@@ -746,6 +764,22 @@ function createGoalView(
     unconfirmedCostUsd: 0,
     costByDay: {},
     tokenEntries: [],
+  };
+}
+
+function createDeletedChatView(
+  id: string,
+  { chatModelId, costByDay, tokenEntries }: EventDataByType['chat.deleted'],
+  time: string,
+): GoalView {
+  const created = { text: 'A deleted chat', project: CHAT_PROJECT, chatModelId };
+  return {
+    ...createGoalView(id, created, time),
+    isDeleted: true,
+    stage: 'finished',
+    conversation: [],
+    costByDay,
+    tokenEntries,
   };
 }
 

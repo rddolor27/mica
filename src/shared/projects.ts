@@ -4,6 +4,7 @@ export const FIRST_PROJECT = 'General';
 export const WEB_PROJECT = 'Web';
 export const CHAT_PROJECT = 'Chats';
 export const MAX_PROJECT_NAME_LENGTH = 40;
+export const MAX_TITLE_LENGTH = 80;
 
 export type Project = { name: string; goalsOldestFirst: GoalView[] };
 

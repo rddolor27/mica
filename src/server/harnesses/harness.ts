@@ -46,6 +46,7 @@ export type HarnessConnection = {
   readSignIn(result: ProgramResult): SignIn;
   describeTurn(request: ModelRequest): ProgramRequest;
   readReply(result: ProgramResult, facts: HarnessFacts): ModelReply;
+  readAnswerPiece?(line: string): string;
   modelList?: ModelList;
   planLimits?: PlanLimitSource;
   webSearch?: {

@@ -18,9 +18,13 @@ let workHash = '';
 export function readOpenPlace(goals: ReadonlyMap<string, GoalView>): OpenPlace {
   const isUsageOpen = location.hash === USAGE_HASH;
   if (!isUsageOpen) workHash = location.hash;
-  const goal = goals.get(workHash.slice(1));
-  const showsChat = goal ? isChat(goal) : workHash === CHAT_HASH;
-  return { goal, workSection: showsChat ? 'chat' : 'harness', isUsageOpen };
+  const foundGoal = goals.get(workHash.slice(1));
+  const showsChat = foundGoal ? isChat(foundGoal) : workHash === CHAT_HASH;
+  return {
+    goal: foundGoal?.isDeleted ? undefined : foundGoal,
+    workSection: showsChat ? 'chat' : 'harness',
+    isUsageOpen,
+  };
 }
 
 export function showSections({ workSection, isUsageOpen }: OpenPlace): void {

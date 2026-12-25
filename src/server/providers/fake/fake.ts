@@ -23,6 +23,7 @@ import type {
 } from '../../model.ts';
 
 const REPLY_DELAY_MS = 1200;
+const WORD_DELAY_MS = 40;
 const MAX_SENTENCES = 12;
 const USUAL_TASKS_SIDE_BY_SIDE = 4;
 const MAX_TASKS_SIDE_BY_SIDE = 12;
@@ -166,13 +167,28 @@ export function createFakeProvider(scenarioName: string): ModelProvider {
     findSetupProblem: () => null,
     async requestReply(request) {
       await wait(REPLY_DELAY_MS, undefined, { signal: request.signal });
-      return scenario(request);
+      const answered = await scenario(request);
+      if (answered.ok) await writeWordByWord(answered.message.text, request);
+      return answered;
     },
     async searchWeb(request) {
       await wait(REPLY_DELAY_MS, undefined, { signal: request.signal });
       return searchScenarios[scenarioName]?.(request) ?? pretendToSearch();
     },
   };
+}
+
+async function writeWordByWord(
+  text: string,
+  { showAnswerSoFar, signal }: ModelRequest,
+): Promise<void> {
+  if (!showAnswerSoFar) return;
+  let answerSoFar = '';
+  for (const word of text.split(/(?<=\s)/)) {
+    answerSoFar += word;
+    showAnswerSoFar(answerSoFar);
+    await wait(WORD_DELAY_MS, undefined, { signal });
+  }
 }
 
 function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {

@@ -1,9 +1,10 @@
 import { type IncomingMessage, request as openRequest } from 'node:http';
-import { text as readText } from 'node:stream/consumers';
+import { createLineReader, type LineReader } from '../../liveLines.ts';
 import { isRecord, parseJson, type JsonRecord } from '../../providers/shared/answerParts.ts';
 import { joinAnswerPieces } from './answerPieces.ts';
 
 const PIECES_TYPE = 'text/event-stream';
+const LINES_TYPE = 'application/x-ndjson';
 
 type Method = 'GET' | 'POST' | 'DELETE';
 
@@ -12,8 +13,12 @@ export type LocalResponse = { status: number; value: unknown };
 export const getLocally = (url: string, signal: AbortSignal) =>
   requestLocally('GET', url, undefined, signal);
 
-export const postLocally = (url: string, body: unknown, signal: AbortSignal) =>
-  requestLocally('POST', url, JSON.stringify(body), signal);
+export const postLocally = (
+  url: string,
+  body: unknown,
+  signal: AbortSignal,
+  followLine?: LineReader,
+) => requestLocally('POST', url, JSON.stringify(body), signal, followLine);
 
 export const deleteLocally = (url: string, body: unknown, signal: AbortSignal) =>
   requestLocally('DELETE', url, JSON.stringify(body), signal);
@@ -46,12 +51,26 @@ async function requestLocally(
   url: string,
   body: string | undefined,
   signal: AbortSignal,
+  followLine?: LineReader,
 ): Promise<LocalResponse> {
   const response = await openLocally(method, url, body, signal);
-  const text = await readText(response);
-  return response.headers['content-type']?.startsWith(PIECES_TYPE)
-    ? joinAnswerPieces(text)
-    : { status: response.statusCode ?? 0, value: parseJson(text) };
+  const text = await readText(response, followLine);
+  const contentType = response.headers['content-type'] ?? '';
+  if (contentType.startsWith(PIECES_TYPE)) return joinAnswerPieces(text);
+  const value = contentType.startsWith(LINES_TYPE)
+    ? text.trim().split('\n').map(parseJson)
+    : parseJson(text);
+  return { status: response.statusCode ?? 0, value };
+}
+
+async function readText(response: IncomingMessage, followLine?: LineReader): Promise<string> {
+  const followText = followLine && createLineReader(followLine);
+  let text = '';
+  for await (const piece of response.setEncoding('utf8')) {
+    text += piece;
+    followText?.(piece);
+  }
+  return text;
 }
 
 function openLocally(

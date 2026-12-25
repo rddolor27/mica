@@ -35,6 +35,13 @@ export function joinAnswerPieces(text: string): LocalResponse {
   };
 }
 
+export function readTextInPiece(line: string): string {
+  return readPieces(line)
+    .flatMap(({ choices }) => (isRecordList(choices) ? choices : []))
+    .map(({ delta }) => (isRecord(delta) ? readText(delta.content) : ''))
+    .join('');
+}
+
 function readPieces(text: string): JsonRecord[] {
   return text
     .split('\n')

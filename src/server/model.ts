@@ -19,6 +19,7 @@ export type ModelRequest = {
   maxOutputTokens: number;
   signal: AbortSignal;
   showEngineStart?(engineLabel: string, isStarting: boolean): void;
+  showAnswerSoFar?(text: string): void;
 };
 
 export type ModelErrorKind =

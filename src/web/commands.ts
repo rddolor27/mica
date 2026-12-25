@@ -15,6 +15,11 @@ export const startChat = (text: string, modelId: string) =>
 export const chooseChatModel = (goalId: string, modelId: string) =>
   request(`/api/goals/${goalId}/model`, { modelId });
 
+export const renameChat = (goalId: string, title: string) =>
+  request(`/api/goals/${goalId}/rename`, { title });
+
+export const deleteChat = (goalId: string) => request(`/api/goals/${goalId}/delete`, {});
+
 export const chooseFolder = (startFolder: string) =>
   request<{ folder: string | null }>('/api/choose-folder', { startFolder });
 

@@ -1,3 +1,4 @@
+import { followAnswer } from '../../liveLines.ts';
 import type { ModelFailure, ModelProvider } from '../../model.ts';
 import type { Harness, HarnessFacts } from '../harness.ts';
 import type { HarnessDetector } from '../harnessDetector.ts';
@@ -24,7 +25,11 @@ export function createHarnessProvider(
     isFake: false,
     findSetupProblem: () => detector.findSetupProblem(id),
     requestReply: (request) =>
-      runHarness(harness.describeTurn(request), request.signal, harness.readReply),
+      runHarness(
+        { ...harness.describeTurn(request), followLine: followAnswer(request, harness.readAnswerPiece) },
+        request.signal,
+        harness.readReply,
+      ),
     ...(webSearch && {
       searchWeb: (request) =>
         runHarness(webSearch.describeSearch(request), request.signal, webSearch.readReply),
