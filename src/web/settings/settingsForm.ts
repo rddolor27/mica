@@ -9,6 +9,7 @@ import { createModelPicker } from './modelPicker.ts';
 import { createOwnAgentList } from './ownAgentList.ts';
 import { createProviderList } from './providerList.ts';
 import { saveSettings } from './settingsRequests.ts';
+import { createSkillList } from './skillList.ts';
 import { createSwitchRow } from './switchRow.ts';
 import { createWebKitList } from './webKitList.ts';
 
@@ -29,6 +30,9 @@ const WEB_TEXT =
 const AGENTS_TEXT =
   'Give an agent a role, and the orchestrator gives it the tasks that fit. Each task ends in a document, and QA checks it.';
 
+const SKILLS_TEXT =
+  'A skill says once how a kind of work is done. Type / in a chat or a session to start one. In a session and in the team, an agent also opens a skill by itself when it fits. A skill never gives permission: agents still ask you.';
+
 const COLOUR_TEXT =
   'The logo, the buttons, the background and the office use this colour. Red always means that something had a problem. The icon of the program in Windows stays ice blue.';
 
@@ -42,6 +46,7 @@ export type SectionId =
   | 'web'
   | 'team'
   | 'agents'
+  | 'skills'
   | 'limits'
   | 'colour'
   | 'office';
@@ -62,6 +67,7 @@ export function createSettingsForm(
     ...createModelPicker(role, info.providers),
   }));
   const ownAgents = createOwnAgentList(info, projectNames, showNotice);
+  const skills = createSkillList(info, updatePage, showNotice);
   const goalLimit = createLimitField('goal-limit', 'For one idea', info.limits.perGoalUsd);
   const dayLimit = createLimitField('day-limit', 'For one day, all ideas', info.limits.perDayUsd);
   const colourChoice = createColourChoice(info.mainColour);
@@ -98,6 +104,7 @@ export function createSettingsForm(
       createHint(PRICE_TEXT),
     ),
     createSection('agents', 'Your agents', AGENTS_TEXT, ownAgents.element),
+    createSection('skills', 'Skills', SKILLS_TEXT, skills.element),
     createSection(
       'limits',
       'Spending limits',
@@ -136,7 +143,7 @@ export function createSettingsForm(
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (saveButton.ariaDisabled === 'true') return;
-    const fields = [...pickers, ownAgents, goalLimit, dayLimit];
+    const fields = [...pickers, ownAgents, skills, goalLimit, dayLimit];
     const [firstWrongField] = fields.filter((field) => !field.check());
     if (firstWrongField) {
       showSection(firstWrongField.element.closest('section'));
@@ -145,7 +152,8 @@ export function createSettingsForm(
     }
     saveButton.ariaDisabled = 'true';
     const settings = readSettings();
-    const reply = await saveSettings(settings);
+    const skillReply = await skills.save();
+    const reply = skillReply.ok ? await saveSettings(settings) : skillReply;
     saveButton.ariaDisabled = 'false';
     if (!reply.ok) return showResult('problem', `Not saved. ${reply.message}`);
     savedText = JSON.stringify(settings);
@@ -156,7 +164,8 @@ export function createSettingsForm(
   return {
     element: form,
     canClose() {
-      if (hasWarned || JSON.stringify(readSettings()) === savedText) return true;
+      const hasChanged = skills.hasChanged() || JSON.stringify(readSettings()) !== savedText;
+      if (hasWarned || !hasChanged) return true;
       hasWarned = true;
       showResult('problem', 'Your changes are not saved. Press Save, or Close again to drop them.');
       return false;

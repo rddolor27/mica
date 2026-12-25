@@ -28,6 +28,10 @@ function describeStep(item: ConversationItem): string | null {
       return `You said: ${item.text}`;
     case 'answerCutOff':
       return `You started to say this, but it was cut off: ${item.text}`;
+    case 'skillOpened':
+      return item.openedBy === 'agent' && item.fileName === null
+        ? `You worked with the skill ${item.name}. Open it again when you go on with that work.`
+        : null;
     case 'folderLooked':
       return describeLook(item);
     case 'fileChanged':

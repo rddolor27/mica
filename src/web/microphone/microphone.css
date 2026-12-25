@@ -8,7 +8,7 @@
 }
 
 .microphone > .button:not(.microphone-button) {
-  grid-column: 4;
+  grid-column: 5;
   justify-self: start;
 }
 

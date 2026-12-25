@@ -4,6 +4,12 @@ import { findWorkTask, type WorkTask } from '../shared/work.ts';
 import { describeEarlierWork } from './soloWork/earlierWork.ts';
 import type { FileText } from './eventLog.ts';
 import type { FolderNotes } from './folderWork/folderNotes.ts';
+import {
+  describeOtherFiles,
+  listOfferedSkills,
+  type RunSkills,
+  writeSkillText,
+} from './skills/skillTool.ts';
 import type { LoadedRole } from './team.ts';
 
 const BLOCK_NAMES = [
@@ -22,6 +28,8 @@ const BLOCK_NAMES = [
   'earlier_document',
   'earlier_work',
   'folder_notes',
+  'skill',
+  'skills',
 ] as const;
 
 type BlockName = (typeof BLOCK_NAMES)[number];
@@ -53,25 +61,51 @@ export function buildTaskMessage(
   team: LoadedRole[],
   planTaskId: string | null,
   folderNotes: FolderNotes | null,
+  skills: RunSkills,
 ): string {
-  if (taskKind === 'answerInChat') return writeChatMessage(goal);
+  if (taskKind === 'answerInChat') return writeChatMessage(goal, skills);
   const inputs = goal.soloWork
     ? listSoloInputs(goal, goal.soloWork, folderNotes)
     : listInputs(goal, taskKind, team, planTaskId);
   return [
     `Task: ${TASKS[taskKind]}`,
+    ...listChosenSkills(skills, taskKind === 'workInFolder'),
     ...inputs.filter((input) => typeof input === 'string'),
+    ...(skills.offered.length > 0 ? [offerSkills(skills)] : []),
     `You have at most ${maxTurns} turns.`,
   ].join('\n\n');
 }
 
-function writeChatMessage(goal: GoalView): string {
+function listChosenSkills(skills: RunSkills, canRunCommands: boolean): string[] {
+  const otherFiles = skills.chosen.map((skill) => describeOtherFiles(skill, canRunCommands));
+  return [...describeChosenSkills(skills), ...otherFiles.filter((text) => text !== '')];
+}
+
+function offerSkills({ offered }: RunSkills): string {
+  return [
+    wrap('skills', listOfferedSkills(offered)),
+    "Compare your task with this list before your first step. A skill says how the owner wants that kind of work done, which you can't know without it. So open each one that fits with use_skill, also when the task looks easy, and work the way it says. Leave the others closed.",
+  ].join('\n');
+}
+
+function describeChosenSkills({ chosen }: RunSkills): string[] {
+  return chosen.map((skill) =>
+    [
+      wrap('skill', writeSkillText(skill)),
+      `The owner chose this skill with /${skill.name}. Work the way it says. It gives you no tools and no permission that you don't have.`,
+    ].join('\n'),
+  );
+}
+
+function writeChatMessage(goal: GoalView, skills: RunSkills): string {
   const { conversation, soloWork } = goal;
   const newWords = soloWork?.unansweredWords ?? [];
   const words = newWords.join('\n\n');
   const earlierWork = describeEarlierWork(conversation, newWords.length);
-  if (earlierWork === '' && goal.files.length === 0) return words;
+  const chosenSkills = describeChosenSkills(skills);
+  if (earlierWork === '' && goal.files.length === 0 && chosenSkills.length === 0) return words;
   return [
+    ...chosenSkills,
     ...(earlierWork === '' ? [] : [wrap('earlier_work', earlierWork)]),
     wrap('owner_words', words),
   ].join('\n\n');

@@ -37,7 +37,7 @@ The bar at the left opens them:
 - **Session:** one agent works in a [folder](#work-in-a-folder) or [on the web](#work-on-the-web).
 - **Team:** the main agent and your other agents work on your ideas. Here you also choose who leads.
 - **Usage:** how many tokens and how much of your plan you used. See [AI usage](#ai-usage).
-- **Settings:** the engines, the models, your own agents, the limits and the colour. Mica is ice blue. Under **Colour** you can change it to gold, lilac or green.
+- **Settings:** the engines, the models, your own agents, your skills, the limits and the colour. Mica is ice blue. Under **Colour** you can change it to gold, lilac or green.
 
 Each part remembers what you had open. When you turn on the office, you see it in **Session** and **Team**.
 
@@ -52,12 +52,29 @@ Mica opens in **Chat**. Choose a model next to **Send**, and ask. The model answ
 - **Write back to go on.** The model sees what you both said before. In a very long conversation, it sees only the newest part.
 - **You can change the model** between two messages. The next one reads the same conversation.
 - **It only answers.** It can't open websites or change your files. For that, use a **Session** or the **Team**.
+- **Type `/` to use a [skill](#skills).**
 
 Your chats are saved like your ideas. They count for the spending limits and for your plan in the same way.
 
 **The list of chats** has the last one you wrote in on top. The search box looks in the names and in the text. The three dots next to a chat rename it or delete it. A deleted chat is gone for good: its text is removed from the saved file. Its tokens and its cost still count.
 
 **Make this an idea,** at the top right of a chat, hands the chat to your team. The form for a new idea opens with the chat in it. Choose the project, add words or files if you want, and press **Send**. The business analyst reads the whole chat and its files, and writes the requirements for you to approve. What the model said in the chat counts only where you agreed to it. The idea keeps its own copy, also when you delete the chat.
+
+## Skills
+
+A skill says once how you want a kind of work done, such as "Customer letters" or "Meeting notes". After that, every agent can work that way.
+
+**Make one:** open **Settings**, then **Skills**, and press **New skill**. Fill in a name, when it should be used, and how the work is done. Press **Save**. It works from your next message.
+
+**Add a ready-made one:** press **Add a ready-made skill** and choose its folder. Mica copies it. A folder with several skills works too. A ready-made skill is a folder with a `SKILL.md` file, the open format from [agentskills.io](https://agentskills.io) that Claude Code and Codex use too. Read it before you use it: an agent follows what it says.
+
+**Use one:**
+
+- **In a chat or a session,** type `/` or press **Skills**, and pick one. It counts for the whole chat or session.
+- **By itself:** in a session and in the team, an agent opens a skill when it fits the task. The conversation shows which one. In the team, the writers and your own agents do this.
+- **From a work folder:** a session also finds the skills in `.claude/skills` and `.agents/skills` of its folder. When yours has the same name, yours counts.
+
+**A skill never gives permission.** Agents still ask before they change a file, run a command or open a new website, whatever the skill says. In a folder session, an agent can ask to run a program that came with a skill. Read that command well.
 
 ## Use Mica in a terminal
 
@@ -276,12 +293,13 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/server/engines/` | One folder for each engine on this computer: its code, `engine.json` with what it needs, and `install.json` with what Mica downloads for it. `more-models.json` lists the models that you can add. `limits.json` holds what we ask of them all |
 | `src/server/harnesses/` | One folder for each harness that Mica can work through: its code, `harness.json` with its facts, and `models.json` |
 | `src/server/folderWork/`, `src/server/webWork/` | The two ways to work with one agent: in a folder, and on the web. `soloWork/` has what both use |
+| `src/server/skills/` | Reads, saves and copies the skills, and the tool that opens one |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the conversation, the settings, the office and the microphone |
 | `src/terminal/`, `bin/` | The commands for the terminal, and the small file that starts them |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
 | `desktop/setup/` | The setup program that installs, updates and removes Mica, and the script that packs it into `dist/` |
-| `data/` | Your saved work and settings, the engines that Mica installed, and NOCA. It stays on this computer and out of git |
+| `data/` | Your saved work and settings, your skills in `data/skills/`, the engines that Mica installed, and NOCA. It stays on this computer and out of git |
 | `src/web/logos/` | The logos that may be public, from `THIRD_PARTY_NOTICES.md`. You can put more in `data/logos/`, only for this computer: an SVG or PNG file with the id of the engine, harness or provider as its name, such as `claude.svg`, or the name of a model family, such as `qwen.svg`. Then start Mica again |
 
 ## Open source

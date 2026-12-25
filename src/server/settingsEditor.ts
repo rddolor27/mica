@@ -6,6 +6,7 @@ import type { LogoShelf } from './logoShelf.ts';
 import { type ModelChooser, refuseUnknownModel } from './modelChooser.ts';
 import type { CommandResult } from './requirementsFlow.ts';
 import type { SettingsStore } from './settings.ts';
+import type { SkillShelf } from './skills/skillShelf.ts';
 import type { Team } from './team.ts';
 import type { NocaKit } from './webWork/noca/nocaKit.ts';
 
@@ -17,6 +18,7 @@ export class SettingsEditor {
   readonly #team: Team;
   readonly #logoShelf: LogoShelf;
   readonly #webKit: NocaKit;
+  readonly #skillShelf: SkillShelf;
 
   constructor(
     settings: SettingsStore,
@@ -26,6 +28,7 @@ export class SettingsEditor {
     team: Team,
     logoShelf: LogoShelf,
     webKit: NocaKit,
+    skillShelf: SkillShelf,
   ) {
     this.#settings = settings;
     this.#modelChooser = modelChooser;
@@ -34,6 +37,7 @@ export class SettingsEditor {
     this.#team = team;
     this.#logoShelf = logoShelf;
     this.#webKit = webKit;
+    this.#skillShelf = skillShelf;
   }
 
   async readInfo(): Promise<SettingsInfo> {
@@ -49,6 +53,7 @@ export class SettingsEditor {
         modelId: this.#modelChooser.readRoleModelId(role),
       })),
       ownAgents: this.#settings.read().ownAgents,
+      skills: this.#skillShelf.readInfo(),
       limits: this.#settings.read().limits,
       mainColour: this.#settings.read().mainColour,
       showsOffice: this.#settings.read().showsOffice,

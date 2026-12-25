@@ -1,11 +1,17 @@
 import type { EngineAction, EngineInfo, ModelAction } from '../../shared/engines.ts';
 import type { ConnectionCheck, Settings, SettingsInfo } from '../../shared/settings.ts';
+import type { AddedSkills, SkillChanges } from '../../shared/skills.ts';
 import type { WebKitState } from '../../shared/webKit.ts';
 import { request } from '../requests.ts';
 
 export const fetchSettings = () => request<SettingsInfo>('/api/settings');
 
 export const saveSettings = (settings: Settings) => request('/api/settings', settings);
+
+export const saveSkills = (changes: SkillChanges) => request('/api/skills', changes);
+
+export const addSkillFolder = (folder: string) =>
+  request<AddedSkills>('/api/skill-folder', { folder });
 
 export const saveLeadModel = (modelId: string) => request('/api/lead-model', { modelId });
 

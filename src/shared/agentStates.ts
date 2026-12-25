@@ -29,6 +29,7 @@ const TOOL_STATES: Record<string, AgentState> = {
   report_check: { activity: 'checking', detail: 'Writing down what it found' },
   save_plan: { activity: 'writing', detail: 'Writing the plan' },
   save_document: { activity: 'writing', detail: 'Writing' },
+  use_skill: { activity: 'reading', detail: 'Reading a skill' },
   list_files: { activity: 'reading', detail: 'Looking at the files' },
   read_file: { activity: 'reading', detail: 'Reading a file' },
   search_files: { activity: 'searching', detail: 'Searching in the files' },

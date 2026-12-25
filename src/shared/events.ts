@@ -1,5 +1,6 @@
 import type { AgentCounts, AgentId } from './agents.ts';
 import type { AttachedFile } from './attachedFiles.ts';
+import type { SkillUse } from './skills.ts';
 import type { TokenEntry } from './tokenUsage.ts';
 
 export type OwnAgentId = `own:${string}`;
@@ -232,6 +233,7 @@ export type EventDataByType = {
   'ownerTask.requested': { planTaskId: string };
   'task.leftOut': { planTaskId: string };
   'correction.withdrawn': { comment: string };
+  'skill.opened': SkillUse;
   'folder.notesRead': NotesReading;
   'folder.looked': FolderLook;
   'webPage.read': PageLook;

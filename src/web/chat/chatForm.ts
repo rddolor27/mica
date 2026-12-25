@@ -7,6 +7,7 @@ import { createModelField, describeMissingModel } from '../modelField.ts';
 import type { Reply } from '../requests.ts';
 import { KEY_HELP, sendOnEnter } from '../sendOnEnter.ts';
 import { START_HASHES } from '../sections.ts';
+import { createSkillMenu } from '../skills/skillMenu.ts';
 
 const NEW_CHAT = '';
 
@@ -32,6 +33,7 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
   const input = createElement('textarea', { id: 'chat-text', rows: 1, ariaLabel: 'Your message' });
   const microphone = createMicrophone(input);
   const fileTray = createFileTray(showProblem);
+  const skillMenu = createSkillMenu(input);
   const modelField = createModelField(chooseModel);
   const sendButton = createElement('button', {
     type: 'submit',
@@ -56,6 +58,8 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
       fileTray.list,
       fileTray.button,
       microphone.element,
+      skillMenu.list,
+      skillMenu.button,
       modelField.element,
       sendButton,
       stopButton,

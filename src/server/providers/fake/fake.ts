@@ -204,6 +204,10 @@ function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {
 
 function answerFromTemplate(request: ModelRequest): ModelReply {
   if (request.tools.length === 0) return answerInChat(request);
+  const skillName = findMentionedSkill(request);
+  if (skillName && !hasTried(request, 'use_skill')) {
+    return callTool('use_skill', { name: skillName });
+  }
   if (offers(request, 'open_page')) return workOnWeb(request);
   if (offers(request, 'tell_owner')) return workInFolder(request);
   if (offers(request, 'save_plan')) return callTool('save_plan', makePlan(request));
@@ -229,6 +233,25 @@ function answerFromTemplate(request: ModelRequest): ModelReply {
   );
 }
 
+function findMentionedSkill({ messages }: ModelRequest): string | null {
+  const names = readBlocks(messages, 'skills').flatMap((list) =>
+    [...list.matchAll(/^([a-z0-9-]+)[ :]/gm)].map(([, name = '']) => name),
+  );
+  const words = [...readBlocks(messages, 'owner_words'), ...readBlocks(messages, 'page')]
+    .join('\n')
+    .toLowerCase();
+  return names.find((name) => words.includes(name.replaceAll('-', ' '))) ?? null;
+}
+
+function describeChosenSkills(messages: Message[]): string {
+  return readBlocks(messages, 'skill')
+    .map((block) => {
+      const [name = '', firstLine = ''] = block.split('\n').filter((line) => line.trim() !== '');
+      return `You chose the skill **${name.replace('Name: ', '')}**. It starts with: ${firstLine}\n\n`;
+    })
+    .join('');
+}
+
 function answerInChat({ messages }: ModelRequest): ModelReply {
   const [first] = messages;
   const words = readOwnerWords(messages) || (first?.role === 'user' ? first.text : '');
@@ -237,7 +260,7 @@ function answerInChat({ messages }: ModelRequest): ModelReply {
     files.length > 0 ? `These files came with it, with their first line:\n\n${files.join('\n')}\n\n` : '';
   return reply({
     endState: 'finished',
-    text: `This is the **fake model**. It only repeats you:\n\n${words}\n\n${fileText}Choose a real model next to the Send button, and it answers here.`,
+    text: `This is the **fake model**. It only repeats you:\n\n${words}\n\n${describeChosenSkills(messages)}${fileText}Choose a real model next to the Send button, and it answers here.`,
   });
 }
 
@@ -302,7 +325,10 @@ function tellOwner(text: string, workGoesOn = false): FakeStep {
 }
 
 function followSteps(request: ModelRequest, steps: FakeStep[]): ModelReply {
-  const doneCount = request.messages.filter(({ role }) => role === 'assistant').length;
+  const doneCount = request.messages.filter(
+    (message) =>
+      message.role === 'assistant' && message.toolCalls.every(({ name }) => name !== 'use_skill'),
+  ).length;
   const [toolName, input] = steps[doneCount] ?? tellOwner('All steps are done.');
   return callTool(toolName, input);
 }

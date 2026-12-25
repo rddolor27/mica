@@ -18,6 +18,7 @@ import type {
   SourceChat,
   TaskDocument,
   TaskDoer,
+  TaskKind,
 } from '../shared/events.ts';
 import {
   addUpDaySpending,
@@ -34,6 +35,7 @@ import {
 import { findFileChange, findUndoProblem } from '../shared/fileUndo.ts';
 import { CHAT_PROJECT, MAX_PROJECT_NAME_LENGTH, WEB_PROJECT } from '../shared/projects.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
+import { readChosenSkillName } from '../shared/skills.ts';
 import {
   countAgentsNeeded,
   findUndecidedTask,
@@ -66,6 +68,8 @@ import type { LoadedRole, Team } from './team.ts';
 import type { RunEvent, Tool } from './toolParts.ts';
 import { createTools } from './tools.ts';
 import { canSearchWeb } from './webSearch.ts';
+import type { Skill, SkillShelf } from './skills/skillShelf.ts';
+import { createUseSkill, type RunSkills } from './skills/skillTool.ts';
 import type { WebBrowser } from './webWork/webBrowser.ts';
 import { chooseNextStep, TOOL_NAMES, type RunStep } from './workSteps.ts';
 
@@ -99,6 +103,7 @@ export class RequirementsFlow {
   readonly #searchInstructions: string;
   readonly #webWork: WebWork;
   readonly #liveAnswers: LiveAnswers;
+  readonly #skillShelf: SkillShelf;
   readonly #goals = new Map<string, GoalView>();
   readonly #stopControls = new Map<string, AbortController>();
 
@@ -111,6 +116,7 @@ export class RequirementsFlow {
     searchInstructions: string,
     webWork: WebWork,
     liveAnswers: LiveAnswers,
+    skillShelf: SkillShelf,
   ) {
     this.#log = log;
     this.#fileInbox = fileInbox;
@@ -120,6 +126,7 @@ export class RequirementsFlow {
     this.#searchInstructions = searchInstructions;
     this.#webWork = webWork;
     this.#liveAnswers = liveAnswers;
+    this.#skillShelf = skillShelf;
     log.subscribe((event) => {
       this.#goals.set(event.goalId, applyEvent(this.#goals.get(event.goalId), event));
     });
@@ -634,7 +641,8 @@ export class RequirementsFlow {
       modelId: chosen.model.id,
       openCall: null,
     };
-    const run = this.#createRun(goal, openRun, role, chosen);
+    const skills = this.#findSkills(goal, taskKind);
+    const run = this.#createRun(goal, openRun, role, chosen, skills);
     const folder = goal.soloWork?.folder;
     const folderNotes = folder ? readFolderNotes(folder) : null;
     this.#log.append({
@@ -651,6 +659,7 @@ export class RequirementsFlow {
           this.#team.listRoles(goal.project),
           openRun.planTaskId,
           folderNotes,
+          skills,
         ),
         toolNames: run.tools.map(({ name }) => name),
         modelId: chosen.model.id,
@@ -670,7 +679,32 @@ export class RequirementsFlow {
         data: { path, isCut, problem },
       });
     }
+    const newNames = listChosenSkillNames(goal.soloWork?.unansweredWords ?? []);
+    for (const { name } of skills.chosen.filter((skill) => newNames.includes(skill.name))) {
+      this.#log.append({
+        type: 'skill.opened',
+        goalId: goal.id,
+        runId,
+        roleId: role.id,
+        data: { name, openedBy: 'owner', fileName: null },
+      });
+    }
     return run;
+  }
+
+  #findSkills({ soloWork, conversation }: GoalView, taskKind: TaskKind): RunSkills {
+    const canOpenSkills = TOOL_NAMES[taskKind].includes('use_skill');
+    if (!soloWork && !canOpenSkills) return { chosen: [], offered: [] };
+    const ownerTexts = conversation.flatMap((item) => (item.kind === 'ownerText' ? item.text : []));
+    const chosenNames = soloWork ? listChosenSkillNames(ownerTexts) : [];
+    const skills = this.#skillShelf.listSkills(soloWork?.folder ?? null);
+    const isChosen = ({ name }: Skill) => chosenNames.includes(name);
+    return {
+      chosen: skills.filter(isChosen),
+      offered: canOpenSkills
+        ? skills.filter((skill) => !isChosen(skill) && !skill.startsOnlyByOwner)
+        : [],
+    };
   }
 
   #findRole({ soloWork, project }: GoalView, roleId: RoleId): LoadedRole | null {
@@ -683,7 +717,13 @@ export class RequirementsFlow {
     const goal = this.#readGoal(goalId);
     const role = this.#findRole(goal, openRun.roleId);
     if (!role) throw new Error(`The team has no ${openRun.roleId}`);
-    return this.#createRun(goal, openRun, role, this.#modelChooser.findModel(openRun.modelId));
+    return this.#createRun(
+      goal,
+      openRun,
+      role,
+      this.#modelChooser.findModel(openRun.modelId),
+      this.#findSkills(goal, openRun.taskKind),
+    );
   }
 
   #createRun(
@@ -691,7 +731,9 @@ export class RequirementsFlow {
     openRun: OpenRun,
     role: LoadedRole,
     chosen: ChosenModel,
+    skills: RunSkills,
   ): AgentRun {
+    const usableSkills = [...skills.chosen, ...skills.offered];
     const toolNames = TOOL_NAMES[openRun.taskKind];
     const canSearch = role.maxWebSearches > 0 && canSearchWeb(chosen);
     const isInChat = openRun.taskKind === 'answerInChat';
@@ -702,7 +744,12 @@ export class RequirementsFlow {
       role,
       tools: createTools(
         this.#team.listAuthorIds(project),
-        soloWork ? this.#createSoloTools(soloWork) : [],
+        [
+          ...(usableSkills.length > 0
+            ? [createUseSkill(usableSkills, openRun.taskKind === 'workInFolder')]
+            : []),
+          ...(soloWork ? this.#createSoloTools(soloWork) : []),
+        ],
       ).filter(
         ({ name }) => toolNames.includes(name) && (name !== 'search_web' || canSearch),
       ),
@@ -798,6 +845,10 @@ export class RequirementsFlow {
     this.#endOpenRuns(goalId, 'appError', message);
     this.#pauseGoal(goalId, 'appError', message);
   }
+}
+
+function listChosenSkillNames(ownerTexts: string[]): string[] {
+  return ownerTexts.flatMap((text) => readChosenSkillName(text) ?? []);
 }
 
 function copyFile({ name, text }: FileText): WaitingFile {

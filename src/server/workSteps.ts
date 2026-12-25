@@ -12,10 +12,11 @@ export const TOOL_NAMES: Record<TaskKind, string[]> = {
   revise: ['search_web', 'share_understanding', 'change_requirements'],
   check: ['report_check'],
   plan: ['save_plan'],
-  writeDocument: ['search_web', 'save_document'],
-  fixDocument: ['search_web', 'save_document'],
+  writeDocument: ['use_skill', 'search_web', 'save_document'],
+  fixDocument: ['use_skill', 'search_web', 'save_document'],
   checkDocument: ['report_check'],
   workInFolder: [
+    'use_skill',
     'list_files',
     'read_file',
     'search_files',
@@ -25,6 +26,7 @@ export const TOOL_NAMES: Record<TaskKind, string[]> = {
     'tell_owner',
   ],
   workOnWeb: [
+    'use_skill',
     'open_page',
     'read_page',
     'scroll_page',

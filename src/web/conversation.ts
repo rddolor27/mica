@@ -184,6 +184,9 @@ function createConversationItem(goalId: string, item: ConversationItem): HTMLEle
     case 'correctionWithdrawn':
       return createNote('You', `Took back this change: ${item.comment}`);
 
+    case 'skillOpened':
+      return createSkillNote(item);
+
     case 'notesRead':
       return createNote('Agent', describeNotesReading(item));
 
@@ -221,6 +224,21 @@ function createConversationItem(goalId: string, item: ConversationItem): HTMLEle
     case 'paused':
       return createNote('Paused', item.message);
   }
+}
+
+function createSkillNote({
+  agentId,
+  name,
+  openedBy,
+  fileName,
+}: Extract<ConversationItem, { kind: 'skillOpened' }>): HTMLElement {
+  if (openedBy === 'owner') return createNote('You', `Chose the skill ${name}.`);
+  return createNote(
+    agentId ? nameAgent(agentId) : 'Agent',
+    fileName === null
+      ? `Opened the skill ${name}.`
+      : `Read ${fileName} from the skill ${name}.`,
+  );
 }
 
 function describeApproval({

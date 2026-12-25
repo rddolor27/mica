@@ -14,6 +14,13 @@ import type { EngineAction, ModelAction } from '../shared/engines.ts';
 import type { LiveAnswer } from '../shared/liveAnswer.ts';
 import type { MainColourId } from '../shared/mainColours.ts';
 import type { Settings } from '../shared/settings.ts';
+import {
+  MAX_OWN_SKILLS,
+  MAX_SKILL_DESCRIPTION_LENGTH,
+  MAX_SKILL_INSTRUCTIONS_LENGTH,
+  MAX_SKILL_NAME_LENGTH,
+  type SkillChanges,
+} from '../shared/skills.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import {
   colourLogo,
@@ -37,6 +44,7 @@ import { findSchemaProblem, type JsonSchema, type ObjectSchema } from './schema.
 import { redactSecrets } from './secrets.ts';
 import { settingsSchema } from './settings.ts';
 import type { SettingsEditor } from './settingsEditor.ts';
+import type { SkillShelf } from './skills/skillShelf.ts';
 import type { NocaKit } from './webWork/noca/nocaKit.ts';
 
 const MAX_BODY_BYTES = 500_000;
@@ -101,6 +109,7 @@ export type WebParts = {
   settingsEditor: SettingsEditor;
   folderPicker: FolderPicker;
   webKit: NocaKit;
+  skillShelf: SkillShelf;
   readTeamInfo(): TeamInfo;
   readMainColourId(): MainColourId;
 };
@@ -280,6 +289,39 @@ const folderChoiceSchema: ObjectSchema = {
   additionalProperties: false,
 };
 
+const skillName = { type: 'string', minLength: 1, maxLength: MAX_SKILL_NAME_LENGTH } as const;
+
+const skillChangesSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    drafts: {
+      type: 'array',
+      maxItems: MAX_OWN_SKILLS,
+      items: {
+        type: 'object',
+        properties: {
+          oldName: skillName,
+          name: skillName,
+          description: { type: 'string', minLength: 1, maxLength: MAX_SKILL_DESCRIPTION_LENGTH },
+          instructions: { type: 'string', minLength: 1, maxLength: MAX_SKILL_INSTRUCTIONS_LENGTH },
+        },
+        required: ['name', 'description', 'instructions'],
+        additionalProperties: false,
+      },
+    },
+    removedNames: { type: 'array', maxItems: MAX_OWN_SKILLS, items: skillName },
+  },
+  required: ['drafts', 'removedNames'],
+  additionalProperties: false,
+};
+
+const skillFolderSchema: ObjectSchema = {
+  type: 'object',
+  properties: { folder: { type: 'string', maxLength: MAX_PATH_LENGTH } },
+  required: ['folder'],
+  additionalProperties: false,
+};
+
 const undoSchema: ObjectSchema = {
   type: 'object',
   properties: { changeId: { type: 'string', minLength: 1, maxLength: 60 } },
@@ -455,6 +497,7 @@ function createAppCommands({
   settingsEditor,
   folderPicker,
   webKit,
+  skillShelf,
 }: WebParts): Map<string, AppCommand> {
   return new Map<string, AppCommand>([
     [
@@ -553,6 +596,39 @@ function createAppCommands({
           return chosen.ok
             ? { status: 200, body: { folder: chosen.folder } }
             : { status: 409, body: { message: chosen.message } };
+        },
+      },
+    ],
+    [
+      '/api/skills',
+      {
+        schema: skillChangesSchema,
+        run: (body) => toWebReply(skillShelf.save(body as SkillChanges)),
+      },
+    ],
+    [
+      '/api/skill-choices',
+      {
+        schema: skillFolderSchema,
+        run(body) {
+          const { folder } = body as { folder: string };
+          return { status: 200, body: skillShelf.listChoices(folder) };
+        },
+      },
+    ],
+    [
+      '/api/skill-folder',
+      {
+        schema: skillFolderSchema,
+        async run(body) {
+          const { folder } = body as { folder: string };
+          const added = await skillShelf.addFrom(folder);
+          return added.ok
+            ? {
+                status: 200,
+                body: { addedNames: added.addedNames, problems: added.problems },
+              }
+            : { status: 409, body: { message: added.message } };
         },
       },
     ],

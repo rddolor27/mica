@@ -21,6 +21,7 @@ import { createProviders } from './providers/index.ts';
 import { RequirementsFlow } from './requirementsFlow.ts';
 import { SettingsStore } from './settings.ts';
 import { SettingsEditor } from './settingsEditor.ts';
+import { SkillShelf } from './skills/skillShelf.ts';
 import {
   describeTeamProblem,
   loadSearchInstructions,
@@ -88,6 +89,7 @@ export async function startServer(): Promise<RunningServer> {
   const webBrowser = new WebBrowser(webKit, join(dataFolder, 'web-sessions'));
   const liveAnswers = new LiveAnswers();
   const fileInbox = new FileInbox();
+  const skillShelf = new SkillShelf(join(dataFolder, 'skills'));
   const flow = new RequirementsFlow(
     log,
     fileInbox,
@@ -97,6 +99,7 @@ export async function startServer(): Promise<RunningServer> {
     searchInstructions,
     { browser: webBrowser, tools: createWebTools(webBrowser, port) },
     liveAnswers,
+    skillShelf,
   );
   log.subscribe((event) => webBrowser.followWork(event));
   log.subscribe((event) => liveAnswers.followWork(event));
@@ -122,7 +125,9 @@ export async function startServer(): Promise<RunningServer> {
       team,
       logoShelf,
       webKit,
+      skillShelf,
     ),
+    skillShelf,
     folderPicker: new FolderPicker(),
     webKit,
     readTeamInfo,

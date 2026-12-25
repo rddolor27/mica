@@ -312,7 +312,7 @@ const reportCheck: Tool = {
   },
 };
 
-export function createTools(authorIds: AuthorId[], soloTools: Tool[]): Tool[] {
+export function createTools(authorIds: AuthorId[], otherTools: Tool[]): Tool[] {
   return [
     searchTheWeb,
     shareUnderstanding,
@@ -322,7 +322,7 @@ export function createTools(authorIds: AuthorId[], soloTools: Tool[]): Tool[] {
     reportCheck,
     createSavePlan(authorIds),
     saveDocument,
-    ...soloTools,
+    ...otherTools,
   ];
 }
 

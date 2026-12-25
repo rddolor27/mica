@@ -40,6 +40,7 @@ import { createProjectFields, readChosenProject } from './projectFields.ts';
 import type { Reply } from './requests.ts';
 import { KEY_HELP, sendOnEnter } from './sendOnEnter.ts';
 import { createFolderField, createPlaceChoice, readChosenPlace } from './sessionFields.ts';
+import { createSkillMenu } from './skills/skillMenu.ts';
 import { openDocuments } from './talkTabs.ts';
 import { askAboutWebAction, createWebActionView } from './webWork/webActionView.ts';
 import { createDocumentChoice, createDoerFields, nameDocument } from './workForms.ts';
@@ -210,6 +211,10 @@ function createSessionForm({ knownFolders, openGoal }: ActionAreaParts): HTMLEle
     createPlaceChoice(),
     createComposer(
       input,
+      ...createSkillTools(input, () => {
+        const place = readChosenPlace(form);
+        return place.kind === 'folder' ? place.folder : '';
+      }),
       createFolderField(knownFolders, (message) => showFormProblem(form, message)),
       sessionModel.element,
       createSubmitButton('Send'),
@@ -370,7 +375,7 @@ function createMessageForm(goal: GoalView): HTMLElement {
   submitOnEnter(message);
   return createForm(
     () => sendMessage(goal.id, message.value),
-    createComposer(message, sessionModel.element, createSubmitButton('Send')),
+    createSessionComposer(goal, message, createSubmitButton('Send')),
   );
 }
 
@@ -595,7 +600,7 @@ function createPausedBar(goal: GoalView): HTMLElement {
       createElement('p', { textContent: describePause(goal) }),
       createSubmitButton('Continue'),
     ),
-    goal.soloWork !== null && createComposer(message, sessionModel.element),
+    goal.soloWork !== null && createSessionComposer(goal, message),
     findOpenCorrection(goal) !== null &&
       createButtonRow(
         createCommandButton('Go back without your last change', () => withdrawCorrection(goal.id)),
@@ -616,6 +621,24 @@ function describePause(goal: GoalView): string {
   return hasStoppedByItself(goal)
     ? `The work stopped because of a problem. What was finished is saved. Press Continue to try again. If it stops again, choose another model ${goal.soloWork ? 'here' : 'in Settings'}.`
     : 'The work is paused. What was finished is saved.';
+}
+
+function createSessionComposer(
+  { soloWork }: GoalView,
+  message: HTMLTextAreaElement,
+  ...tools: HTMLElement[]
+): HTMLElement {
+  return createComposer(
+    message,
+    ...createSkillTools(message, () => soloWork?.folder ?? ''),
+    sessionModel.element,
+    ...tools,
+  );
+}
+
+function createSkillTools(input: HTMLTextAreaElement, readFolder: () => string): HTMLElement[] {
+  const { list, button } = createSkillMenu(input, readFolder);
+  return [list, button];
 }
 
 function createComposer(

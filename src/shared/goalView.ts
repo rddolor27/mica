@@ -46,6 +46,7 @@ import type {
 import { OWNER_LEAVES_IT_TO_ANALYST } from './events.ts';
 import { findPageChanges, type PageChanges } from './pageChanges.ts';
 import { CHAT_PROJECT, FIRST_PROJECT } from './projects.ts';
+import type { SkillUse } from './skills.ts';
 import { addTokenEntry, countAnswer, type TokenEntry } from './tokenUsage.ts';
 import { readWebsite } from './webAddress.ts';
 import {
@@ -93,6 +94,7 @@ export type ConversationItem =
     }
   | { kind: 'taskLeftOut'; planTaskId: string; title: string }
   | { kind: 'correctionWithdrawn'; comment: string }
+  | ({ kind: 'skillOpened'; agentId: AgentId | null } & SkillUse)
   | ({ kind: 'notesRead' } & NotesReading)
   | ({ kind: 'folderLooked' } & FolderLook)
   | ({ kind: 'webPageRead' } & PageLook)
@@ -551,6 +553,13 @@ function applyGoalChange(
       };
     }
 
+    case 'skill.opened': {
+      const { name, openedBy } = event.data;
+      const agentId = goal.soloWork ? null : (findRun(goal, event.runId)?.agentId ?? null);
+      const title = openedBy === 'owner' ? dropSkillName(goal.title, name) : goal.title;
+      return addToConversation({ ...goal, title }, { kind: 'skillOpened', agentId, ...event.data });
+    }
+
     case 'folder.notesRead':
       return addToConversation(goal, { kind: 'notesRead', ...event.data });
 
@@ -993,6 +1002,11 @@ function addUp(amounts: number[]): number {
 function shortenToTitle(text: string): string {
   const line = text.trim().replace(/\s+/g, ' ');
   return line.length <= 60 ? line : `${line.slice(0, 57).trimEnd()}...`;
+}
+
+function dropSkillName(title: string, name: string): string {
+  const start = `/${name} `;
+  return title.toLowerCase().startsWith(start) ? title.slice(start.length) : title;
 }
 
 function withAgentState(goal: GoalView, agentId: AgentId, state: AgentState): GoalView {

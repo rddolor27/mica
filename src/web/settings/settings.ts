@@ -30,6 +30,10 @@ export function prepareSettings(
   });
   findElement('open-settings').addEventListener('click', () => openSettings());
   findElement('open-own-agents').addEventListener('click', () => openSettings('agents'));
+  document.addEventListener('click', ({ target }) => {
+    const opener = target instanceof Element && target.closest('[data-opens-settings]');
+    if (opener instanceof HTMLElement) openSettings(opener.dataset.opensSettings as SectionId);
+  });
   void readSettings().then(refreshTeam);
 
   async function openSettings(sectionId?: SectionId): Promise<void> {
