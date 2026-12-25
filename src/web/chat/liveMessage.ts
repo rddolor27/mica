@@ -18,7 +18,7 @@ export function showLiveMessage(
 ): void {
   if (chat.stage !== 'working') return message.remove();
   const [run] = chat.openRuns;
-  author.dataset.modelId = run?.modelId ?? chat.soloWork?.chatModelId ?? '';
+  author.dataset.modelId = run?.modelId ?? chat.soloWork?.modelId ?? '';
   const parts = answerSoFar
     ? [...createAnswerText(answerSoFar).children]
     : [createWaitingLine(describeChatWait(chat))];

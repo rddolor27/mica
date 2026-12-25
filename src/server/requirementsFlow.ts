@@ -11,6 +11,7 @@ import type { AttachedFile } from '../shared/attachedFiles.ts';
 import type {
   Answer,
   ApprovalSubject,
+  EventDataByType,
   HarnessEvent,
   RoleId,
   RunEndReason,
@@ -76,9 +77,10 @@ const CALL_ENDINGS: HarnessEvent['type'][] = [
   'run.ended',
 ];
 
-const MISSING_CHAT_MODEL_TEXT = 'This model is not in the list anymore. Choose another one.';
+const MISSING_MODEL_TEXT = 'This model is not in the list anymore. Choose another one.';
 const MISSING_CHAT_TEXT = 'This chat is not there anymore.';
 const STILL_ANSWERING_TEXT = 'The model is still answering. Press Stop first.';
+const STILL_WORKING_TEXT = 'The agent is still working. Press Stop first.';
 
 export type CommandResult = { ok: true } | { ok: false; message: string };
 
@@ -179,25 +181,35 @@ export class RequirementsFlow {
     return { ok: true, goalId };
   }
 
-  startFolderWork(text: string, typedFolder: string): { ok: true; goalId: string } | Refusal {
+  startFolderWork(
+    text: string,
+    typedFolder: string,
+    modelId: string,
+  ): { ok: true; goalId: string } | Refusal {
     const found = findWorkFolder(typedFolder);
     if (!found.ok) return found;
     const { folder } = found;
     const project = basename(folder).slice(0, MAX_PROJECT_NAME_LENGTH);
-    const goalId = randomUUID();
-    this.#recordOwnerStep(goalId, { type: 'goal.created', data: { text, project, folder } });
-    this.#letTeamWork(goalId);
-    return { ok: true, goalId };
+    return this.#startSession({ text, project, folder, sessionModelId: modelId });
   }
 
-  startWebWork(text: string): { ok: true; goalId: string } | Refusal {
+  startWebWork(text: string, modelId: string): { ok: true; goalId: string } | Refusal {
     const problem = this.#webWork.browser.findStartProblem();
     if (problem !== null) return refuse(problem);
-    const goalId = randomUUID();
-    this.#recordOwnerStep(goalId, {
-      type: 'goal.created',
-      data: { text, project: WEB_PROJECT, isOnWeb: true },
+    return this.#startSession({
+      text,
+      project: WEB_PROJECT,
+      isOnWeb: true,
+      sessionModelId: modelId,
     });
+  }
+
+  #startSession(
+    data: EventDataByType['goal.created'] & { sessionModelId: string },
+  ): { ok: true; goalId: string } | Refusal {
+    if (!this.#modelChooser.hasModel(data.sessionModelId)) return refuse(MISSING_MODEL_TEXT);
+    const goalId = randomUUID();
+    this.#recordOwnerStep(goalId, { type: 'goal.created', data });
     this.#letTeamWork(goalId);
     return { ok: true, goalId };
   }
@@ -207,7 +219,7 @@ export class RequirementsFlow {
     modelId: string,
     fileIds: string[],
   ): { ok: true; goalId: string } | Refusal {
-    if (!this.#modelChooser.hasModel(modelId)) return refuse(MISSING_CHAT_MODEL_TEXT);
+    if (!this.#modelChooser.hasModel(modelId)) return refuse(MISSING_MODEL_TEXT);
     const found = this.#fileInbox.findFiles(fileIds, []);
     if (!found.ok) return found;
     const goalId = randomUUID();
@@ -224,11 +236,14 @@ export class RequirementsFlow {
     return { ok: true, goalId };
   }
 
-  chooseChatModel(goalId: string, modelId: string): CommandResult {
-    const chat = this.#findChat(goalId);
-    if (!chat) return reject(MISSING_CHAT_TEXT);
-    if (chat.stage === 'working') return reject(STILL_ANSWERING_TEXT);
-    if (!this.#modelChooser.hasModel(modelId)) return reject(MISSING_CHAT_MODEL_TEXT);
+  chooseModel(goalId: string, modelId: string): CommandResult {
+    const goal = this.#goals.get(goalId);
+    if (goal?.isDeleted) return reject(MISSING_CHAT_TEXT);
+    if (!goal?.soloWork) return reject('Choose the models of the team in Settings.');
+    if (!isWaitingForMessage(goal)) {
+      return reject(isChat(goal) ? STILL_ANSWERING_TEXT : STILL_WORKING_TEXT);
+    }
+    if (!this.#modelChooser.hasModel(modelId)) return reject(MISSING_MODEL_TEXT);
     this.#recordOwnerStep(goalId, { type: 'chatModel.chosen', data: { modelId } });
     return { ok: true };
   }
@@ -251,7 +266,7 @@ export class RequirementsFlow {
       goalId,
       runId: null,
       roleId: null,
-      data: { chatModelId: soloWork?.chatModelId ?? '', costByDay, tokenEntries },
+      data: { chatModelId: soloWork?.modelId ?? '', costByDay, tokenEntries },
     });
     return { ok: true };
   }
@@ -260,9 +275,7 @@ export class RequirementsFlow {
     const goal = this.#goals.get(goalId);
     if (goal?.isDeleted) return reject(MISSING_CHAT_TEXT);
     if (!goal?.soloWork) return reject('Only an agent that works alone takes messages.');
-    if (goal.stage !== 'answered' && goal.stage !== 'paused') {
-      return reject('The agent is still working. Press Stop first.');
-    }
+    if (!isWaitingForMessage(goal)) return reject(STILL_WORKING_TEXT);
     if (fileIds.length > 0 && !isChat(goal)) return reject('Files can only go into a chat.');
     const found = this.#fileInbox.findFiles(fileIds, goal.files);
     if (!found.ok) return found;
@@ -576,15 +589,15 @@ export class RequirementsFlow {
           message: `${step.planTaskId} is for ${nameRole(roleId)}, and that agent is not on the team of this project anymore. Create it again in Settings, then press Continue.`,
         };
       }
-      const chatModelId = goal.soloWork?.chatModelId;
-      const chosen = chatModelId
-        ? this.#modelChooser.findModelIfListed(chatModelId)
+      const modelId = goal.soloWork?.modelId;
+      const chosen = modelId
+        ? this.#modelChooser.findModelIfListed(modelId)
         : this.#modelChooser.findRoleModel(role);
       if (!chosen) {
         return {
           reason: 'modelError',
-          message: chatModelId
-            ? MISSING_CHAT_MODEL_TEXT
+          message: modelId
+            ? MISSING_MODEL_TEXT
             : `${role.title} has no model. Choose one in Settings.`,
         };
       }
@@ -684,7 +697,7 @@ export class RequirementsFlow {
     const isInChat = openRun.taskKind === 'answerInChat';
     return {
       ...this.#createRunRecord(goalId, openRun),
-      ...(isInChat && { agentName: chosen.model.label }),
+      ...(soloWork && { agentName: chosen.model.label }),
       ...chosen,
       role,
       tools: createTools(
@@ -797,6 +810,10 @@ function listNames(files: WaitingFile[]): AttachedFile[] {
 
 function describeAppError(error: unknown): string {
   return `The app had an error: ${error instanceof Error ? error.message : String(error)}`;
+}
+
+function isWaitingForMessage({ stage }: GoalView): boolean {
+  return stage === 'answered' || stage === 'paused';
 }
 
 function reject(message: string): CommandResult {

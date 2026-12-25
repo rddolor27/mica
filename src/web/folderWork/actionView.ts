@@ -69,7 +69,7 @@ function createStep(title: string, content: HTMLElement): HTMLElement {
     createElement(
       'summary',
       {},
-      createElement('strong', { textContent: 'Orchestrator: ' }),
+      createElement('strong', { textContent: 'Agent: ' }),
       title,
     ),
     content,

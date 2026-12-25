@@ -1,6 +1,6 @@
 import type { SettingsInfo } from '../../shared/settings.ts';
 import { createElement, findElement } from '../dom.ts';
-import { showChatModels } from '../chat/chatModel.ts';
+import { showFieldModels } from '../modelField.ts';
 import type { Reply } from '../requests.ts';
 import { prepareLeadPicker } from './leadPicker.ts';
 import { createSettingsForm, type SectionId } from './settingsForm.ts';
@@ -63,7 +63,7 @@ export function prepareSettings(
     if (reply.ok) {
       markSettingsProblem(reply.value);
       showLeadModels(reply.value);
-      showChatModels(reply.value);
+      showFieldModels(reply.value);
     }
     return reply;
   }

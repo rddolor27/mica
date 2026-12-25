@@ -1,4 +1,5 @@
 import { nameAgent } from '../../shared/agents.ts';
+import type { WorkSection } from '../../shared/goalView.ts';
 import { addUpTokens, countAllTokens, type TokenRecord } from '../../shared/tokenUsage.ts';
 
 const MS_PER_DAY = 86_400_000;
@@ -31,14 +32,20 @@ export const BY_MODEL: Grouping = {
   findName: ({ modelId }, modelLabels) => modelLabels[modelId] ?? modelId,
 };
 
+const SOLO_NAMES: Record<Exclude<WorkSection, 'team'>, string> = {
+  chat: 'Your chats, without an agent',
+  session: 'Your sessions, with one agent',
+};
+
 export const BY_AGENT: Grouping = {
   label: 'By agent',
-  findId: ({ agentId, isChat }) => (isChat ? 'chat' : agentId),
-  findName: ({ agentId, isChat }) => (isChat ? 'Your chats, without an agent' : nameAgent(agentId)),
+  findId: ({ agentId, section }) => (section === 'team' ? agentId : section),
+  findName: ({ agentId, section }) =>
+    section === 'team' ? nameAgent(agentId) : SOLO_NAMES[section],
 };
 
 export const BY_IDEA: Grouping = {
-  label: 'By idea or chat',
+  label: 'By idea, session or chat',
   findId: ({ goalId, isDeleted }) => (isDeleted ? 'deleted' : goalId),
   findName: ({ goalTitle, isDeleted }) => (isDeleted ? 'Your deleted chats' : goalTitle),
   findProject: ({ project, isDeleted }) => (isDeleted ? null : project),

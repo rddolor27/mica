@@ -6,7 +6,6 @@ import {
   MAX_JOB_LENGTH,
   type OwnAgent,
 } from '../../shared/ownAgents.ts';
-import { FIRST_PROJECT } from '../../shared/projects.ts';
 import type { ProviderInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import { createPortrait } from '../office/portrait.ts';
@@ -190,8 +189,7 @@ function createPlaceChoice(
   chosenProject: string | undefined,
   projectNames: string[],
 ): { element: HTMLElement; select: HTMLSelectElement } {
-  const knownNames = projectNames.length > 0 ? projectNames : [FIRST_PROJECT];
-  const names = new Set([...knownNames, ...(chosenProject ? [chosenProject] : [])]);
+  const names = new Set([...projectNames, ...(chosenProject ? [chosenProject] : [])]);
   const select = createElement(
     'select',
     { id },

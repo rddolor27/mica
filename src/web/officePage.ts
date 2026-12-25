@@ -34,18 +34,18 @@ function showConnection(isConnectedNow: boolean): void {
 }
 
 function showPage(): void {
-  const { ideas, chats, deletedChats } = separateChats(goals.values());
+  const { agentWork, chats, deletedChats } = separateChats(goals.values());
   const chosenGoal = goals.get(location.hash.slice(1));
-  const openGoal = chosenGoal ?? goals.get(openGoalId) ?? ideas.at(-1);
+  const openGoal = chosenGoal ?? goals.get(openGoalId) ?? agentWork.at(-1);
   openGoalId = openGoal?.id ?? '';
-  const waitingCount = listWaitingGoals(ideas).length;
+  const waitingCount = listWaitingGoals(agentWork).length;
   document.title = waitingCount > 0 ? `(${waitingCount}) Mica office` : 'Mica office';
   showNews();
   findElement('office').hidden = !teamInfo.showsOffice;
   if (!teamInfo.showsOffice) return;
   showOffice({
     teamInfo,
-    projects: groupByProject(ideas),
+    projects: groupByProject(agentWork),
     chats: [...chats, ...deletedChats],
     openGoal,
     openProjectName: openGoal?.project ?? 'New project',
@@ -73,11 +73,11 @@ function findNews(): News {
       text: 'The office is off. Turn it on in the Settings of Mica, then come back here.',
     };
   }
-  const { ideas } = separateChats(goals.values());
-  if (ideas.length === 0) {
-    return { urgency: 'quiet', text: 'There are no ideas yet. Start one in Mica.' };
+  const { agentWork } = separateChats(goals.values());
+  if (agentWork.length === 0) {
+    return { urgency: 'quiet', text: 'No agent has worked yet. Start a session or an idea in Mica.' };
   }
-  const waitingGoals = listWaitingGoals(ideas);
+  const waitingGoals = listWaitingGoals(agentWork);
   if (waitingGoals.length > 0) {
     return {
       urgency: 'needsOwner',

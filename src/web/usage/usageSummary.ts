@@ -27,7 +27,8 @@ const SAME_WITHIN_SHARE = 0.1;
 
 const BY_AGENT_IN_SENTENCE: Grouping = {
   ...BY_AGENT,
-  findName: ({ agentId, isChat }) => (isChat ? 'your chats' : nameAgentInSentence(agentId)),
+  findName: ({ agentId, section }) =>
+    section === 'team' ? nameAgentInSentence(agentId) : `your ${section}s`,
 };
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', {

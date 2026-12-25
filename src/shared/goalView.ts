@@ -3,6 +3,7 @@ import {
   type AgentId,
   listAgentIds,
   listAuthors,
+  nameAgent,
   nameAgentInSentence,
   ONE_OF_EACH,
 } from './agents.ts';
@@ -132,10 +133,12 @@ export type OpenRun = {
 
 export type Spending = Cost & { openCallsMaxCostUsd: number };
 
+export type WorkSection = 'chat' | 'session' | 'team';
+
 export type SoloWork = {
   taskKind: SoloTaskKind;
   folder: string | null;
-  chatModelId: string | null;
+  modelId: string | null;
   unansweredWords: string[];
   openRequest: { callId: string; action: AskedAction } | null;
   mayChangeFiles: boolean;
@@ -615,7 +618,7 @@ function applyGoalChange(
     }
 
     case 'chatModel.chosen':
-      return changeSoloWork(goal, { chatModelId: event.data.modelId });
+      return changeSoloWork(goal, { modelId: event.data.modelId });
 
     case 'chat.renamed':
       return { ...goal, title: event.data.title };
@@ -631,16 +634,35 @@ export function isChat({ soloWork }: GoalView): boolean {
   return soloWork?.taskKind === 'answerInChat';
 }
 
+export function findWorkSection(goal: GoalView): WorkSection {
+  if (isChat(goal)) return 'chat';
+  return goal.soloWork ? 'session' : 'team';
+}
+
 export function separateChats(goals: Iterable<GoalView>): {
-  ideas: GoalView[];
+  agentWork: GoalView[];
   chats: GoalView[];
   deletedChats: GoalView[];
 } {
-  const { ideas = [], chats = [], deletedChats = [] } = Object.groupBy(goals, (goal) => {
+  const { agentWork = [], chats = [], deletedChats = [] } = Object.groupBy(goals, (goal) => {
     if (goal.isDeleted) return 'deletedChats';
-    return isChat(goal) ? 'chats' : 'ideas';
+    return isChat(goal) ? 'chats' : 'agentWork';
   });
-  return { ideas, chats, deletedChats };
+  return { agentWork, chats, deletedChats };
+}
+
+export function separateSessions(agentWork: GoalView[]): {
+  ideas: GoalView[];
+  sessions: GoalView[];
+} {
+  const { ideas = [], sessions = [] } = Object.groupBy(agentWork, ({ soloWork }) =>
+    soloWork ? 'sessions' : 'ideas',
+  );
+  return { ideas, sessions };
+}
+
+export function nameWorker(goal: GoalView | undefined, agentId: AgentId): string {
+  return goal?.soloWork ? 'Agent' : nameAgent(agentId);
 }
 
 export function needsOwner(goal: GoalView): boolean {
@@ -803,7 +825,7 @@ function createSoloWork(created: EventDataByType['goal.created']): SoloWork | nu
     taskKind && {
       taskKind,
       folder: created.folder ?? null,
-      chatModelId: created.chatModelId ?? null,
+      modelId: created.chatModelId ?? created.sessionModelId ?? null,
       unansweredWords: [created.text],
       openRequest: null,
       mayChangeFiles: false,

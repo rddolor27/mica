@@ -31,4 +31,4 @@ Option 1 is proposed.
 - **Harder:** the owner must read each command. A command can also read a file that is closed for the file tools, and its output goes to the model.
 - **The owner can undo a change of a file, but not what a command did.** Undo works only while the file is as the agent left it. The conversation keeps every line that was removed.
 - **To move to option 2 later:** only `src/server/folderWork/runCommand.ts` changes.
-- **To undo it:** delete `src/server/folderWork/`, the way "One agent in a folder" on the start page, and its event types.
+- **To undo it:** delete `src/server/folderWork/`, the choice "In a folder" in Session, and its event types.

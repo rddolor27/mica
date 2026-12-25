@@ -267,8 +267,9 @@ const folderWorkSchema: ObjectSchema = {
   properties: {
     text: { ...ownerText, minLength: 1 },
     folder: { type: 'string', maxLength: MAX_PATH_LENGTH },
+    modelId: { type: 'string', minLength: 1 },
   },
-  required: ['text', 'folder'],
+  required: ['text', 'folder', 'modelId'],
   additionalProperties: false,
 };
 
@@ -288,8 +289,11 @@ const undoSchema: ObjectSchema = {
 
 const webWorkSchema: ObjectSchema = {
   type: 'object',
-  properties: { text: { ...ownerText, minLength: 1 } },
-  required: ['text'],
+  properties: {
+    text: { ...ownerText, minLength: 1 },
+    modelId: { type: 'string', minLength: 1 },
+  },
+  required: ['text', 'modelId'],
   additionalProperties: false,
 };
 
@@ -487,8 +491,12 @@ function createAppCommands({
       {
         schema: folderWorkSchema,
         run(body) {
-          const { text, folder } = body as { text: string; folder: string };
-          const started = flow.startFolderWork(text.trim(), folder);
+          const { text, folder, modelId } = body as {
+            text: string;
+            folder: string;
+            modelId: string;
+          };
+          const started = flow.startFolderWork(text.trim(), folder, modelId);
           return started.ok
             ? { status: 201, body: { goalId: started.goalId } }
             : { status: 400, body: { message: started.message } };
@@ -500,8 +508,8 @@ function createAppCommands({
       {
         schema: webWorkSchema,
         run(body) {
-          const { text } = body as { text: string };
-          const started = flow.startWebWork(text.trim());
+          const { text, modelId } = body as { text: string; modelId: string };
+          const started = flow.startWebWork(text.trim(), modelId);
           return started.ok
             ? { status: 201, body: { goalId: started.goalId } }
             : { status: 409, body: { message: started.message } };
@@ -654,7 +662,7 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
         schema: modelChoiceSchema,
         run(goalId, body) {
           const { modelId } = body as { modelId: string };
-          return flow.chooseChatModel(goalId, modelId);
+          return flow.chooseModel(goalId, modelId);
         },
       },
     ],

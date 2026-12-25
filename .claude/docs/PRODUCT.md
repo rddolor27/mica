@@ -8,7 +8,7 @@ Mica is a harness that can run every engine, or the one the owner chooses. The o
 
 The agents are a company that the owner oversees. The owner gives a goal. A main orchestrator breaks it into tasks and hands them to roles such as business analyst and QA. The office shows each agent working, so the owner can see what is happening at a glance.
 
-## Decided (22 to 25 December 2026)
+## Decided (22 to 26 December 2026)
 
 | # | Decision | What it means for the build |
 |---|---|---|
@@ -35,10 +35,11 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 21 | Mica is open source. The owner doesn't want to earn money with it | The README lists everything that Mica uses, with makers and licences. The app doesn't show that list. A new part goes on it in the same change |
 | 22 | NOCA, the open computer agent from NVIDIA, is part of Mica by default | Who installs Mica gets NOCA too. How it works in Mica is proposed, not decided. See `.claude/docs/requirements/noca.md` |
 | 23 | Mica tracks the tokens that the agents use, and can summarize them | The office map also gets a view like a warehouse, where the tokens are a data center. See `.claude/docs/requirements/token-usage.md` |
-| 24 | Mica has a section for the harness and a section for only a prompt, called Chat. AI usage is a page of its own | How Chat works in detail is assumed until the owner confirms it. See `.claude/docs/requirements/chat-section.md` |
+| 24 | Mica has a section for only a prompt, called Chat. AI usage is a page of its own | Decision 28 changed the other sections. How Chat works in detail is assumed until the owner confirms it. See `.claude/docs/requirements/chat-section.md` |
 | 25 | Mica has the MIT licence | Everyone may use, change and share it. Parts from other projects keep their own licence |
 | 26 | Files can be attached, Chat feels like other apps for talking to a model, and a chat can become an idea | The details are assumed until the owner confirms them. See `.claude/docs/requirements/attach-files.md`, `.claude/docs/requirements/chat-to-idea.md` and `.claude/docs/requirements/chat-section.md` |
 | 27 | Models can be listed, started, stopped and used from a terminal | Mica must be open. The details are assumed until the owner confirms them. See `.claude/docs/requirements/terminal-commands.md` |
+| 28 | Mica looks like a normal app for talking to a model when it opens. For more help there are two ways: a session with one agent, like Claude Code, and a team with a main agent that orchestrates | Changed by the owner on 26 December 2026; before, Mica opened with the team, in a section called Harness. The names Session and Team and the details are assumed until the owner confirms them. See `.claude/docs/requirements/ways-to-work.md` |
 
 ## The first job: idea to requirements
 

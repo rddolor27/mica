@@ -1,6 +1,5 @@
-import { type GoalView, isChat } from '../shared/goalView.ts';
+import { type GoalView, isChat, type WorkSection } from '../shared/goalView.ts';
 import { findElement } from './dom.ts';
-import type { WorkSection } from './sections.ts';
 
 type TalkPart = 'conversation' | 'documents';
 
@@ -15,7 +14,11 @@ export function prepareTalkTabs(): void {
   showPart('conversation');
 }
 
-const START_NAMES: Record<WorkSection, string> = { harness: 'New idea', chat: 'New chat' };
+const START_NAMES: Record<WorkSection, string> = {
+  chat: 'New chat',
+  session: 'New session',
+  team: 'New idea',
+};
 
 export function showTalkHeader(goal: GoalView | undefined, workSection: WorkSection): void {
   findElement('show-conversation').textContent = goal ? 'Conversation' : START_NAMES[workSection];

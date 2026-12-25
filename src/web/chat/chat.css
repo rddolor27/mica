@@ -3,6 +3,41 @@
   text-align: center;
 }
 
+.ways-to-get-help {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.ways-to-get-help[hidden] {
+  display: none;
+}
+
+form > * + .ways-to-get-help {
+  margin-top: 28px;
+}
+
+.ways-to-get-help > a {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--side);
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.ways-to-get-help > a:hover {
+  border-color: var(--main-edge);
+}
+
+.ways-to-get-help strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .model-field {
   min-width: 0;
 }
@@ -71,6 +106,41 @@
 .chat-panel .button {
   min-height: 30px;
   padding: 3px 11px;
+}
+
+body[data-section='chat'] :is(.message, .note) {
+  padding-left: 0;
+}
+
+body[data-section='chat'] .note::before,
+body[data-section='chat'] :is(#model-calls, .team-news[data-urgency='quiet']) {
+  display: none;
+}
+
+body[data-section='chat'] .message[data-side='owner'] {
+  width: fit-content;
+  max-width: min(80%, var(--reading-width) * 0.8);
+  min-height: 0;
+  margin-right: max(0px, (100% - var(--reading-width)) / 2);
+  padding: 9px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px 16px 4px;
+  background: var(--side);
+}
+
+body[data-section='chat'] .message[data-side='owner'] > .author {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+body[data-section='chat'] .message[data-side='model'] > .author {
+  position: static;
+  width: auto;
+  margin-bottom: 6px;
 }
 
 .message[data-side='model'] > .author {

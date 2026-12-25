@@ -5,6 +5,7 @@ import {
   needsOwner,
   readAgentState,
   separateChats,
+  separateSessions,
   type GoalView,
   type Stage,
 } from '../shared/goalView.ts';
@@ -25,6 +26,8 @@ const STAGE_LABELS: Record<Stage, string> = {
   answered: 'Answered you',
   paused: 'Paused',
 };
+
+const listFormat = new Intl.ListFormat('en-GB');
 
 const WORKING_ACTIVITIES: Activity[] = ['reading', 'searching', 'thinking', 'writing', 'checking'];
 
@@ -54,9 +57,9 @@ export function countAgentsAtWork(goals: GoalView[]): number {
 }
 
 export function describeWorkers(goals: GoalView[]): string {
-  const { ideas, chats } = separateChats(goals);
+  const { agentWork, chats } = separateChats(goals);
   return joinCounts([
-    [countAgentsAtWork(ideas), 'agent'],
+    [countAgentsAtWork(agentWork), 'agent'],
     [countAgentsAtWork(chats), 'chat'],
   ]);
 }
@@ -70,17 +73,18 @@ export function listWaitingGoals(goals: GoalView[]): GoalView[] {
 }
 
 export function describeWaiting(waitingGoals: GoalView[]): string {
-  const { ideas, chats } = separateChats(waitingGoals);
+  const { agentWork, chats } = separateChats(waitingGoals);
+  const { ideas, sessions } = separateSessions(agentWork);
   const names = joinCounts([
     [ideas.length, 'idea'],
+    [sessions.length, 'session'],
     [chats.length, 'chat'],
   ]);
   return `${names} ${waitingGoals.length === 1 ? 'needs' : 'need'} you`;
 }
 
 function joinCounts(counts: [number, string][]): string {
-  return counts
-    .filter(([count]) => count > 0)
-    .map(([count, noun]) => countOf(count, noun))
-    .join(' and ');
+  return listFormat.format(
+    counts.filter(([count]) => count > 0).map(([count, noun]) => countOf(count, noun)),
+  );
 }

@@ -39,7 +39,7 @@ Answer 11 changes answer 4 of `office-files.md`. That note said no to PDF, becau
 - [x] A key from the owner's `.env` that stands in a file is removed before anything is saved.
 - [x] When a chat is deleted, the text of its files is gone from the saved file too.
 - [x] Another website can't send files to Mica or read them.
-- [x] "One agent in a folder" and "One agent on the web" have no button for files.
+- [x] A session, in a folder or on the web, has no button for files.
 - [ ] Dragging a file from the Windows Explorer into Mica's own window works.
 
 ## Checked on 25 December 2026

@@ -257,7 +257,7 @@ code {
   visibility: hidden;
 }
 
-body:not([data-section='harness']) #toggle-office {
+body:not([data-section='session'], [data-section='team']) #toggle-office {
   display: none;
 }
 

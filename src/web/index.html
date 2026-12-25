@@ -51,8 +51,11 @@
     </header>
     <div class="workspace" id="workspace">
       <div class="rail">
-        <a class="rail-button" id="open-harness" href="#" title="Your agents work for you">Harness</a>
         <a class="rail-button" id="open-chat" href="#/chat" title="Only you and one model">Chat</a>
+        <a class="rail-button" id="open-session" href="#/session" title="One agent works for you">
+          Session
+        </a>
+        <a class="rail-button" id="open-team" href="#/team" title="A main agent and its team">Team</a>
         <a class="rail-button" id="open-usage" href="#/usage" title="How much AI you used">Usage</a>
         <button
           type="button"
@@ -69,13 +72,19 @@
       </div>
       <div class="panes" id="panes">
         <aside class="sidebar">
-          <nav id="idea-list-part" aria-label="Your ideas">
+          <nav id="session-list-part" aria-label="Your sessions" hidden>
+            <button type="button" class="button new-work" id="new-session">New session</button>
+            <h2>Folders</h2>
+            <ul class="goal-list" id="session-list"></ul>
+            <p class="quiet">Your sessions will be here.</p>
+          </nav>
+          <nav id="idea-list-part" aria-label="Your ideas" hidden>
             <button type="button" class="button new-work" id="new-idea">New idea</button>
             <h2>Projects</h2>
             <ul class="goal-list" id="goal-list"></ul>
             <p class="quiet">Your ideas will be here.</p>
           </nav>
-          <nav id="chat-list-part" aria-label="Your chats" hidden>
+          <nav id="chat-list-part" aria-label="Your chats">
             <button type="button" class="button new-work" id="new-chat">New chat</button>
             <h2>Chats</h2>
             <input
@@ -88,7 +97,7 @@
             <ul class="goal-list" id="chat-list"></ul>
             <p class="quiet" id="chat-list-note" role="status"></p>
           </nav>
-          <section aria-labelledby="team-heading" class="team" id="team-part">
+          <section aria-labelledby="team-heading" class="team" id="team-part" hidden>
             <div class="team-bar">
               <h2 id="team-heading">Team</h2>
               <button
@@ -100,7 +109,7 @@
               ></button>
             </div>
             <div class="lead">
-              <label for="lead-model">Lead (orchestrator)</label>
+              <label for="lead-model">Main agent (orchestrator)</label>
               <select id="lead-model" title="The model that plans the work and hands it out" disabled>
                 <option>Looking for models</option>
               </select>

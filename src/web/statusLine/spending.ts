@@ -2,15 +2,21 @@ import {
   addUpDaySpending,
   findGoalSpending,
   findLocalDay,
+  findWorkSection,
   formatUsd,
   type GoalView,
-  isChat,
   type Spending,
+  type WorkSection,
 } from '../../shared/goalView.ts';
 import type { SpendingLimits } from '../../shared/settings.ts';
 import { createElement, findElement } from '../dom.ts';
 
 const WARN_AT_SHARE = 0.8;
+const WORK_NAMES: Record<WorkSection, string> = {
+  chat: 'This chat',
+  session: 'This session',
+  team: 'This idea',
+};
 
 const ideaRow = createSpendingRow();
 const todayRow = createSpendingRow();
@@ -29,7 +35,7 @@ export function showSpending(
   const goalSpending = goal && findGoalSpending(goal);
   ideaRow.element.hidden = !goalSpending;
   if (goalSpending) {
-    ideaRow.show(isChat(goal) ? 'This chat' : 'This idea', goalSpending, limits.perGoalUsd);
+    ideaRow.show(WORK_NAMES[findWorkSection(goal)], goalSpending, limits.perGoalUsd);
   }
   todayRow.show('Today', daySpending, limits.perDayUsd);
   const noteText = describeUnconfirmed(goalSpending ? [goalSpending, daySpending] : [daySpending]);

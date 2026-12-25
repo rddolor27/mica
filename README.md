@@ -4,9 +4,10 @@
 
 Mica is an agent harness with its own engine, and it works with 7 others. An engine is a program that runs AI models on your own computer. You choose which one to use. Mica Engine is built on llama.cpp and does the most by itself. Mica also knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM, and shows which ones your computer can run. It also connects to Claude, OpenAI, Gemini and DeepSeek in the cloud, and it can work through Claude Code or Codex with the plan you already have. You choose the model for each agent, and you can mix them.
 
-The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. You can add agents of your own, each with its own role.
+Mica opens as a normal chat with one model. When you want more help, there are two ways:
 
-For work on your own files, you can also give one agent a folder. It reads the files, changes them and runs commands, and it asks you first. Or let one agent use websites for you, in a browser window of its own. And when you only have a question, ask one model directly.
+- **Session:** one agent works for you, as in Claude Code. In a folder, it reads the files, changes them and runs commands, and it asks you first. Or it uses websites for you, in a browser window of its own.
+- **Team:** a main agent, the orchestrator, leads a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. You can add agents of your own, each with its own role.
 
 You can also turn on an office, a map where you watch the agents work. It is off at first.
 
@@ -32,16 +33,17 @@ Close the window to stop Mica. If agents are still working, Mica asks first. The
 
 The bar at the left opens them:
 
-- **Harness:** your agents work for you. Here are your ideas, your team and the office. This is the page you see first.
-- **Chat:** only you and one model. See below.
+- **Chat:** only you and one model. This is the page you see first.
+- **Session:** one agent works in a [folder](#work-in-a-folder) or [on the web](#work-on-the-web).
+- **Team:** the main agent and your other agents work on your ideas. Here you also choose who leads.
 - **Usage:** how many tokens and how much of your plan you used. See [AI usage](#ai-usage).
 - **Settings:** the engines, the models, your own agents, the limits and the colour. Mica is ice blue. Under **Colour** you can change it to gold, lilac or green.
 
-Each part remembers what you had open.
+Each part remembers what you had open. When you turn on the office, you see it in **Session** and **Team**.
 
 ## Chat with a model
 
-Open **Chat**, choose a model next to **Send**, and ask. The model answers you directly. There is no team, no plan and nothing to approve.
+Mica opens in **Chat**. Choose a model next to **Send**, and ask. The model answers you directly. There is no team, no plan and nothing to approve.
 
 - **Every model that is ready is in the list:** from the cloud, through your plan, or on this computer.
 - **Enter sends.** Shift + Enter makes a new line.
@@ -49,7 +51,7 @@ Open **Chat**, choose a model next to **Send**, and ask. The model answers you d
 - **You can write your next message during an answer,** and send it when the answer is there. **Stop** ends the answer and keeps what was written.
 - **Write back to go on.** The model sees what you both said before. In a very long conversation, it sees only the newest part.
 - **You can change the model** between two messages. The next one reads the same conversation.
-- **It only answers.** It can't open websites or change your files. For that, go to **Harness**.
+- **It only answers.** It can't open websites or change your files. For that, use a **Session** or the **Team**.
 
 Your chats are saved like your ideas. They count for the spending limits and for your plan in the same way.
 
@@ -162,11 +164,11 @@ Mica downloads an engine only when you say yes, and only on Windows. It checks e
 
 ## Choose who leads
 
-The lead is the orchestrator: it plans the work and hands it out. Choose its model at the left side of the main screen, under **Team**. The list has every model that is ready, from Claude, OpenAI, this computer or another provider. Your choice is saved at once and starts with the next task. The other agents keep their models.
+The lead is the orchestrator: it plans the work and hands it out. Open **Team** and choose its model at the left side, under **Main agent (orchestrator)**. The list has every model that is ready, from Claude, OpenAI, this computer or another provider. Your choice is saved at once and starts with the next task. The other agents keep their models.
 
 ## Work in a folder
 
-In **Harness**, press **New idea** and choose **One agent in a folder**. Press **Choose folder**, or paste the path of a folder, and say what you want, for example "Make every price 10 percent higher". There are no requirements and no plan. The lead does the work, with the model that you chose for it.
+Open **Session** and keep **In a folder**. Press **Choose folder**, or paste the path of a folder. Choose a model next to **Send**, and say what you want, for example "Make every price 10 percent higher". There are no requirements and no plan. One agent does the work, with the model that you chose here. You can change the model between two messages. The lead of your team stays as it is.
 
 - **It does this alone:** see, read and search the files in that folder: text, Word (`.docx`), Excel (`.xlsx`) and PDF. It can't change Word, Excel and PDF files.
 - **It asks you first:** each change of a file and each command. You see the exact lines or the exact command. You can say no and write what to do instead. **Allow all file changes here** stops the questions about files for this piece of work. Commands always ask.
@@ -182,7 +184,7 @@ Read each command before you allow it. It runs without a sandbox, so it can do e
 
 ## Work on the web
 
-In **Harness**, press **New idea**, choose **One agent on the web** and say what you want, for example "Find out when this shop is open on Sunday". The lead does it in a browser window of its own, with the model that you chose for it. It needs Chrome or Microsoft Edge, and NOCA. **Settings**, then **Web**, shows if NOCA is ready.
+Open **Session**, choose **On the web** and a model, and say what you want, for example "Find out when this shop is open on Sunday". One agent does it in a browser window of its own. It needs Chrome or Microsoft Edge, and NOCA. **Settings**, then **Web**, shows if NOCA is ready.
 
 - **It does this alone:** read the pages of a website that you allowed, scroll, and open its links.
 - **It asks you first:** each new website, each button, and all texts of a form before it types them. You see the exact address and the exact words. There is no "always allow" for buttons and forms.
@@ -244,7 +246,7 @@ Press **Usage** at the left to open the page. The line at the bottom shows the t
 
 - **Choose the time:** today, 7 days, 30 days or all. Work from before this page existed is counted too, but for Claude Code those older numbers are too low.
 - **Read the summary.** It says in a few sentences who used the most and how it compares with the time before. Mica makes it from the numbers, without a model. **Copy summary** copies it with the lists.
-- **See where the tokens went:** by model, by agent, or by idea or chat.
+- **See where the tokens went:** by model, by agent, or by idea, session or chat.
 - **See how much of your plan is used.** For Claude Code and Codex, **Your plans** shows each limit, how much is used and when it starts again. Codex is asked when you open the page, at most once a minute, and this uses no tokens. Claude Code says it only together with an answer, and often without the percent.
 - **"Read again from cache"** is text that the model already knew from an earlier step. It is much cheaper than new text.
 - **Answers that failed or were stopped** have no number, because the provider sends none. The page says how many there were.

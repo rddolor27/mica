@@ -24,7 +24,7 @@ const HARNESSES_TEXT =
 const CONNECTIONS_TEXT =
   'A check sends one very short message to the cheapest model. With a cloud model it may cost a tiny amount. That amount is not in your spending totals.';
 const WEB_TEXT =
-  'One agent can use websites for you, in a browser window of its own. Choose "One agent on the web" when you start something new. The first time, Windows can ask if this program may use your network. Press Cancel there: Mica needs it only on this computer.';
+  'One agent can use websites for you, in a browser window of its own. In Session, choose "On the web". The first time, Windows can ask if this program may use your network. Press Cancel there: Mica needs it only on this computer.';
 
 const AGENTS_TEXT =
   'Give an agent a role, and the orchestrator gives it the tasks that fit. Each task ends in a document, and QA checks it.';

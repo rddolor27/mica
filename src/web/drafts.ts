@@ -48,6 +48,8 @@ function findChoices(container: HTMLElement): HTMLInputElement[] {
 
 function findTextFields(container: HTMLElement): TextField[] {
   return [
-    ...container.querySelectorAll<TextField>('input:not([type="radio"]), textarea, select'),
+    ...container.querySelectorAll<TextField>(
+      'input:not([type="radio"]), textarea, select:not(.model-field > select)',
+    ),
   ];
 }

@@ -164,6 +164,7 @@ export type EventDataByType = {
     folder?: string;
     isOnWeb?: boolean;
     chatModelId?: string;
+    sessionModelId?: string;
     files?: AttachedFile[];
     fromChat?: SourceChat;
   };
