@@ -94,6 +94,14 @@ export type ModelStore = {
     signal: AbortSignal,
   ): Promise<string | null>;
   remove(engine: Engine, modelName: string, signal: AbortSignal): Promise<string | null>;
+  listLoaded(engine: Engine, signal: AbortSignal): Promise<string[]>;
+  load(
+    engine: Engine,
+    modelName: string,
+    contextTokens: number,
+    signal: AbortSignal,
+  ): Promise<string | null>;
+  unload(engine: Engine, modelName: string, signal: AbortSignal): Promise<string | null>;
 };
 
 export type EngineConnection = {

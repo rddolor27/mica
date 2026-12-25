@@ -38,6 +38,7 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 24 | Mica has a section for the harness and a section for only a prompt, called Chat. AI usage is a page of its own | How Chat works in detail is assumed until the owner confirms it. See `.claude/docs/requirements/chat-section.md` |
 | 25 | Mica has the MIT licence | Everyone may use, change and share it. Parts from other projects keep their own licence |
 | 26 | Files can be attached, Chat feels like other apps for talking to a model, and a chat can become an idea | The details are assumed until the owner confirms them. See `.claude/docs/requirements/attach-files.md`, `.claude/docs/requirements/chat-to-idea.md` and `.claude/docs/requirements/chat-section.md` |
+| 27 | Models can be listed, started, stopped and used from a terminal | Mica must be open. The details are assumed until the owner confirms them. See `.claude/docs/requirements/terminal-commands.md` |
 
 ## The first job: idea to requirements
 

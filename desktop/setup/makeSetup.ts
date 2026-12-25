@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { collectRustLicences } from './rustLicences.ts';
 
-const PACKED_PATHS = ['src', 'roles', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
+const PACKED_PATHS = ['src', 'roles', 'bin', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
 const SETUP_FEATURE = 'setup';
 const BYTES_PER_MB = 1_000_000;
 

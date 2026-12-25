@@ -23,6 +23,7 @@ import {
 } from './colouredFiles.ts';
 import { checkConnection } from './connectionCheck.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
+import type { LocalModels } from './engines/localModels.ts';
 import { describeSaveProblem, type EventLog } from './eventLog.ts';
 import type { FileInbox } from './fileInbox.ts';
 import type { FolderPicker } from './folderWork/folderPicker.ts';
@@ -94,6 +95,7 @@ export type WebParts = {
   flow: RequirementsFlow;
   modelChooser: ModelChooser;
   engineDetector: EngineDetector;
+  localModels: LocalModels;
   planLimitBook: PlanLimitBook;
   logoShelf: LogoShelf;
   settingsEditor: SettingsEditor;
@@ -148,6 +150,9 @@ export function createWebServer(parts: WebParts): Server {
     }
     if (pathname === '/api/engines') {
       return sendJson(response, 200, await parts.engineDetector.checkEngines());
+    }
+    if (pathname === '/api/local-models') {
+      return sendJson(response, 200, await parts.localModels.listStates());
     }
     if (pathname === '/api/plan-limits') {
       return sendJson(response, 200, await parts.planLimitBook.readLimits());
@@ -442,6 +447,7 @@ function createAppCommands({
   flow,
   modelChooser,
   engineDetector,
+  localModels,
   settingsEditor,
   folderPicker,
   webKit,
@@ -577,6 +583,26 @@ function createAppCommands({
             action: ModelAction;
           };
           return toWebReply(await engineDetector.runModelAction(engineId, modelName, action));
+        },
+      },
+    ],
+    [
+      '/api/model-start',
+      {
+        schema: modelChoiceSchema,
+        async run(body) {
+          const { modelId } = body as { modelId: string };
+          return toWebReply(await localModels.start(modelId));
+        },
+      },
+    ],
+    [
+      '/api/model-stop',
+      {
+        schema: modelChoiceSchema,
+        async run(body) {
+          const { modelId } = body as { modelId: string };
+          return toWebReply(await localModels.stop(modelId));
         },
       },
     ],

@@ -12,6 +12,7 @@ import {
   describeLostConnection,
   failAsAskingForKey,
   failAsNotRunning,
+  failAsStarting,
   failAsTooLong,
   isContextFull,
 } from './localFailures.ts';
@@ -151,11 +152,6 @@ function readFailure(engine: Engine, { status, value }: LocalResponse): ModelFai
   }
   const message = `${label} did not accept the request (code ${status}). ${detail}`.trim();
   return { ok: false, kind: 'badRequest', message };
-}
-
-function failAsStarting({ label }: Engine): ModelFailure {
-  const message = `${label} is still loading its model. Wait a minute, then try again.`;
-  return { ok: false, kind: 'notSetUp', message };
 }
 
 function failAsOtherModel(

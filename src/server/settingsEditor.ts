@@ -3,7 +3,7 @@ import type { ModelChoice, ProviderNeed, Settings, SettingsInfo } from '../share
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import type { HarnessDetector } from './harnesses/harnessDetector.ts';
 import type { LogoShelf } from './logoShelf.ts';
-import type { ModelChooser } from './modelChooser.ts';
+import { type ModelChooser, refuseUnknownModel } from './modelChooser.ts';
 import type { CommandResult } from './requirementsFlow.ts';
 import type { SettingsStore } from './settings.ts';
 import type { Team } from './team.ts';
@@ -116,10 +116,6 @@ export class SettingsEditor {
       roleModels: { ...settings.roleModels, orchestrator: modelId },
     });
   }
-}
-
-function refuseUnknownModel(modelId: string): CommandResult {
-  return { ok: false, message: `The model list has no "${modelId}".` };
 }
 
 function findProviderNeed(models: ModelEntry[]): ProviderNeed {

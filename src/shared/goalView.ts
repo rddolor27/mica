@@ -690,6 +690,11 @@ export function readAgentState(goal: GoalView | undefined, agentId: AgentId): Ag
   return goal?.agents[agentId] ?? RESTING;
 }
 
+export function describeChatWait(chat: GoalView): string {
+  const [run] = chat.openRuns;
+  return run ? readAgentState(chat, run.agentId).detail : 'Thinking';
+}
+
 export function collectQuotableWords(goal: GoalView): string[] {
   const chosenAnswers = goal.answers
     .map((answer) => answer.answer)

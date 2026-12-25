@@ -57,6 +57,26 @@ Your chats are saved like your ideas. They count for the spending limits and for
 
 **Make this an idea,** at the top right of a chat, hands the chat to your team. The form for a new idea opens with the chat in it. Choose the project, add words or files if you want, and press **Send**. The business analyst reads the whole chat and its files, and writes the requirements for you to approve. What the model said in the chat counts only where you agreed to it. The idea keeps its own copy, also when you delete the chat.
 
+## Use Mica in a terminal
+
+Keep Mica open, and type these in a terminal in the folder of Mica:
+
+| Command | What it does |
+|---|---|
+| `.\bin\mica models` | Shows the models you can use, and which ones are in memory |
+| `.\bin\mica start granite` | Loads a model on this computer |
+| `.\bin\mica stop granite` | Stops it and gives the memory back |
+| `.\bin\mica chat granite` | Chats with a model. Ctrl+C stops an answer, and leaves the chat when nothing is running |
+| `.\bin\mica ask granite "Your question"` | Prints one answer and nothing else, so a script can use it |
+
+- **Type the name of a model or a part of it.** When it fits more than one, Mica shows them and asks you to choose.
+- **Only models on this computer need `start`.** A chat starts them by itself too. They stop after a few minutes without work.
+- **`stop` does not break running work.** It refuses while an agent uses the engine.
+- **An engine that you opened yourself,** such as LM Studio, is closed in its own window. In Ollama, Mica can load and unload the model.
+- **These chats are normal chats.** You find them in Mica under **Chat**, and they count for the limits and for AI usage.
+
+**To type only `mica` in every folder,** add the folder `bin` to your PATH: open the Start menu, type "environment variables", open **Edit environment variables for your account**, choose **Path**, then **Edit** and **New**, and paste the full path of `bin`. Open a new terminal after that. If you installed Mica with the setup file, it is `%LOCALAPPDATA%\Programs\Mica\bin`.
+
 ## Attach files
 
 In a chat and in a new idea for the team, press the paper clip, or drop files anywhere in the window. You can add Word, Excel, PDF and text files, at most ten at once and 20 MB each.
@@ -237,7 +257,7 @@ Set these in `.env`, or as environment variables, before you start the app.
 
 | Name | What it does | Without it |
 |---|---|---|
-| `PORT` | The port of the app | `4700` |
+| `PORT` | The port of the app. The terminal commands need the same one | `4700` |
 | `MICA_DATA_DIR` | The folder for saved work | `data` |
 | `MICA_NO_DOWNLOADS` | Any text here stops the download of NOCA at the start. You can still press Download in Settings | Mica downloads it once |
 | `FAKE_MODEL_SCENARIO` | Makes the fake model fail on purpose. The names are in `src/server/providers/fake/fake.ts` | `normal` |
@@ -256,6 +276,7 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/server/folderWork/`, `src/server/webWork/` | The two ways to work with one agent: in a folder, and on the web. `soloWork/` has what both use |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the conversation, the settings, the office and the microphone |
+| `src/terminal/`, `bin/` | The commands for the terminal, and the small file that starts them |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
 | `desktop/setup/` | The setup program that installs, updates and removes Mica, and the script that packs it into `dist/` |
 | `data/` | Your saved work and settings, the engines that Mica installed, and NOCA. It stays on this computer and out of git |

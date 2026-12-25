@@ -1,4 +1,4 @@
-import { type GoalView, readAgentState } from '../../shared/goalView.ts';
+import { describeChatWait, type GoalView } from '../../shared/goalView.ts';
 import { createElement } from '../dom.ts';
 import { createAnswerText } from './answerText.ts';
 
@@ -21,7 +21,7 @@ export function showLiveMessage(
   author.dataset.modelId = run?.modelId ?? chat.soloWork?.chatModelId ?? '';
   const parts = answerSoFar
     ? [...createAnswerText(answerSoFar).children]
-    : [createWaitingLine(run ? readAgentState(chat, run.agentId).detail : 'Thinking')];
+    : [createWaitingLine(describeChatWait(chat))];
   changeDifferentParts(answer, parts);
   if (message !== container.lastElementChild) container.append(message);
 }

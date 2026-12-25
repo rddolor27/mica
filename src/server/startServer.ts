@@ -5,6 +5,7 @@ import type { TeamInfo, TeamMember } from '../shared/teamInfo.ts';
 import { EngineDetector } from './engines/detection/engineDetector.ts';
 import { loadEngineCatalogue } from './engines/engineCatalogue.ts';
 import { EngineKeeper } from './engines/install/engineKeeper.ts';
+import { LocalModels } from './engines/localModels.ts';
 import { describeLogProblem, EventLog } from './eventLog.ts';
 import { FileInbox } from './fileInbox.ts';
 import { FolderPicker } from './folderWork/folderPicker.ts';
@@ -15,6 +16,7 @@ import { LiveAnswers } from './liveAnswers.ts';
 import { LogoShelf } from './logoShelf.ts';
 import { loadModelCatalogue } from './modelCatalogue.ts';
 import { ModelChooser } from './modelChooser.ts';
+import { findPort } from './port.ts';
 import { createProviders } from './providers/index.ts';
 import { RequirementsFlow } from './requirementsFlow.ts';
 import { SettingsStore } from './settings.ts';
@@ -41,7 +43,7 @@ export type RunningServer = {
 export async function startServer(): Promise<RunningServer> {
   const dataFolder = resolve(process.env.MICA_DATA_DIR ?? join(projectFolder, 'data'));
   const databasePath = join(dataFolder, 'harness.db');
-  const port = Number(process.env.PORT ?? 4700);
+  const port = findPort();
   const explainSavedWork = (error: unknown) => describeLogProblem(databasePath, error);
   startOrExplain(
     () => mkdirSync(dataFolder, { recursive: true }),
@@ -109,6 +111,7 @@ export async function startServer(): Promise<RunningServer> {
     flow,
     modelChooser,
     engineDetector,
+    localModels: new LocalModels(engineCatalogue, engineDetector, modelChooser),
     planLimitBook,
     logoShelf,
     settingsEditor: new SettingsEditor(

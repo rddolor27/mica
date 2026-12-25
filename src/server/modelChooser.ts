@@ -112,6 +112,10 @@ export class ModelChooser {
   }
 }
 
+export function refuseUnknownModel(modelId: string): { ok: false; message: string } {
+  return { ok: false, message: `The model list has no "${modelId}".` };
+}
+
 function addTokenPrices({ pricing }: ModelEntry): number {
   return pricing ? pricing.inputUsdPerMillion + pricing.outputUsdPerMillion : 0;
 }

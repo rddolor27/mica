@@ -20,6 +20,8 @@ export type EngineAction = 'install' | 'pause' | 'stop' | 'remove';
 
 export type ModelAction = 'install' | 'pause' | 'remove';
 
+export type LocalModelState = 'loaded' | 'ready' | 'missing';
+
 export type InstallationState =
   | 'notInstalled'
   | 'installing'
