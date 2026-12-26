@@ -1,4 +1,5 @@
 import type { AgentCounts, AgentId } from './agents.ts';
+import type { AppAction, AppUse } from './apps.ts';
 import type { AttachedFile } from './attachedFiles.ts';
 import type { SkillUse } from './skills.ts';
 import type { TokenEntry } from './tokenUsage.ts';
@@ -104,7 +105,7 @@ export type WebAction =
   | { kind: 'press'; page: string; label: string; sendsTo: string; reason: string }
   | { kind: 'fillIn'; page: string; fields: FilledField[]; reason: string };
 
-export type AskedAction = FolderAction | WebAction;
+export type AskedAction = FolderAction | WebAction | AppAction;
 
 export type PageLook = { address: string; title: string };
 
@@ -243,7 +244,9 @@ export type EventDataByType = {
     allowed: boolean;
     comment: string;
     coversFileChanges: boolean;
+    coversAppTool?: boolean;
   };
+  'app.used': AppUse;
   'file.changed': SavedFileChange;
   'file.undone': { changeId: string; path: string; isNew: boolean };
   'command.finished': FinishedCommand;

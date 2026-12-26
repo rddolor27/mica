@@ -62,6 +62,7 @@ export type ModelProvider = {
   id: string;
   label: string;
   isFake: boolean;
+  keyName?: string;
   findSetupProblem(): string | null;
   requestReply(request: ModelRequest): Promise<ModelReply>;
   searchWeb?(request: WebSearchRequest): Promise<WebSearchReply>;

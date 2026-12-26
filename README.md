@@ -76,6 +76,29 @@ A skill says once how you want a kind of work done, such as "Customer letters" o
 
 **A skill never gives permission.** Agents still ask before they change a file, run a command or open a new website, whatever the skill says. In a folder session, an agent can ask to run a program that came with a skill. Read that command well.
 
+## Connect your apps
+
+Agents can use other apps, such as your calendar, your notes or a database. Mica does this with MCP, the open standard that Claude Code uses too. A setup made for Claude Code works here.
+
+**Connect one:** open **Settings**, then **Apps**. Paste what the website of the app gives you: its address, its setup, or a line that starts with `claude mcp add`. Press **Next**, read what Mica found, and press **Connect**. To try it without an account, paste `https://learn.microsoft.com/api/mcp`. That is the help of Microsoft.
+
+**Use it:** ask for something that needs the app, in a chat or a session. The agent shows you the exact words that it wants to send. You can allow it once, allow this tool for the whole chat or session, or say no with a reason.
+
+**Choose what each tool may do,** under the name of the app:
+
+| Choice | What happens |
+|---|---|
+| Ask | The agent asks you each time. Every new tool starts here |
+| Don't ask | The agent uses it by itself, also in the team. You can't choose this for a tool that says it deletes or overwrites |
+| Off | Agents don't know the tool |
+
+- **In the team,** the writers and your own agents use only the tools that you set to "Don't ask".
+- **From a work folder:** when a folder has an `.mcp.json` file, the form for a new session tells you. Nothing starts until you press **Connect**, and only sessions in that folder can use the app.
+- **Keys go in the `.env` file,** by name. When the setup has a key in it, Mica puts a name in its place and tells you which line to add to `.env`. An app never gets your keys for the model providers.
+- **When an app changes a tool,** Mica closes that tool until you have looked at it.
+
+**Connect only apps that you trust.** An app that runs as a program on your computer can do everything that you can do there. Mica shows you the exact command before the first start.
+
 ## Use Mica in a terminal
 
 Keep Mica open, and type these in a terminal in the folder of Mica:
@@ -87,6 +110,9 @@ Keep Mica open, and type these in a terminal in the folder of Mica:
 | `.\bin\mica stop granite` | Stops it and gives the memory back |
 | `.\bin\mica chat granite` | Chats with a model. Ctrl+C stops an answer, and leaves the chat when nothing is running |
 | `.\bin\mica ask granite "Your question"` | Prints one answer and nothing else, so a script can use it |
+| `.\bin\mica mcp list` | Shows your apps and how they are |
+| `.\bin\mica mcp add` | Connects an app, with the same words as `claude mcp add` |
+| `.\bin\mica mcp get notes` | Shows one app and its tools. `mcp remove notes` takes it away |
 
 - **Type the name of a model or a part of it.** When it fits more than one, Mica shows them and asks you to choose.
 - **Only models on this computer need `start`.** A chat starts them by itself too. They stop after a few minutes without work.
@@ -294,12 +320,13 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/server/harnesses/` | One folder for each harness that Mica can work through: its code, `harness.json` with its facts, and `models.json` |
 | `src/server/folderWork/`, `src/server/webWork/` | The two ways to work with one agent: in a folder, and on the web. `soloWork/` has what both use |
 | `src/server/skills/` | Reads, saves and copies the skills, and the tool that opens one |
+| `src/server/apps/` | Connects other apps, and the tools that use them. `mcp/` speaks the standard |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the conversation, the settings, the office and the microphone |
 | `src/terminal/`, `bin/` | The commands for the terminal, and the small file that starts them |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
 | `desktop/setup/` | The setup program that installs, updates and removes Mica, and the script that packs it into `dist/` |
-| `data/` | Your saved work and settings, your skills in `data/skills/`, the engines that Mica installed, and NOCA. It stays on this computer and out of git |
+| `data/` | Your saved work and settings, your skills in `data/skills/`, your apps in `data/apps.json`, the engines that Mica installed, and NOCA. It stays on this computer and out of git |
 | `src/web/logos/` | The logos that may be public, from `THIRD_PARTY_NOTICES.md`. You can put more in `data/logos/`, only for this computer: an SVG or PNG file with the id of the engine, harness or provider as its name, such as `claude.svg`, or the name of a model family, such as `qwen.svg`. Then start Mica again |
 
 ## Open source

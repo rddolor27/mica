@@ -39,8 +39,15 @@ export const answerPermission = (
   callId: string,
   allowed: boolean,
   comment: string,
-  coversFileChanges: boolean,
-) => request(`/api/goals/${goalId}/permission`, { callId, allowed, comment, coversFileChanges });
+  covers: { fileChanges?: boolean; appTool?: boolean } = {},
+) =>
+  request(`/api/goals/${goalId}/permission`, {
+    callId,
+    allowed,
+    comment,
+    coversFileChanges: covers.fileChanges ?? false,
+    coversAppTool: covers.appTool ?? false,
+  });
 
 export const answerQuestions = (
   goalId: string,

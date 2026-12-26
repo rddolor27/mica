@@ -1,6 +1,7 @@
 import type { Settings, SettingsInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import type { Reply } from '../requests.ts';
+import { createAppList } from './appList.ts';
 import { createColourChoice } from './colourChoice.ts';
 import { createComputerFacts, createEngineList } from './engineList.ts';
 import { createHarnessList } from './harnessList.ts';
@@ -33,6 +34,9 @@ const AGENTS_TEXT =
 const SKILLS_TEXT =
   'A skill says once how a kind of work is done. Type / in a chat or a session to start one. In a session and in the team, an agent also opens a skill by itself when it fits. A skill never gives permission: agents still ask you.';
 
+const APPS_TEXT =
+  'Connect other apps, such as your calendar, your notes or a database. Agents can then use them in Chat and in Session. An agent asks you first, and you see exactly what it sends. In the team, agents use only the tools that you set to "Don\'t ask".';
+
 const COLOUR_TEXT =
   'The logo, the buttons, the background and the office use this colour. Red always means that something had a problem. The icon of the program in Windows stays ice blue.';
 
@@ -47,6 +51,7 @@ export type SectionId =
   | 'team'
   | 'agents'
   | 'skills'
+  | 'apps'
   | 'limits'
   | 'colour'
   | 'office';
@@ -57,6 +62,7 @@ export function createSettingsForm(
   info: SettingsInfo,
   projectNames: string[],
   firstSectionId: SectionId,
+  appFolder: string | null,
   closeButton: HTMLButtonElement,
   updatePage: () => Promise<Reply<SettingsInfo>>,
 ): SettingsForm {
@@ -105,6 +111,7 @@ export function createSettingsForm(
     ),
     createSection('agents', 'Your agents', AGENTS_TEXT, ownAgents.element),
     createSection('skills', 'Skills', SKILLS_TEXT, skills.element),
+    createSection('apps', 'Apps', APPS_TEXT, createAppList(info.apps, appFolder)),
     createSection(
       'limits',
       'Spending limits',

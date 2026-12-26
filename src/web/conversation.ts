@@ -3,6 +3,7 @@ import type { Finding, WebFinding } from '../shared/events.ts';
 import { describeAction } from '../shared/askedActions.ts';
 import { type ConversationItem, type GoalView, isChat } from '../shared/goalView.ts';
 import type { PageChanges } from '../shared/pageChanges.ts';
+import { createAppStep } from './apps/appActionView.ts';
 import { countOf, createElement, createWebLink, findElement, isInView } from './dom.ts';
 import {
   createCommandStep,
@@ -186,6 +187,9 @@ function createConversationItem(goalId: string, item: ConversationItem): HTMLEle
 
     case 'skillOpened':
       return createSkillNote(item);
+
+    case 'appUsed':
+      return createAppStep(item, item.agentId ? nameAgent(item.agentId) : 'Agent');
 
     case 'notesRead':
       return createNote('Agent', describeNotesReading(item));

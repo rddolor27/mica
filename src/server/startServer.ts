@@ -1,7 +1,11 @@
 import { once } from 'node:events';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import packageFile from '../../package.json' with { type: 'json' };
 import type { TeamInfo, TeamMember } from '../shared/teamInfo.ts';
+import { AppConnections } from './apps/appConnections.ts';
+import { AppKeeper } from './apps/appKeeper.ts';
+import { AppShelf } from './apps/appShelf.ts';
 import { EngineDetector } from './engines/detection/engineDetector.ts';
 import { loadEngineCatalogue } from './engines/engineCatalogue.ts';
 import { EngineKeeper } from './engines/install/engineKeeper.ts';
@@ -62,16 +66,17 @@ export async function startServer(): Promise<RunningServer> {
   const harnesses = loadHarnesses();
   const harnessDetector = new HarnessDetector(harnesses, logoShelf);
   const planLimitBook = new PlanLimitBook(harnesses, harnessDetector);
+  const providers = createProviders(
+    process.env.FAKE_MODEL_SCENARIO ?? 'normal',
+    engineCatalogue,
+    engineDetector,
+    harnesses,
+    harnessDetector,
+    planLimitBook,
+  );
   const modelChooser = new ModelChooser(
     loadModelCatalogue(),
-    createProviders(
-      process.env.FAKE_MODEL_SCENARIO ?? 'normal',
-      engineCatalogue,
-      engineDetector,
-      harnesses,
-      harnessDetector,
-      planLimitBook,
-    ),
+    providers,
     [engineDetector, harnessDetector],
     settings,
   );
@@ -90,6 +95,14 @@ export async function startServer(): Promise<RunningServer> {
   const liveAnswers = new LiveAnswers();
   const fileInbox = new FileInbox();
   const skillShelf = new SkillShelf(join(dataFolder, 'skills'));
+  const appKeeper = new AppKeeper(
+    new AppShelf(join(dataFolder, 'apps.json')),
+    new AppConnections(
+      join(dataFolder, 'apps'),
+      [...providers.values()].flatMap(({ keyName }) => keyName ?? []),
+      { name: 'Mica', version: packageFile.version },
+    ),
+  );
   const flow = new RequirementsFlow(
     log,
     fileInbox,
@@ -100,6 +113,7 @@ export async function startServer(): Promise<RunningServer> {
     { browser: webBrowser, tools: createWebTools(webBrowser, port) },
     liveAnswers,
     skillShelf,
+    appKeeper,
   );
   log.subscribe((event) => webBrowser.followWork(event));
   log.subscribe((event) => liveAnswers.followWork(event));
@@ -126,8 +140,10 @@ export async function startServer(): Promise<RunningServer> {
       logoShelf,
       webKit,
       skillShelf,
+      appKeeper,
     ),
     skillShelf,
+    appKeeper,
     folderPicker: new FolderPicker(),
     webKit,
     readTeamInfo,

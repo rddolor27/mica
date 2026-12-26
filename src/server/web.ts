@@ -8,6 +8,7 @@ import type {
   EventDataByType,
   HarnessEvent,
 } from '../shared/events.ts';
+import { type AppChange, type AppSetup, MAX_APP_SETUP_LENGTH } from '../shared/apps.ts';
 import { MAX_FILE_BYTES, MAX_FILES_AT_ONCE } from '../shared/attachedFiles.ts';
 import { MAX_PROJECT_NAME_LENGTH, MAX_TITLE_LENGTH } from '../shared/projects.ts';
 import type { EngineAction, ModelAction } from '../shared/engines.ts';
@@ -22,6 +23,8 @@ import {
   type SkillChanges,
 } from '../shared/skills.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
+import type { AppKeeper, SetupSource } from './apps/appKeeper.ts';
+import { appSetupSchema } from './apps/appShelf.ts';
 import {
   colourLogo,
   LOGO_FILE_NAME,
@@ -110,6 +113,7 @@ export type WebParts = {
   folderPicker: FolderPicker;
   webKit: NocaKit;
   skillShelf: SkillShelf;
+  appKeeper: AppKeeper;
   readTeamInfo(): TeamInfo;
   readMainColourId(): MainColourId;
 };
@@ -166,6 +170,7 @@ export function createWebServer(parts: WebParts): Server {
     if (pathname === '/api/plan-limits') {
       return sendJson(response, 200, await parts.planLimitBook.readLimits());
     }
+    if (pathname === '/api/apps') return sendJson(response, 200, parts.appKeeper.readInfo());
     if (pathname === '/api/web-kit') return sendJson(response, 200, parts.webKit.readState());
     if (WORD_FILE_PATH.test(pathname)) return sendWordFile(response, pathname);
     if (FILE_PATH.test(pathname)) return sendFileText(response, pathname);
@@ -322,6 +327,52 @@ const skillFolderSchema: ObjectSchema = {
   additionalProperties: false,
 };
 
+const appName = { type: 'string', minLength: 1, maxLength: 100 } as const;
+
+const setupSourceSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    text: { type: 'string', maxLength: MAX_APP_SETUP_LENGTH },
+    words: {
+      type: 'array',
+      maxItems: 200,
+      items: { type: 'string', maxLength: MAX_APP_SETUP_LENGTH },
+    },
+    folder: { type: 'string', maxLength: MAX_PATH_LENGTH },
+  },
+  required: [],
+  additionalProperties: false,
+};
+
+const appNameSchema: ObjectSchema = {
+  type: 'object',
+  properties: { name: appName },
+  required: ['name'],
+  additionalProperties: false,
+};
+
+const appChangeSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    name: appName,
+    isOn: { type: 'boolean' },
+    toolUses: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', minLength: 1 },
+          use: { type: 'string', enum: ['ask', 'free', 'off'] },
+        },
+        required: ['name', 'use'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['name'],
+  additionalProperties: false,
+};
+
 const undoSchema: ObjectSchema = {
   type: 'object',
   properties: { changeId: { type: 'string', minLength: 1, maxLength: 60 } },
@@ -353,8 +404,9 @@ const permissionSchema: ObjectSchema = {
     allowed: { type: 'boolean' },
     comment: ownerText,
     coversFileChanges: { type: 'boolean' },
+    coversAppTool: { type: 'boolean' },
   },
-  required: ['callId', 'allowed', 'comment', 'coversFileChanges'],
+  required: ['callId', 'allowed', 'comment', 'coversFileChanges', 'coversAppTool'],
   additionalProperties: false,
 };
 
@@ -498,6 +550,7 @@ function createAppCommands({
   folderPicker,
   webKit,
   skillShelf,
+  appKeeper,
 }: WebParts): Map<string, AppCommand> {
   return new Map<string, AppCommand>([
     [
@@ -633,6 +686,50 @@ function createAppCommands({
       },
     ],
     [
+      '/api/app-setups',
+      {
+        schema: setupSourceSchema,
+        run: (body) => ({ status: 200, body: appKeeper.findSetups(body as SetupSource) }),
+      },
+    ],
+    [
+      '/api/app-connect',
+      {
+        schema: appSetupSchema,
+        run: async (body) => toWebReply(await appKeeper.connect(body as AppSetup)),
+      },
+    ],
+    [
+      '/api/app-check',
+      {
+        schema: appNameSchema,
+        async run(body) {
+          const { name } = body as { name: string };
+          return toWebReply(await appKeeper.check(name));
+        },
+      },
+    ],
+    [
+      '/api/app-change',
+      {
+        schema: appChangeSchema,
+        async run(body) {
+          const { name, ...change } = body as { name: string } & AppChange;
+          return toWebReply(await appKeeper.change(name, change));
+        },
+      },
+    ],
+    [
+      '/api/app-remove',
+      {
+        schema: appNameSchema,
+        async run(body) {
+          const { name } = body as { name: string };
+          return toWebReply(await appKeeper.remove(name));
+        },
+      },
+    ],
+    [
       '/api/settings',
       { schema: settingsSchema, run: (body) => toWebReply(settingsEditor.save(body as Settings)) },
     ],
@@ -758,13 +855,17 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
       {
         schema: permissionSchema,
         run(goalId, body) {
-          const { callId, allowed, comment, coversFileChanges } = body as {
+          const { callId, allowed, comment, coversFileChanges, coversAppTool } = body as {
             callId: string;
             allowed: boolean;
             comment: string;
             coversFileChanges: boolean;
+            coversAppTool: boolean;
           };
-          return flow.answerPermission(goalId, callId, allowed, comment, coversFileChanges);
+          return flow.answerPermission(goalId, callId, allowed, comment, {
+            fileChanges: coversFileChanges,
+            appTool: coversAppTool,
+          });
         },
       },
     ],

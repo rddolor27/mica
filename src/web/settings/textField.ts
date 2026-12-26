@@ -3,6 +3,7 @@ import { createElement } from '../dom.ts';
 export type TextField = {
   element: HTMLElement;
   readText(): string;
+  clear(): void;
   showProblem(problem: string | null): void;
   check(): boolean;
   focus(): void;
@@ -30,6 +31,9 @@ export function createTextField(
       problemText,
     ),
     readText: () => input.value.trim(),
+    clear() {
+      input.value = '';
+    },
     showProblem,
     check: () => input.ariaInvalid !== 'true',
     focus: () => input.focus(),

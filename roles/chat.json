@@ -1,6 +1,7 @@
 {
   "maxOutputTokens": 16000,
   "maxTurns": 2,
+  "maxTurnsWithApps": 30,
   "maxMinutes": 10,
   "maxWebSearches": 0,
   "maxAtOnce": 1

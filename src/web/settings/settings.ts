@@ -32,17 +32,20 @@ export function prepareSettings(
   findElement('open-own-agents').addEventListener('click', () => openSettings('agents'));
   document.addEventListener('click', ({ target }) => {
     const opener = target instanceof Element && target.closest('[data-opens-settings]');
-    if (opener instanceof HTMLElement) openSettings(opener.dataset.opensSettings as SectionId);
+    if (!(opener instanceof HTMLElement)) return;
+    const { opensSettings, folder } = opener.dataset;
+    void openSettings(opensSettings as SectionId, folder);
   });
   void readSettings().then(refreshTeam);
 
-  async function openSettings(sectionId?: SectionId): Promise<void> {
+  async function openSettings(sectionId?: SectionId, appFolder?: string): Promise<void> {
     const reply = await readSettings();
     if (reply.ok) {
       const form = createSettingsForm(
         reply.value,
         listProjectNames(),
         sectionId ?? findBrokenSection(reply.value) ?? 'engines',
+        appFolder ?? null,
         closeButton,
         updatePage,
       );

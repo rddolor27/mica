@@ -1,8 +1,8 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Program } from '../../findProgram.ts';
 import { type ProgramResult, type ProgramTalk, runToEnd } from '../../programs.ts';
-import type { Program } from './findProgram.ts';
 
 export type ProgramRequest = ProgramTalk & {
   arguments: string[];

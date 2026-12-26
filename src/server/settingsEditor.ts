@@ -1,5 +1,6 @@
 import type { ModelEntry } from '../shared/models.ts';
 import type { ModelChoice, ProviderNeed, Settings, SettingsInfo } from '../shared/settings.ts';
+import type { AppKeeper } from './apps/appKeeper.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
 import type { HarnessDetector } from './harnesses/harnessDetector.ts';
 import type { LogoShelf } from './logoShelf.ts';
@@ -19,6 +20,7 @@ export class SettingsEditor {
   readonly #logoShelf: LogoShelf;
   readonly #webKit: NocaKit;
   readonly #skillShelf: SkillShelf;
+  readonly #appKeeper: AppKeeper;
 
   constructor(
     settings: SettingsStore,
@@ -29,6 +31,7 @@ export class SettingsEditor {
     logoShelf: LogoShelf,
     webKit: NocaKit,
     skillShelf: SkillShelf,
+    appKeeper: AppKeeper,
   ) {
     this.#settings = settings;
     this.#modelChooser = modelChooser;
@@ -38,6 +41,7 @@ export class SettingsEditor {
     this.#logoShelf = logoShelf;
     this.#webKit = webKit;
     this.#skillShelf = skillShelf;
+    this.#appKeeper = appKeeper;
   }
 
   async readInfo(): Promise<SettingsInfo> {
@@ -54,6 +58,7 @@ export class SettingsEditor {
       })),
       ownAgents: this.#settings.read().ownAgents,
       skills: this.#skillShelf.readInfo(),
+      apps: this.#appKeeper.readInfo(),
       limits: this.#settings.read().limits,
       mainColour: this.#settings.read().mainColour,
       showsOffice: this.#settings.read().showsOffice,

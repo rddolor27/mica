@@ -8,6 +8,7 @@ import { findSchemaProblem, type JsonSchema, type ObjectSchema } from './schema.
 type RoleLimits = {
   maxOutputTokens: number;
   maxTurns: number;
+  maxTurnsWithApps?: number;
   maxMinutes: number;
   maxWebSearches: number;
   maxAtOnce: number;
@@ -34,7 +35,7 @@ export type TeamFiles = {
 
 const ROLE_IDS: StandardRoleId[] = ['orchestrator', 'business-analyst', 'writer', 'qa'];
 
-const limitProperties: Record<keyof RoleLimits, JsonSchema> = {
+const limitProperties: Record<Exclude<keyof RoleLimits, 'maxTurnsWithApps'>, JsonSchema> = {
   maxOutputTokens: { type: 'integer', minimum: 1 },
   maxTurns: { type: 'integer', minimum: 1 },
   maxMinutes: { type: 'integer', minimum: 1 },
@@ -44,7 +45,7 @@ const limitProperties: Record<keyof RoleLimits, JsonSchema> = {
 
 const limitsSchema: ObjectSchema = {
   type: 'object',
-  properties: limitProperties,
+  properties: { ...limitProperties, maxTurnsWithApps: { type: 'integer', minimum: 1 } },
   required: Object.keys(limitProperties),
   additionalProperties: false,
 };
@@ -59,7 +60,7 @@ const teamSchema: JsonSchema = {
       title: { type: 'string', minLength: 1 },
       canDo: { type: 'string', minLength: 1 },
       defaultModelId: { type: 'string', minLength: 1 },
-      ...limitProperties,
+      ...limitsSchema.properties,
     },
     required: ['id', 'title', 'canDo', 'defaultModelId', ...limitsSchema.required],
     additionalProperties: false,

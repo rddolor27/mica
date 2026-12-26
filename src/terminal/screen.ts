@@ -24,7 +24,12 @@ export class WaitingLine {
 
 export class AnswerPrinter implements AnswerListener {
   readonly #waitingLine = new WaitingLine();
+  readonly #ask: AnswerListener['askPermission'];
   #printed = '';
+
+  constructor(ask: AnswerListener['askPermission']) {
+    this.#ask = ask;
+  }
 
   showWait = (text: string): void => {
     if (this.#printed === '') this.#waitingLine.show(text);
@@ -37,6 +42,12 @@ export class AnswerPrinter implements AnswerListener {
     const isContinued = text.startsWith(this.#printed);
     process.stdout.write(isContinued ? text.slice(this.#printed.length) : `\n\n${text}`);
     this.#printed = text;
+  };
+
+  askPermission: AnswerListener['askPermission'] = (question, canCoverTool) => {
+    this.finish();
+    this.#printed = '';
+    return this.#ask(question, canCoverTool);
   };
 
   finish(): void {

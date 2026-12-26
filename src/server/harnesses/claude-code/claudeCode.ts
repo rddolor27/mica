@@ -179,7 +179,8 @@ function readAnswerPiece(line: string): string {
   const message = parseJson(line);
   const event = isRecord(message) && message.type === 'stream_event' ? message.event : null;
   const delta = isRecord(event) ? event.delta : null;
-  return isRecord(delta) && typeof delta.text === 'string' ? delta.text : '';
+  const piece = isRecord(delta) ? (delta.text ?? delta.partial_json) : null;
+  return typeof piece === 'string' ? piece : '';
 }
 
 function readSearchReply(result: ProgramResult, facts: HarnessFacts): WebSearchReply {

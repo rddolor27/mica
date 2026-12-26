@@ -1,0 +1,79 @@
+.app-start {
+  color: var(--quiet);
+  font: 400 0.8571rem/1.6 var(--mono);
+}
+
+.app-tools > ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-tools > .button {
+  margin-top: 10px;
+}
+
+.app-tools li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.app-tools .connection-name strong {
+  font-size: 1rem;
+}
+
+.app-tool-text {
+  max-height: 9lh;
+  overflow-y: auto;
+  white-space: pre-line;
+}
+
+.app-tool-mark {
+  color: var(--faint);
+  font: 400 0.8571rem/1.5 var(--mono);
+}
+
+.app-finder {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.app-finder textarea,
+.app-finder input {
+  margin-top: 6px;
+}
+
+.app-finder > .button-row {
+  margin-top: 10px;
+}
+
+.found-apps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.found-apps > li > * + * {
+  margin-top: 12px;
+}
+
+.folder-apps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  width: 100%;
+}
+
+.folder-apps[hidden] {
+  display: none;
+}
+
+.connection-buttons > .switch {
+  align-self: end;
+}

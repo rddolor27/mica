@@ -19,6 +19,7 @@ form:has(.place-choice input[value='web']:checked) .folder-place {
 
 .composer > .folder-field {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   grid-area: files / 1 / tools / -1;
   margin: 0 8px 8px 12px;

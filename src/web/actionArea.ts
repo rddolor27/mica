@@ -1,3 +1,4 @@
+import { canBeFree } from '../shared/apps.ts';
 import { describeAction } from '../shared/askedActions.ts';
 import type { Answer, ApprovalSubject, AskedAction, Plan, Question } from '../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../shared/events.ts';
@@ -13,6 +14,7 @@ import {
 } from '../shared/goalView.ts';
 import type { TeamMember } from '../shared/teamInfo.ts';
 import { findWorkTask, isAuthor, type WorkTask } from '../shared/work.ts';
+import { askAboutApp, createAppActionView } from './apps/appActionView.ts';
 import {
   answerApproval,
   answerPermission,
@@ -321,8 +323,8 @@ function createPermissionForm(
   { callId, action }: { callId: string; action: AskedAction },
 ): HTMLElement {
   const comment = createElement('textarea', { id: 'refusal', rows: 2 });
-  const answer = (allowed: boolean, coversFileChanges = false) =>
-    answerPermission(goal.id, callId, allowed, comment.value, coversFileChanges);
+  const answer = (allowed: boolean, covers = {}) =>
+    answerPermission(goal.id, callId, allowed, comment.value, covers);
   const typedText = {
     input: comment,
     warning: 'Not allowed yet, because you typed something. Press "No", or empty the box first.',
@@ -335,7 +337,22 @@ function createPermissionForm(
     createButtonRow(
       allow,
       ...(action.kind === 'changeFile'
-        ? [createCommandButton('Allow all file changes here', () => answer(true, true), typedText)]
+        ? [
+            createCommandButton(
+              'Allow all file changes here',
+              () => answer(true, { fileChanges: true }),
+              typedText,
+            ),
+          ]
+        : []),
+      ...(action.kind === 'useApp' && canBeFree(action)
+        ? [
+            createCommandButton(
+              'Allow this tool here',
+              () => answer(true, { appTool: true }),
+              typedText,
+            ),
+          ]
         : []),
       createCommandButton('Stop', () => stopGoal(goal.id)),
     ),
@@ -355,6 +372,11 @@ function createPermissionQuestion(action: AskedAction): HTMLElement[] {
       return [
         createElement('h2', { textContent: `May the agent ${describeAction(action)}?` }),
         ...createActionView(action),
+      ];
+    case 'useApp':
+      return [
+        createElement('h2', { textContent: askAboutApp(action) }),
+        ...createAppActionView(action),
       ];
     default:
       return [

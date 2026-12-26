@@ -52,6 +52,8 @@ import {
   type RunProblem,
   type RunRecord,
 } from './agentLoop.ts';
+import type { AppKeeper, UsableTool } from './apps/appKeeper.ts';
+import { createAppTools } from './apps/appTools.ts';
 import { findLimitProblem } from './cost.ts';
 import { MAX_DOCUMENT_CHARACTERS } from './documentTool.ts';
 import { copyChat } from './chatCopy.ts';
@@ -64,6 +66,7 @@ import { findWorkFolder, refuse, type Refusal } from './folderWork/workFolder.ts
 import type { LiveAnswers } from './liveAnswers.ts';
 import { doesOneJobAtATime, type ChosenModel, type ModelChooser } from './modelChooser.ts';
 import { buildTaskMessage } from './taskMessage.ts';
+import { tellOwnerInChat } from './soloWork/tellOwner.ts';
 import type { LoadedRole, Team } from './team.ts';
 import type { RunEvent, Tool } from './toolParts.ts';
 import { createTools } from './tools.ts';
@@ -71,7 +74,7 @@ import { canSearchWeb } from './webSearch.ts';
 import type { Skill, SkillShelf } from './skills/skillShelf.ts';
 import { createUseSkill, type RunSkills } from './skills/skillTool.ts';
 import type { WebBrowser } from './webWork/webBrowser.ts';
-import { chooseNextStep, TOOL_NAMES, type RunStep } from './workSteps.ts';
+import { chooseNextStep, knowsApps, TOOL_NAMES, type RunStep } from './workSteps.ts';
 
 const CALL_ENDINGS: HarnessEvent['type'][] = [
   'model.responded',
@@ -104,6 +107,7 @@ export class RequirementsFlow {
   readonly #webWork: WebWork;
   readonly #liveAnswers: LiveAnswers;
   readonly #skillShelf: SkillShelf;
+  readonly #appKeeper: AppKeeper;
   readonly #goals = new Map<string, GoalView>();
   readonly #stopControls = new Map<string, AbortController>();
 
@@ -117,6 +121,7 @@ export class RequirementsFlow {
     webWork: WebWork,
     liveAnswers: LiveAnswers,
     skillShelf: SkillShelf,
+    appKeeper: AppKeeper,
   ) {
     this.#log = log;
     this.#fileInbox = fileInbox;
@@ -127,6 +132,7 @@ export class RequirementsFlow {
     this.#webWork = webWork;
     this.#liveAnswers = liveAnswers;
     this.#skillShelf = skillShelf;
+    this.#appKeeper = appKeeper;
     log.subscribe((event) => {
       this.#goals.set(event.goalId, applyEvent(this.#goals.get(event.goalId), event));
     });
@@ -300,7 +306,7 @@ export class RequirementsFlow {
     callId: string,
     allowed: boolean,
     comment: string,
-    coversFileChanges: boolean,
+    covers: { fileChanges: boolean; appTool: boolean },
   ): CommandResult {
     const goal = this.#goals.get(goalId);
     const openRequest = goal?.soloWork?.openRequest;
@@ -316,7 +322,9 @@ export class RequirementsFlow {
         callId,
         allowed,
         comment: comment.trim(),
-        coversFileChanges: allowed && coversFileChanges && openRequest.action.kind === 'changeFile',
+        coversFileChanges:
+          allowed && covers.fileChanges && openRequest.action.kind === 'changeFile',
+        coversAppTool: allowed && covers.appTool && openRequest.action.kind === 'useApp',
       },
     });
     this.#letTeamWork(goalId);
@@ -642,7 +650,8 @@ export class RequirementsFlow {
       openCall: null,
     };
     const skills = this.#findSkills(goal, taskKind);
-    const run = this.#createRun(goal, openRun, role, chosen, skills);
+    const appTools = this.#findAppTools(goal, taskKind);
+    const run = this.#createRun(goal, openRun, role, chosen, skills, appTools);
     const folder = goal.soloWork?.folder;
     const folderNotes = folder ? readFolderNotes(folder) : null;
     this.#log.append({
@@ -655,11 +664,12 @@ export class RequirementsFlow {
         taskMessage: buildTaskMessage(
           goal,
           taskKind,
-          role.maxTurns,
+          run.role.maxTurns,
           this.#team.listRoles(goal.project),
           openRun.planTaskId,
           folderNotes,
           skills,
+          appTools,
         ),
         toolNames: run.tools.map(({ name }) => name),
         modelId: chosen.model.id,
@@ -707,6 +717,12 @@ export class RequirementsFlow {
     };
   }
 
+  #findAppTools({ soloWork }: GoalView, taskKind: TaskKind): UsableTool[] {
+    return knowsApps(taskKind)
+      ? this.#appKeeper.listUsableTools(soloWork?.folder ?? null, soloWork !== null)
+      : [];
+  }
+
   #findRole({ soloWork, project }: GoalView, roleId: RoleId): LoadedRole | null {
     return soloWork
       ? this.#team.readSoloRole(soloWork.taskKind)
@@ -723,6 +739,7 @@ export class RequirementsFlow {
       role,
       this.#modelChooser.findModel(openRun.modelId),
       this.#findSkills(goal, openRun.taskKind),
+      this.#findAppTools(goal, openRun.taskKind),
     );
   }
 
@@ -732,22 +749,26 @@ export class RequirementsFlow {
     role: LoadedRole,
     chosen: ChosenModel,
     skills: RunSkills,
+    appTools: UsableTool[],
   ): AgentRun {
     const usableSkills = [...skills.chosen, ...skills.offered];
     const toolNames = TOOL_NAMES[openRun.taskKind];
     const canSearch = role.maxWebSearches > 0 && canSearchWeb(chosen);
     const isInChat = openRun.taskKind === 'answerInChat';
+    const hasApps = appTools.length > 0;
     return {
       ...this.#createRunRecord(goalId, openRun),
       ...(soloWork && { agentName: chosen.model.label }),
       ...chosen,
-      role,
+      role: hasApps ? { ...role, maxTurns: role.maxTurnsWithApps ?? role.maxTurns } : role,
       tools: createTools(
         this.#team.listAuthorIds(project),
         [
           ...(usableSkills.length > 0
             ? [createUseSkill(usableSkills, openRun.taskKind === 'workInFolder')]
             : []),
+          ...(hasApps ? createAppTools(this.#appKeeper, soloWork !== null) : []),
+          ...(isInChat && hasApps ? [tellOwnerInChat] : []),
           ...(soloWork ? this.#createSoloTools(soloWork) : []),
         ],
       ).filter(

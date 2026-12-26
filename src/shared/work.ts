@@ -1,4 +1,5 @@
 import { type AgentCounts, type AgentId, ONE_OF_EACH } from './agents.ts';
+import type { AppUse } from './apps.ts';
 import type {
   AuthorId,
   Finding,
@@ -27,6 +28,7 @@ export type WorkTask = {
   version: number;
   authorId: AgentId | null;
   webFindings: WebFinding[];
+  appUses: AppUse[];
   findings: Finding[] | null;
   failedCheckCount: number;
   isAccepted: boolean;
@@ -43,6 +45,7 @@ export function createWork(plan: Plan, doers: Record<string, TaskDoer>): WorkTas
     version: 0,
     authorId: null,
     webFindings: [],
+    appUses: [],
     findings: null,
     failedCheckCount: 0,
     isAccepted: false,

@@ -1,3 +1,4 @@
+import { createFolderAppsHint } from './apps/folderApps.ts';
 import { chooseFolder } from './commands.ts';
 import { createElement } from './dom.ts';
 
@@ -44,6 +45,10 @@ export function createFolderField(
     spellcheck: false,
   });
   input.setAttribute('list', KNOWN_FOLDERS_ID);
+  const appsHint = createFolderAppsHint();
+  const showApps = () => void appsHint.showFolder(input.value);
+  input.addEventListener('change', showApps);
+  showApps();
   const button = createElement('button', {
     type: 'button',
     className: 'button',
@@ -56,6 +61,7 @@ export function createFolderField(
     button.disabled = false;
     if (!reply.ok) return showProblem(reply.message);
     input.value = reply.value.folder ?? input.value;
+    showApps();
   });
   return createElement(
     'div',
@@ -67,6 +73,7 @@ export function createFolderField(
       { id: KNOWN_FOLDERS_ID },
       ...knownFolders.map((folder) => createElement('option', { value: folder })),
     ),
+    appsHint.element,
   );
 }
 

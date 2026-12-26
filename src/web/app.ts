@@ -149,9 +149,11 @@ function showEverything(): void {
   else usagePage.hide();
   showTalkHeader(goal, workSection);
   showPagePanel(goal);
-  if (workSection === 'chat') {
+  if (workSection === 'chat' && goal?.stage !== 'needsPermission') {
+    const hasJustAnswered = findElement('action-area').contains(document.activeElement);
     hideActionArea();
     chatForm.show(goal, chats.at(-1)?.soloWork?.modelId ?? null);
+    if (hasJustAnswered) chatForm.focus();
   } else {
     chatForm.hide();
     showActionArea(goal, {

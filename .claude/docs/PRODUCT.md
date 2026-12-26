@@ -41,6 +41,7 @@ The agents are a company that the owner oversees. The owner gives a goal. A main
 | 27 | Models can be listed, started, stopped and used from a terminal | Mica must be open. The details are assumed until the owner confirms them. See `.claude/docs/requirements/terminal-commands.md` |
 | 28 | Mica looks like a normal app for talking to a model when it opens. For more help there are two ways: a session with one agent, like Claude Code, and a team with a main agent that orchestrates | Changed by the owner on 26 December 2026; before, Mica opened with the team, in a section called Harness. The names Session and Team and the details are assumed until the owner confirms them. See `.claude/docs/requirements/ways-to-work.md` |
 | 29 | Mica should be able to do all things, and it should be easy to have skills | Asked by the owner on 26 December 2026. Skills came first, in the open format of agentskills.io. The details are assumed until the owner confirms them. See `.claude/docs/requirements/skills.md`. What else "all things" needs is still open |
+| 30 | Mica connects to other apps with MCP, the open standard, in the way Claude Code does it | Asked by the owner on 26 December 2026. The details are assumed until the owner confirms them. See `.claude/docs/requirements/connect-apps.md` |
 
 ## The first job: idea to requirements
 

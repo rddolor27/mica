@@ -16,6 +16,7 @@ import {
   describeToolUse,
   RESTING,
 } from './agentStates.ts';
+import { type AppUse, nameAppTool } from './apps.ts';
 import type { AttachedFile } from './attachedFiles.ts';
 import type {
   Answer,
@@ -95,6 +96,7 @@ export type ConversationItem =
   | { kind: 'taskLeftOut'; planTaskId: string; title: string }
   | { kind: 'correctionWithdrawn'; comment: string }
   | ({ kind: 'skillOpened'; agentId: AgentId | null } & SkillUse)
+  | ({ kind: 'appUsed'; agentId: AgentId | null } & AppUse)
   | ({ kind: 'notesRead' } & NotesReading)
   | ({ kind: 'folderLooked' } & FolderLook)
   | ({ kind: 'webPageRead' } & PageLook)
@@ -145,6 +147,7 @@ export type SoloWork = {
   openRequest: { callId: string; action: AskedAction } | null;
   mayChangeFiles: boolean;
   allowedWebsites: string[];
+  allowedAppTools: string[];
 };
 
 export type GoalView = {
@@ -553,9 +556,18 @@ function applyGoalChange(
       };
     }
 
+    case 'app.used': {
+      const agentId = findTeamAgentId(goal, event.runId);
+      return addToConversation(keepAppUse(goal, event.runId, event.data), {
+        kind: 'appUsed',
+        agentId,
+        ...event.data,
+      });
+    }
+
     case 'skill.opened': {
       const { name, openedBy } = event.data;
-      const agentId = goal.soloWork ? null : (findRun(goal, event.runId)?.agentId ?? null);
+      const agentId = findTeamAgentId(goal, event.runId);
       const title = openedBy === 'owner' ? dropSkillName(goal.title, name) : goal.title;
       return addToConversation({ ...goal, title }, { kind: 'skillOpened', agentId, ...event.data });
     }
@@ -839,6 +851,7 @@ function createSoloWork(created: EventDataByType['goal.created']): SoloWork | nu
       openRequest: null,
       mayChangeFiles: false,
       allowedWebsites: [],
+      allowedAppTools: [],
     }
   );
 }
@@ -864,10 +877,15 @@ function changeSoloWork(goal: GoalView, change: Partial<SoloWork>): GoalView {
 function applyPermissionAnswer(
   goal: GoalView,
   runId: string | null,
-  { allowed, comment, coversFileChanges }: EventDataByType['permission.answered'],
+  {
+    allowed,
+    comment,
+    coversFileChanges,
+    coversAppTool = false,
+  }: EventDataByType['permission.answered'],
 ): GoalView {
   if (!goal.soloWork?.openRequest) return goal;
-  const { openRequest, mayChangeFiles, allowedWebsites } = goal.soloWork;
+  const { openRequest, mayChangeFiles, allowedWebsites, allowedAppTools } = goal.soloWork;
   const { action } = openRequest;
   const answered: GoalView = {
     ...changeSoloWork(goal, {
@@ -877,6 +895,10 @@ function applyPermissionAnswer(
         allowed && action.kind === 'openSite'
           ? [...allowedWebsites, readWebsite(action.address)]
           : allowedWebsites,
+      allowedAppTools:
+        coversAppTool && action.kind === 'useApp'
+          ? [...allowedAppTools, nameAppTool(action.appName, action.toolName)]
+          : allowedAppTools,
     }),
     stage: 'working',
   };
@@ -889,6 +911,7 @@ function applyPermissionAnswer(
 function noteAllowedAction(goal: GoalView, action: AskedAction): GoalView {
   switch (action.kind) {
     case 'changeFile':
+    case 'useApp':
       return goal;
     case 'runCommand':
       return addToConversation(goal, { kind: 'commandAllowed', command: action.command });
@@ -901,8 +924,24 @@ function findRun(goal: GoalView, runId: string | null): OpenRun | undefined {
   return goal.openRuns.find((run) => run.runId === runId);
 }
 
+function findTeamAgentId(goal: GoalView, runId: string | null): AgentId | null {
+  return goal.soloWork ? null : (findRun(goal, runId)?.agentId ?? null);
+}
+
 function findSearcherId(goal: GoalView, runId: string | null): AgentId {
   return findRun(goal, runId)?.agentId ?? 'business-analyst';
+}
+
+function keepAppUse(goal: GoalView, runId: string | null, use: AppUse): GoalView {
+  const planTaskId = findRun(goal, runId)?.planTaskId;
+  if (!planTaskId) return goal;
+  return {
+    ...goal,
+    work: changeWorkTask(goal.work, planTaskId, (task) => ({
+      ...task,
+      appUses: [...task.appUses, use],
+    })),
+  };
 }
 
 function keepWebFinding(goal: GoalView, runId: string | null, finding: WebFinding): GoalView {

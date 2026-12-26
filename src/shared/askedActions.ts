@@ -12,5 +12,7 @@ export function describeAction(action: AskedAction): string {
       return `press "${action.label}" on ${action.page}`;
     case 'fillIn':
       return `fill in ${action.fields.map(({ label }) => `"${label}"`).join(', ')} on ${action.page}`;
+    case 'useApp':
+      return `use "${action.title}" of ${action.appName}`;
   }
 }

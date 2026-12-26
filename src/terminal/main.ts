@@ -1,7 +1,8 @@
 import { MessageReader } from './messageReader.ts';
 import { askMica } from './micaConnection.ts';
 import { AnswerPrinter, removeControlCodes, WaitingLine } from './screen.ts';
-import { TerminalChat } from './terminalChat.ts';
+import { APP_HELP, runAppCommand } from './terminalApps.ts';
+import { TerminalChat, type PermissionAnswer } from './terminalChat.ts';
 import { describeModels, findModel, readModels } from './terminalModels.ts';
 
 const HELP = `Mica in the terminal. Mica must be open.
@@ -11,8 +12,17 @@ const HELP = `Mica in the terminal. Mica must be open.
   mica stop <model>              Stop it and give the memory back
   mica chat <model>              Chat with a model
   mica ask <model> "question"    Get one answer
+  mica mcp                       Show the apps that agents can use
 
-For <model>, type a name from "mica models", or a part of it, like granite.`;
+For <model>, type a name from "mica models", or a part of it, like granite.
+
+${APP_HELP}`;
+
+const NOBODY_ANSWERS: PermissionAnswer = {
+  allowed: false,
+  comment: 'The owner is not here to say yes. Answer without this tool.',
+  coversAppTool: false,
+};
 
 type Problem = string | null;
 
@@ -24,7 +34,8 @@ const COMMANDS = new Map<string, (modelName: string, words: string[]) => Promise
   ['ask', askModel],
 ]);
 
-const [commandName = 'help', modelName = '', ...words] = process.argv.slice(2);
+const [commandName = 'help', ...givenWords] = process.argv.slice(2);
+const [modelName = '', ...words] = givenWords;
 const problem = await runCommand();
 if (problem !== null) {
   console.error(removeControlCodes(problem));
@@ -32,6 +43,7 @@ if (problem !== null) {
 }
 
 async function runCommand(): Promise<Problem> {
+  if (commandName === 'mcp') return runAppCommand(givenWords);
   const command = COMMANDS.get(commandName);
   if (!command) {
     const isHelpWanted = /^(-h|(--)?help)$/.test(commandName);
@@ -89,10 +101,35 @@ async function askModel(typedName: string, questionWords: string[]): Promise<Pro
     showAnswer: (text) => {
       answer = text;
     },
+    askPermission: async () => NOBODY_ANSWERS,
   });
   waitingLine.clear();
   if (answer !== '') console.log(removeControlCodes(answer));
   return problem;
+}
+
+async function askInTerminal(
+  reader: MessageReader,
+  question: string,
+  canCoverTool: boolean,
+): Promise<PermissionAnswer> {
+  const coverHelp = canCoverTool ? ' a for yes to this tool in the whole chat,' : '';
+  const help = `Type y for yes,${coverHelp} or n for no. After n you can say what to do instead.`;
+  console.log(`${removeControlCodes(question)}\n${help}`);
+  while (true) {
+    const typed = (await reader.readMessage()) ?? 'n';
+    const [, letter = '', comment = ''] =
+      /^(y|n|a)(?:es|o|ll|lways)?\b[\s,.:]*(.*)$/is.exec(typed) ?? [];
+    switch (letter.toLowerCase()) {
+      case 'y':
+        return { allowed: true, comment: '', coversAppTool: false };
+      case 'n':
+        return { allowed: false, comment, coversAppTool: false };
+      case 'a':
+        if (canCoverTool) return { allowed: true, comment: '', coversAppTool: true };
+    }
+    console.log(help);
+  }
 }
 
 async function chatWithModel(typedName: string): Promise<Problem> {
@@ -111,7 +148,9 @@ async function chatWithModel(typedName: string): Promise<Problem> {
     message = await reader.readMessage()
   ) {
     if (message === '') continue;
-    const printer = new AnswerPrinter();
+    const printer = new AnswerPrinter((question, canCoverTool) =>
+      askInTerminal(reader, question, canCoverTool),
+    );
     isAnswering = true;
     const problem = await chat.send(message, printer);
     isAnswering = false;
