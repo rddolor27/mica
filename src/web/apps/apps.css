@@ -77,3 +77,26 @@
 .connection-buttons > .switch {
   align-self: end;
 }
+
+.app-sign-in {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.app-sign-in[hidden] {
+  display: none;
+}
+
+.app-sign-in > div {
+  width: 100%;
+}
+
+.app-sign-in + .app-tools {
+  margin-top: 12px;
+}
+
+.app-sign-in .button-row {
+  align-items: center;
+}

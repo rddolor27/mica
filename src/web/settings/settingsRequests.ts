@@ -1,4 +1,4 @@
-import type { AppChange, AppSetup } from '../../shared/apps.ts';
+import type { AppChange, AppSetup, StartedSignIn } from '../../shared/apps.ts';
 import type { EngineAction, EngineInfo, ModelAction } from '../../shared/engines.ts';
 import type { ConnectionCheck, Settings, SettingsInfo } from '../../shared/settings.ts';
 import type { AddedSkills, SkillChanges } from '../../shared/skills.ts';
@@ -22,6 +22,11 @@ export const changeApp = (name: string, change: AppChange) =>
   request('/api/app-change', { name, ...change });
 
 export const removeApp = (name: string) => request('/api/app-remove', { name });
+
+export const startAppSignIn = (name: string) =>
+  request<StartedSignIn>('/api/app-sign-in', { name });
+
+export const signOutOfApp = (name: string) => request('/api/app-sign-out', { name });
 
 export const saveLeadModel = (modelId: string) => request('/api/lead-model', { modelId });
 

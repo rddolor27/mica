@@ -19,7 +19,7 @@ The owner connects another app once, such as email, a calendar or a database. Af
 | 7 | Do apps from a folder start by themselves? | No. The owner sees what would start and presses Connect. Such an app only works in sessions in that folder | Assumed, Claude Code asks too |
 | 8 | What if an app changes a tool later? | Mica closes that tool until the owner has looked at it in Settings | Assumed, from the skill `add-mcp-server` |
 | 9 | Where do keys go? | In `.env`, by name, such as `${GITHUB_TOKEN}`. Mica never keeps a real key from a pasted setup. It writes a name in its place, and says which line to put in `.env`. An app never gets the keys of the model providers | Decided earlier, see the rule `secrets` |
-| 10 | How does an app with a sign-in work? | The owner presses Sign in, and their own browser opens. Mica keeps the sign-in encrypted on this computer, and "Sign out" deletes it | Assumed |
+| 10 | How does an app with a sign-in work? | The owner presses Sign in, and their own browser opens. Mica keeps the sign-in encrypted on this computer, and "Sign out" deletes it. In a terminal: `mica mcp login` and `mica mcp logout`, as in Claude Code. When the app wants a client ID, the owner sees which rights Mica asks for and can take some out | Assumed |
 | 11 | When do the programs run? | They start when an agent needs them, and stop after 10 minutes without work or when Mica closes | Assumed, like the engines |
 
 ## Acceptance criteria
@@ -37,8 +37,11 @@ The owner connects another app once, such as email, a calendar or a database. Af
 - [x] Nothing is left running after Mica closes.
 - [x] A folder with a `.mcp.json` shows a hint in Session, and nothing starts by itself.
 - [x] `mica mcp add`, `list`, `get` and `remove` work in a terminal.
-- [ ] An app with a sign-in works, also after the sign-in runs out and is renewed.
-- [ ] Without apps, everything works as before.
+- [x] An app with a sign-in works, also after the sign-in runs out and is renewed.
+- [x] After a restart the owner is still signed in. The sign-in is in no event, no answer to the page and no readable file.
+- [x] An app that shows its tools before the sign-in, as Google's apps do, still offers it.
+- [ ] A real sign-in to a real app. Only the owner can do this.
+- [x] Without apps, everything works as before.
 
 ## Out of scope
 

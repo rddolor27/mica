@@ -8,7 +8,9 @@ export type NamedValue = { name: string; value: string };
 
 export type AppProgram = { command: string; arguments: string[]; variables: NamedValue[] };
 
-export type AppAddress = { url: string; headers: NamedValue[] };
+export type AppSignInSetup = { clientId?: string; scopes?: string };
+
+export type AppAddress = { url: string; headers: NamedValue[]; signIn?: AppSignInSetup };
 
 export type AppSetup = {
   name: string;
@@ -32,15 +34,46 @@ export type AppTool = {
 
 export type SavedApp = AppSetup & { isOn: boolean; tools: AppTool[] };
 
+export type AppSignInState =
+  | 'notNeeded'
+  | 'offered'
+  | 'needed'
+  | 'needsClientId'
+  | 'waiting'
+  | 'signedIn';
+
+export type AppSignIn = {
+  state: AppSignInState;
+  pageAddress: string | null;
+  returnAddress: string;
+  secretName: string;
+  scopes: string[];
+};
+
+export type StartedSignIn = { pageAddress: string | null };
+
+export function needsSignIn({ state }: AppSignIn): boolean {
+  return state === 'needed' || state === 'needsClientId';
+}
+
 export type AppInfo = SavedApp & {
   isRunning: boolean;
   problem: string | null;
   leftOutTools: string[];
+  signIn: AppSignIn;
 };
 
-export type AppsInfo = { apps: AppInfo[]; fileProblem: string | null };
+export type AppsInfo = {
+  apps: AppInfo[];
+  fileProblem: string | null;
+  signInProblem: string | null;
+};
 
-export type AppChange = { isOn?: boolean; toolUses?: { name: string; use: AppToolUse }[] };
+export type AppChange = {
+  isOn?: boolean;
+  toolUses?: { name: string; use: AppToolUse }[];
+  signIn?: AppSignInSetup;
+};
 
 export type FoundSetup = { setup: AppSetup; notes: string[] };
 

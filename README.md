@@ -97,6 +97,17 @@ Agents can use other apps, such as your calendar, your notes or a database. Mica
 - **Keys go in the `.env` file,** by name. When the setup has a key in it, Mica puts a name in its place and tells you which line to add to `.env`. An app never gets your keys for the model providers.
 - **When an app changes a tool,** Mica closes that tool until you have looked at it.
 
+**An app with a sign-in** shows a **Sign in** button. Your own browser opens the page of the app, and you sign in there. Mica never sees your password. Notion (`https://mcp.notion.com/mcp`) and Linear (`https://mcp.linear.app/mcp`) are made for this. Mica keeps the sign-in on this computer, locked with the encryption of Windows, and renews it by itself. **Sign out** deletes it.
+
+**Gmail, Google Calendar and Google Drive** need one more step, because Google wants to know Mica first:
+
+1. Open Google's guide for [Gmail](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server), [Calendar](https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server) or [Drive](https://developers.google.com/workspace/drive/api/guides/configure-mcp-server). Use the quick setup for personal use, and choose the type **Desktop app**. Google gives you a client ID and a client secret.
+2. In Mica, connect the address of the app and name it `gmail`, `calendar` or `drive`: `https://gmailmcp.googleapis.com/mcp/v1`, `https://calendarmcp.googleapis.com/mcp/v1` or `https://drivemcp.googleapis.com/mcp/v1`.
+3. Put the client secret in the `.env` file. Its name is the name of the app and `_CLIENT_SECRET`, such as `GMAIL_CLIENT_SECRET`. Then close Mica and open it again.
+4. Press **Sign in** and fill in the client ID. Look at the list of rights, and take out what agents must not do. Google's guide names the few that you need. For Gmail, `gmail.readonly` is enough to read.
+
+While your project at Google has the status "Testing", Google ends each sign-in after 7 days. Then you press **Sign in** again.
+
 **Connect only apps that you trust.** An app that runs as a program on your computer can do everything that you can do there. Mica shows you the exact command before the first start.
 
 ## Use Mica in a terminal
@@ -113,6 +124,7 @@ Keep Mica open, and type these in a terminal in the folder of Mica:
 | `.\bin\mica mcp list` | Shows your apps and how they are |
 | `.\bin\mica mcp add` | Connects an app, with the same words as `claude mcp add` |
 | `.\bin\mica mcp get notes` | Shows one app and its tools. `mcp remove notes` takes it away |
+| `.\bin\mica mcp login notion` | Gives you the address of the sign-in page and waits for you. `mcp logout notion` signs out |
 
 - **Type the name of a model or a part of it.** When it fits more than one, Mica shows them and asks you to choose.
 - **Only models on this computer need `start`.** A chat starts them by itself too. They stop after a few minutes without work.
@@ -320,13 +332,13 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/server/harnesses/` | One folder for each harness that Mica can work through: its code, `harness.json` with its facts, and `models.json` |
 | `src/server/folderWork/`, `src/server/webWork/` | The two ways to work with one agent: in a folder, and on the web. `soloWork/` has what both use |
 | `src/server/skills/` | Reads, saves and copies the skills, and the tool that opens one |
-| `src/server/apps/` | Connects other apps, and the tools that use them. `mcp/` speaks the standard |
+| `src/server/apps/` | Connects other apps, and the tools that use them. `mcp/` speaks the standard, `signIn/` signs in |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the conversation, the settings, the office and the microphone |
 | `src/terminal/`, `bin/` | The commands for the terminal, and the small file that starts them |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
 | `desktop/setup/` | The setup program that installs, updates and removes Mica, and the script that packs it into `dist/` |
-| `data/` | Your saved work and settings, your skills in `data/skills/`, your apps in `data/apps.json`, the engines that Mica installed, and NOCA. It stays on this computer and out of git |
+| `data/` | Your saved work and settings, your skills in `data/skills/`, your apps in `data/apps.json`, your sign-ins to them in `data/app-sign-ins.locked`, the engines that Mica installed, and NOCA. It stays on this computer and out of git |
 | `src/web/logos/` | The logos that may be public, from `THIRD_PARTY_NOTICES.md`. You can put more in `data/logos/`, only for this computer: an SVG or PNG file with the id of the engine, harness or provider as its name, such as `claude.svg`, or the name of a model family, such as `qwen.svg`. Then start Mica again |
 
 ## Open source

@@ -58,7 +58,7 @@ export class SettingsEditor {
       })),
       ownAgents: this.#settings.read().ownAgents,
       skills: this.#skillShelf.readInfo(),
-      apps: this.#appKeeper.readInfo(),
+      apps: await this.#appKeeper.readInfo(),
       limits: this.#settings.read().limits,
       mainColour: this.#settings.read().mainColour,
       showsOffice: this.#settings.read().showsOffice,

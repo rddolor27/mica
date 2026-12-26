@@ -6,6 +6,9 @@ import type { TeamInfo, TeamMember } from '../shared/teamInfo.ts';
 import { AppConnections } from './apps/appConnections.ts';
 import { AppKeeper } from './apps/appKeeper.ts';
 import { AppShelf } from './apps/appShelf.ts';
+import { AppSignIns } from './apps/signIn/appSignIns.ts';
+import { SIGN_IN_RETURN_PATH } from './apps/signIn/signInPage.ts';
+import { SignInVault } from './apps/signIn/signInVault.ts';
 import { EngineDetector } from './engines/detection/engineDetector.ts';
 import { loadEngineCatalogue } from './engines/engineCatalogue.ts';
 import { EngineKeeper } from './engines/install/engineKeeper.ts';
@@ -38,6 +41,7 @@ import { NocaKit } from './webWork/noca/nocaKit.ts';
 import { WebBrowser } from './webWork/webBrowser.ts';
 import { createWebTools } from './webWork/webTools.ts';
 
+const APP_NAME = 'Mica';
 const projectFolder = resolve(import.meta.dirname, '../..');
 
 export type RunningServer = {
@@ -95,13 +99,20 @@ export async function startServer(): Promise<RunningServer> {
   const liveAnswers = new LiveAnswers();
   const fileInbox = new FileInbox();
   const skillShelf = new SkillShelf(join(dataFolder, 'skills'));
+  const appSignIns = new AppSignIns(
+    new SignInVault(join(dataFolder, 'app-sign-ins.locked')),
+    `http://localhost:${port}${SIGN_IN_RETURN_PATH}`,
+    APP_NAME,
+  );
   const appKeeper = new AppKeeper(
     new AppShelf(join(dataFolder, 'apps.json')),
     new AppConnections(
       join(dataFolder, 'apps'),
       [...providers.values()].flatMap(({ keyName }) => keyName ?? []),
-      { name: 'Mica', version: packageFile.version },
+      { name: APP_NAME, version: packageFile.version },
+      appSignIns,
     ),
+    appSignIns,
   );
   const flow = new RequirementsFlow(
     log,

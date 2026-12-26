@@ -1,5 +1,6 @@
 import {
   type AppSetup,
+  type AppSignInSetup,
   findAppNameProblem,
   type FoundSetup,
   type FoundSetups,
@@ -9,7 +10,7 @@ import {
 import { refuse, type Refusal } from '../folderWork/workFolder.ts';
 import { isRecord, type JsonRecord, parseJson } from '../providers/shared/answerParts.ts';
 import { isLoopbackHost } from '../webWork/publicAddress.ts';
-import { hideKeys, useOneWayToRefer } from './appKeys.ts';
+import { hideKeys, nameClientSecret, useOneWayToRefer } from './appKeys.ts';
 
 const PACKAGE_STARTERS = ['npx', 'uvx', 'bunx'];
 const FIXED_VERSION = /.@\d|==\d/;
@@ -24,12 +25,20 @@ const OPTION_NAMES: Record<string, string> = {
   '-e': '--env',
   '-H': '--header',
 };
-const KNOWN_OPTIONS = ['--transport', '--scope', '--env', '--header'];
+const KNOWN_OPTIONS = [
+  '--transport',
+  '--scope',
+  '--env',
+  '--header',
+  '--client-id',
+  '--callback-port',
+];
+const SECRET_FLAG = '--client-secret';
 
 const HOW_TO_ADD =
   'Write it like this: mcp add <name> <address>, or mcp add <name> -- <program and its words>.';
 
-type ReadSetup = { ok: true; setup: AppSetup } | Refusal;
+type ReadSetup = { ok: true; setup: AppSetup; notes?: string[] } | Refusal;
 
 type SortedWords = {
   ok: true;
@@ -58,7 +67,9 @@ export function readSetupWords(words: string[], workFolder?: string): FoundSetup
   if (!read.ok) return describeOnlyProblem(read.message);
   const { setup, scope } = read;
   const belongsToFolder = workFolder !== undefined && FOLDER_SCOPES.includes(scope);
-  return collect([{ ok: true, setup: belongsToFolder ? { ...setup, folder: workFolder } : setup }]);
+  return collect([
+    { ...read, setup: belongsToFolder ? { ...setup, folder: workFolder } : setup },
+  ]);
 }
 
 export function readSetupFile(text: string, folder: string): FoundSetups {
@@ -88,18 +99,19 @@ function readSetupList(value: JsonRecord): FoundSetups {
 
 function collect(reads: ReadSetup[]): FoundSetups {
   return {
-    found: reads.flatMap((read) => (read.ok ? addNotes(read.setup) : [])),
+    found: reads.flatMap((read) => (read.ok ? addNotes(read.setup, read.notes) : [])),
     problems: reads.flatMap((read) => (read.ok ? [] : read.message)),
   };
 }
 
-function addNotes(readSetup: AppSetup): FoundSetup {
+function addNotes(readSetup: AppSetup, firstNotes: string[] = []): FoundSetup {
   const { setup, hiddenNames } = hideKeys(useOneWayToRefer(readSetup));
   const unsetNames = hiddenNames.filter((name) => !process.env[name]?.trim());
   const packageName = findLoosePackage(setup);
   return {
     setup,
     notes: [
+      ...firstNotes,
       ...(unsetNames.length > 0
         ? [
             `Mica doesn't keep keys in a setup. Put ${unsetNames.join(' and ')} in the .env file, then close Mica and open it again.`,
@@ -124,7 +136,8 @@ function readEntry(typedName: string, entry: unknown): ReadSetup {
   if (type === 'ws') return refuse(`${name}: it uses WebSocket, which Mica does not have.`);
   if (typeof url === 'string') {
     const headers = readNamedValues(entry.headers);
-    return headers ? checkAddress(name, url, headers) : refuse(`${name}: its headers are not usable.`);
+    if (!headers) return refuse(`${name}: its headers are not usable.`);
+    return addSignIn(checkAddress(name, url, headers), entry.oauth);
   }
   if (typeof command !== 'string' || command.trim() === '') {
     return refuse(`${name}: it has no "command" and no "url".`);
@@ -144,6 +157,42 @@ function readNamedValues(value: unknown): NamedValue[] | null {
   if (value === undefined || value === null) return [];
   if (!isRecord(value)) return null;
   return Object.entries(value).map(([name, item]) => ({ name, value: String(item) }));
+}
+
+function addSignIn(read: ReadSetup, oauth: unknown): ReadSetup {
+  if (!read.ok || !read.setup.address || !isRecord(oauth)) return read;
+  const { clientId, clientSecret, scopes, callbackPort, authServerMetadataUrl } = oauth;
+  const signIn: AppSignInSetup = {
+    ...(typeof clientId === 'string' && clientId.trim() !== '' && { clientId: clientId.trim() }),
+    ...(typeof scopes === 'string' && { scopes }),
+  };
+  const secretName = nameClientSecret(read.setup.name);
+  const mustSetSecret = clientSecret !== undefined && !process.env[secretName]?.trim();
+  return {
+    ok: true,
+    setup: {
+      ...read.setup,
+      address: {
+        ...read.setup.address,
+        ...(Object.keys(signIn).length > 0 && { signIn }),
+      },
+    },
+    notes: [
+      ...(mustSetSecret
+        ? [
+            `Put the client secret in the .env file as ${secretName}, then close Mica and open it again.`,
+          ]
+        : []),
+      ...(callbackPort !== undefined
+        ? [
+            'Mica has its own return address for the sign-in. You see it here after you press Connect. Add it where you made the client ID.',
+          ]
+        : []),
+      ...(authServerMetadataUrl !== undefined
+        ? ['Mica finds the sign-in page itself, so it leaves out authServerMetadataUrl.']
+        : []),
+    ],
+  };
 }
 
 function readAddress(url: string): ReadSetup {
@@ -184,12 +233,17 @@ function readAddWords(words: string[]): (ReadSetup & { ok: true; scope: string }
   const listValues = (optionName: string) =>
     sorted.options.filter((option) => option.name === optionName).map(({ value }) => value);
   const type = listValues('--transport').at(-1) ?? (isWebAddress(target) ? 'http' : 'stdio');
+  const oauth = {
+    clientId: listValues('--client-id').at(-1),
+    clientSecret: listValues(SECRET_FLAG).at(-1),
+    callbackPort: listValues('--callback-port').at(-1),
+  };
   if (type !== 'stdio' && otherWords.length > 0) return refuse(HOW_TO_ADD);
   const read = readEntry(name, {
     type,
     ...(type === 'stdio'
       ? { command: target, args: otherWords, env: splitPairs(listValues('--env'), '=') }
-      : { url: target, headers: splitPairs(listValues('--header'), ':') }),
+      : { url: target, headers: splitPairs(listValues('--header'), ':'), oauth }),
   });
   return read.ok ? { ...read, scope: listValues('--scope').at(-1) ?? '' } : read;
 }
@@ -210,6 +264,10 @@ function sortWords(words: string[]): SortedWords | Refusal {
       const isMoreForOption = options.at(-1)?.name === '--env' && /^[A-Za-z_]\w*=/.test(word);
       if (isMoreForOption) options.push({ name: '--env', value: word });
       else plainWords.push(word);
+      continue;
+    }
+    if (word === SECRET_FLAG) {
+      options.push({ name: SECRET_FLAG, value: '' });
       continue;
     }
     const [, typedName = word, joined] = /^(--[\w-]+)=(.*)$/s.exec(word) ?? [];

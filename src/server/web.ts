@@ -24,7 +24,8 @@ import {
 } from '../shared/skills.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import type { AppKeeper, SetupSource } from './apps/appKeeper.ts';
-import { appSetupSchema } from './apps/appShelf.ts';
+import { appSetupSchema, appSignInSchema } from './apps/appShelf.ts';
+import { SIGN_IN_RETURN_PATH, writeSignInPage } from './apps/signIn/signInPage.ts';
 import {
   colourLogo,
   LOGO_FILE_NAME,
@@ -170,7 +171,12 @@ export function createWebServer(parts: WebParts): Server {
     if (pathname === '/api/plan-limits') {
       return sendJson(response, 200, await parts.planLimitBook.readLimits());
     }
-    if (pathname === '/api/apps') return sendJson(response, 200, parts.appKeeper.readInfo());
+    if (pathname === '/api/apps') return sendJson(response, 200, await parts.appKeeper.readInfo());
+    if (pathname === SIGN_IN_RETURN_PATH) {
+      const { searchParams } = new URL(request.url ?? '/', 'http://localhost');
+      const finished = await parts.appKeeper.finishSignIn(searchParams);
+      return sendPageFile(response, '.html', writeSignInPage(finished));
+    }
     if (pathname === '/api/web-kit') return sendJson(response, 200, parts.webKit.readState());
     if (WORD_FILE_PATH.test(pathname)) return sendWordFile(response, pathname);
     if (FILE_PATH.test(pathname)) return sendFileText(response, pathname);
@@ -368,6 +374,7 @@ const appChangeSchema: ObjectSchema = {
         additionalProperties: false,
       },
     },
+    signIn: appSignInSchema,
   },
   required: ['name'],
   additionalProperties: false,
@@ -706,6 +713,29 @@ function createAppCommands({
         async run(body) {
           const { name } = body as { name: string };
           return toWebReply(await appKeeper.check(name));
+        },
+      },
+    ],
+    [
+      '/api/app-sign-in',
+      {
+        schema: appNameSchema,
+        async run(body) {
+          const { name } = body as { name: string };
+          const started = await appKeeper.startSignIn(name);
+          return started.ok
+            ? { status: 200, body: { pageAddress: started.pageAddress } }
+            : { status: 409, body: { message: started.message } };
+        },
+      },
+    ],
+    [
+      '/api/app-sign-out',
+      {
+        schema: appNameSchema,
+        async run(body) {
+          const { name } = body as { name: string };
+          return toWebReply(await appKeeper.signOut(name));
         },
       },
     ],

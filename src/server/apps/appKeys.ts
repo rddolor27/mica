@@ -1,4 +1,4 @@
-import type { AppSetup, NamedValue } from '../../shared/apps.ts';
+import type { AppAddress, AppSetup, NamedValue } from '../../shared/apps.ts';
 import { refuse, type Refusal } from '../folderWork/workFolder.ts';
 import { isSecretName } from '../secrets.ts';
 
@@ -10,6 +10,10 @@ const SCHEME = /^(Bearer|Basic|Token|Bot)\s+/i;
 const WORK_FOLDER_NAME = 'CLAUDE_PROJECT_DIR';
 
 type ChangeText = (text: string) => string;
+
+export function nameClientSecret(appName: string): string {
+  return `${startKeyName(appName)}_CLIENT_SECRET`;
+}
 
 export function fillInKeys(
   setup: AppSetup,
@@ -40,12 +44,15 @@ export function fillInKeys(
   return { ok: true, setup: filled };
 }
 
+export function hasOwnKey({ headers }: AppAddress): boolean {
+  return headers.some(({ name }) => name.toLowerCase() === 'authorization');
+}
+
 export function hideKeys(setup: AppSetup): { setup: AppSetup; hiddenNames: string[] } {
   const hiddenNames: string[] = [];
-  const nameStart = setup.name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^(\d)/, '_$1');
   const hide = (value: string, wantedName?: string): string => {
     if (value === '' || refersToKey(value)) return value;
-    const name = wantedName ?? nameNextKey(`${nameStart}_KEY`, hiddenNames);
+    const name = wantedName ?? nameNextKey(`${startKeyName(setup.name)}_KEY`, hiddenNames);
     hiddenNames.push(name);
     return `\${${name}}`;
   };
@@ -64,6 +71,7 @@ export function hideKeys(setup: AppSetup): { setup: AppSetup; hiddenNames: strin
     }),
     ...(address && {
       address: {
+        ...address,
         url: hideInAddress(address.url, hide),
         headers: address.headers.map(({ name, value }) => ({
           name,
@@ -102,9 +110,17 @@ function changeTexts(setup: AppSetup, change: ChangeText): AppSetup {
       },
     }),
     ...(address && {
-      address: { url: change(address.url), headers: changeValues(address.headers) },
+      address: {
+        ...address,
+        url: change(address.url),
+        headers: changeValues(address.headers),
+      },
     }),
   };
+}
+
+function startKeyName(appName: string): string {
+  return appName.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^(\d)/, '_$1');
 }
 
 function refersToKey(value: string): boolean {

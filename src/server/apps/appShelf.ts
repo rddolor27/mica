@@ -27,6 +27,16 @@ const namedValues: JsonSchema = {
   },
 };
 
+export const appSignInSchema: JsonSchema = {
+  type: 'object',
+  properties: {
+    clientId: { type: 'string', minLength: 1, maxLength: 500 },
+    scopes: { type: 'string', maxLength: 5000 },
+  },
+  required: [],
+  additionalProperties: false,
+};
+
 const setupProperties: Record<string, JsonSchema> = {
   name: { type: 'string', minLength: 1 },
   folder: { type: 'string', minLength: 1 },
@@ -42,7 +52,11 @@ const setupProperties: Record<string, JsonSchema> = {
   },
   address: {
     type: 'object',
-    properties: { url: { type: 'string', minLength: 1 }, headers: namedValues },
+    properties: {
+      url: { type: 'string', minLength: 1 },
+      headers: namedValues,
+      signIn: appSignInSchema,
+    },
     required: ['url', 'headers'],
     additionalProperties: false,
   },
@@ -130,14 +144,16 @@ export class AppShelf {
     return this.#save(this.#apps.filter((app) => !isSameAppName(app.name, name)));
   }
 
-  change(name: string, { isOn, toolUses = [] }: AppChange): CommandResult {
+  change(name: string, { isOn, toolUses = [], signIn }: AppChange): CommandResult {
     const app = this.find(name);
     if (!app) return refuse(`There is no app ${name}.`);
     const uses = new Map(toolUses.map((toolUse) => [toolUse.name, toolUse.use]));
     const closedTool = app.tools.find((tool) => uses.get(tool.name) === 'free' && !canBeFree(tool));
     if (closedTool) return refuse(`${closedTool.title} can delete or overwrite, so it always asks.`);
+    const { address } = app;
     return this.#replace({
       ...app,
+      ...(address && signIn && { address: { ...address, signIn } }),
       isOn: isOn ?? app.isOn,
       tools: app.tools.map((tool) => {
         const use = uses.get(tool.name);

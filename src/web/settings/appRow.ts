@@ -1,10 +1,23 @@
-import { type AppInfo, describeLeftOutTools, describeStart } from '../../shared/apps.ts';
+import {
+  type AppInfo,
+  type AppSignInSetup,
+  describeLeftOutTools,
+  describeStart,
+  needsSignIn,
+} from '../../shared/apps.ts';
 import { createElement } from '../dom.ts';
 import type { Reply } from '../requests.ts';
+import { createAppSignIn, createButton } from './appSignIn.ts';
 import { createAppToolList } from './appToolList.ts';
 import type { ConnectionState } from './connectionRow.ts';
 import { createLiveElement } from './liveElement.ts';
-import { changeApp, checkApp, removeApp } from './settingsRequests.ts';
+import {
+  changeApp,
+  checkApp,
+  removeApp,
+  signOutOfApp,
+  startAppSignIn,
+} from './settingsRequests.ts';
 
 export type AppRow = { element: HTMLLIElement; show(app: AppInfo): void };
 
@@ -26,6 +39,11 @@ export function createAppRow(firstApp: AppInfo, refresh: () => Promise<void>): A
     await act(checkApp(name));
   });
   const removal = createRemoval(name, () => act(removeApp(name)));
+  const signInParts = createLiveElement(
+    firstApp,
+    (app) => createAppSignIn(app, { signIn, signOut: () => act(signOutOfApp(name)) }),
+    ({ signIn: facts, address }) => [facts, address?.signIn],
+  );
   const toolList = createLiveElement(
     firstApp,
     (app) => createAppToolList(app, (toolUses) => act(changeApp(name, { toolUses }))),
@@ -52,6 +70,7 @@ export function createAppRow(firstApp: AppInfo, refresh: () => Promise<void>): A
       folder !== undefined &&
         createElement('p', { className: 'quiet', textContent: `Only for sessions in ${folder}.` }),
       problem,
+      signInParts.element,
       toolList.element,
       leftOutText,
       removal.question,
@@ -66,6 +85,7 @@ export function createAppRow(firstApp: AppInfo, refresh: () => Promise<void>): A
     problem.textContent = app.problem ?? '';
     leftOutText.textContent = describeLeftOutTools(app);
     showState(describeState(app));
+    signInParts.show(app);
     toolList.show(app);
   }
 
@@ -74,16 +94,30 @@ export function createAppRow(firstApp: AppInfo, refresh: () => Promise<void>): A
     stateText.textContent = label;
   }
 
+  async function signIn(setup?: AppSignInSetup): Promise<void> {
+    const changed = setup ? await changeApp(name, { signIn: setup }) : null;
+    if (changed && !changed.ok) return showReply(changed);
+    const started = await startAppSignIn(name);
+    const pageAddress = started.ok ? started.value.pageAddress : null;
+    if (pageAddress !== null) window.open(pageAddress, '_blank', 'noopener');
+    await showReply(started);
+  }
+
   async function act(request: Promise<Reply<unknown>>): Promise<void> {
-    const reply = await request;
+    await showReply(await request);
+  }
+
+  async function showReply(reply: Reply<unknown>): Promise<void> {
     await refresh();
     if (!reply.ok) problem.textContent = reply.message;
   }
 }
 
-function describeState({ isOn, isRunning, problem, tools }: AppInfo): ConnectionState {
+function describeState({ isOn, isRunning, problem, signIn, tools }: AppInfo): ConnectionState {
   if (!isOn) return { look: 'off', label: 'Off' };
+  if (signIn.state === 'waiting') return { look: 'waiting', label: 'Waiting for you' };
   if (problem !== null) return { look: 'off', label: 'Has a problem' };
+  if (needsSignIn(signIn)) return { look: 'off', label: 'Needs your sign-in' };
   if (isRunning) return { look: 'ready', label: 'Connected' };
   return tools.length > 0
     ? { look: 'ready', label: 'Ready' }
@@ -116,24 +150,4 @@ function createRemoval(
     ),
   );
   return { opener, question };
-}
-
-function createButton(
-  textContent: string,
-  appName: string,
-  press: () => void | Promise<void>,
-): HTMLButtonElement {
-  const button = createElement('button', {
-    type: 'button',
-    className: 'button',
-    textContent,
-    ariaLabel: `${textContent}: ${appName}`,
-  });
-  button.addEventListener('click', async () => {
-    if (button.ariaDisabled === 'true') return;
-    button.ariaDisabled = 'true';
-    await press();
-    button.ariaDisabled = 'false';
-  });
-  return button;
 }

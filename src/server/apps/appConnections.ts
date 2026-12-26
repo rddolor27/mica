@@ -1,10 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { AppProgram, AppSetup } from '../../shared/apps.ts';
+import type { AppAddress, AppProgram, AppSetup } from '../../shared/apps.ts';
 import { findProgram, findProgramAt } from '../findProgram.ts';
+import { refuse, type Refusal } from '../folderWork/workFolder.ts';
 import type { ProgramStart } from '../programs.ts';
 import type { JsonRecord } from '../providers/shared/answerParts.ts';
-import { fillInKeys } from './appKeys.ts';
+import { fillInKeys, hasOwnKey } from './appKeys.ts';
 import {
   type AppChannel,
   type AppFailure,
@@ -15,7 +16,8 @@ import {
 import { AppConnection, type ClientInfo, type ListedTools } from './mcp/appConnection.ts';
 import { ProgramChannel } from './mcp/programChannel.ts';
 import type { AppToolResult } from './mcp/toolResult.ts';
-import { WebChannel } from './mcp/webChannel.ts';
+import { type HeaderSource, WebChannel } from './mcp/webChannel.ts';
+import type { AppSignIns } from './signIn/appSignIns.ts';
 
 const START_LIMIT_MS = 120_000;
 const CALL_LIMIT_MS = 300_000;
@@ -42,13 +44,20 @@ export class AppConnections {
   readonly #folder: string;
   readonly #closedKeyNames: string[];
   readonly #clientInfo: ClientInfo;
+  readonly #signIns: AppSignIns;
   readonly #apps = new Map<string, Promise<OpenApp | AppFailure>>();
   readonly #startedChannels = new Set<StartedChannel>();
 
-  constructor(folder: string, closedKeyNames: string[], clientInfo: ClientInfo) {
+  constructor(
+    folder: string,
+    closedKeyNames: string[],
+    clientInfo: ClientInfo,
+    signIns: AppSignIns,
+  ) {
     this.#folder = folder;
     this.#closedKeyNames = closedKeyNames;
     this.#clientInfo = clientInfo;
+    this.#signIns = signIns;
     process.once('exit', () => {
       for (const { channel } of this.#startedChannels) channel.closeAtOnce();
     });
@@ -58,6 +67,15 @@ export class AppConnections {
     return [...this.#startedChannels].some(
       ({ appName, channel }) => appName === name && channel.isOpen,
     );
+  }
+
+  readAddress(app: AppSetup): { ok: true; url: string } | Refusal {
+    const filled = fillInKeys(app, this.#findFolder(app), this.#closedKeyNames);
+    if (!filled.ok) return filled;
+    const { address } = filled.setup;
+    return address && !hasOwnKey(address)
+      ? { ok: true, url: address.url }
+      : refuse('This app has no sign-in.');
   }
 
   listTools(app: AppSetup, signal: AbortSignal): Promise<ListedTools | AppFailure> {
@@ -175,14 +193,13 @@ export class AppConnections {
     app: AppSetup,
     noteNotice: NoticeListener,
   ): { ok: true; channel: AppChannel } | { ok: false; message: string } {
-    const workFolder = app.folder ?? join(this.#folder, app.name);
+    const workFolder = this.#findFolder(app);
     const filled = fillInKeys(app, workFolder, this.#closedKeyNames);
     if (!filled.ok) return filled;
     const { program, address } = filled.setup;
     if (address) {
-      const headers = Object.fromEntries(address.headers.map(({ name, value }) => [name, value]));
-      const readHeaders = async () => ({ ok: true as const, headers });
-      return { ok: true, channel: new WebChannel(address.url, readHeaders, noteNotice) };
+      const headers = this.#createHeaderSource(app.name, address);
+      return { ok: true, channel: new WebChannel(address.url, headers, noteNotice) };
     }
     if (!program) return { ok: false, message: 'It has no program and no address.' };
     if (app.folder === undefined) mkdirSync(workFolder, { recursive: true });
@@ -193,6 +210,33 @@ export class AppConnections {
           ok: false,
           message: `Mica can't find the program ${program.command} on this computer. Install it first, or give its full path.`,
         };
+  }
+
+  #findFolder({ name, folder }: AppSetup): string {
+    return folder ?? join(this.#folder, name);
+  }
+
+  #createHeaderSource(appName: string, address: AppAddress): HeaderSource {
+    const signIns = this.#signIns;
+    const ownHeaders = Object.fromEntries(address.headers.map(({ name, value }) => [name, value]));
+    if (hasOwnKey(address)) {
+      return {
+        read: async () => ({ ok: true, headers: ownHeaders }),
+        renewAfter: async (refusal) => refusal,
+      };
+    }
+    return {
+      async read(signal) {
+        const read = await signIns.readToken(appName, address.url, signal);
+        if (!read.ok) return read;
+        const { token } = read;
+        return {
+          ok: true,
+          headers: { ...ownHeaders, ...(token !== null && { authorization: `Bearer ${token}` }) },
+        };
+      },
+      renewAfter: (refusal) => signIns.renewAfter(refusal, appName, address.url),
+    };
   }
 }
 

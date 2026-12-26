@@ -24,11 +24,16 @@ Option 1 is proposed.
 - **Agents get two tools for all apps:** one that opens the description of an app's tool, and one that uses it. So the list of tools stays the same during the work, every model can use it, and the forms of other programs don't have to fit the rules of each provider. Claude Code does something similar with its tool search.
 - **Every call goes through the same question to the owner** as in ADR 0005. The allowed description of each tool is saved. When it changes, the tool closes.
 
+- **Mica does the sign-in to apps itself,** with OAuth and PKCE, as the standard asks. The owner's own browser opens, and the answer comes back to `http://localhost:<port>/callback` on this computer. Mica stops when the app names a sign-in for another address, or a sign-in without PKCE.
+- **The sign-ins are saved in one file that Windows encrypts** for the owner's account (DPAPI, through PowerShell, so without a package). Mica removes them from events, logs and everything that the page gets.
+
 ## Risks
 
 - **A connected program can do everything that the owner can do on this computer.** MCP has no walls. The owner sees the exact command before the first start.
 - **The text of a tool goes straight to the model.** A bad description can try to trick it. The owner sees each description in Settings, and Mica marks results as information, not as orders.
 - **An agent that reads private data, reads outside text and can send things could be tricked into leaking them.** So a tool asks first unless the owner turned that off for exactly this tool.
+
+- **A program that runs under the owner's Windows account can open the locked file.** Windows gives no better wall without a password for each start.
 
 ## Consequences
 

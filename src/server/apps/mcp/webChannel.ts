@@ -8,7 +8,6 @@ import {
   type AppReply,
   describeAbort,
   failApp,
-  MAX_MESSAGE_LENGTH,
   type NoticeListener,
   readErrorText,
   readNotice,
@@ -17,14 +16,17 @@ import {
   writeRequest,
 } from './appChannel.ts';
 import { createEventReader } from './eventStream.ts';
+import { describeLostConnection, readText, readTextParts } from './webAnswer.ts';
 
 const SESSION_HEADER = 'mcp-session-id';
 const NOTICE_LIMIT_MS = 10_000;
 const GOODBYE_LIMIT_MS = 3000;
+const NEEDS_MORE_RIGHTS = /error="?insufficient_scope/i;
 
-export type ReadHeaders = (
-  signal: AbortSignal,
-) => Promise<{ ok: true; headers: Record<string, string> } | AppFailure>;
+export type HeaderSource = {
+  read(signal: AbortSignal): Promise<{ ok: true; headers: Record<string, string> } | AppFailure>;
+  renewAfter(refusal: AppFailure): Promise<AppFailure | null>;
+};
 
 type Answer = { ok: true; response: Response } | AppFailure;
 
@@ -32,13 +34,13 @@ export class WebChannel implements AppChannel {
   readonly isOpen = true;
   readonly cancelsByClosing = true;
   readonly #url: string;
-  readonly #readHeaders: ReadHeaders;
+  readonly #headers: HeaderSource;
   readonly #noteNotice: NoticeListener;
   #sessionId: string | null = null;
 
-  constructor(url: string, readHeaders: ReadHeaders, noteNotice: NoticeListener) {
+  constructor(url: string, headers: HeaderSource, noteNotice: NoticeListener) {
     this.#url = url;
-    this.#readHeaders = readHeaders;
+    this.#headers = headers;
     this.#noteNotice = noteNotice;
   }
 
@@ -63,7 +65,7 @@ export class WebChannel implements AppChannel {
   async close(): Promise<void> {
     if (this.#sessionId === null) return;
     const signal = AbortSignal.timeout(GOODBYE_LIMIT_MS);
-    const read = await this.#readHeaders(signal);
+    const read = await this.#headers.read(signal);
     if (!read.ok) return;
     await fetch(this.#url, {
       method: 'DELETE',
@@ -80,7 +82,18 @@ export class WebChannel implements AppChannel {
     messageHeaders: Record<string, string>,
     signal: AbortSignal,
   ): Promise<Answer> {
-    const read = await this.#readHeaders(signal);
+    const answer = await this.#postOnce(body, messageHeaders, signal);
+    if (answer.ok || !isAboutOldSignIn(answer)) return answer;
+    const failure = await this.#headers.renewAfter(answer);
+    return failure ?? this.#postOnce(body, messageHeaders, signal);
+  }
+
+  async #postOnce(
+    body: string,
+    messageHeaders: Record<string, string>,
+    signal: AbortSignal,
+  ): Promise<Answer> {
+    const read = await this.#headers.read(signal);
     if (!read.ok) return read;
     try {
       const response = await fetch(this.#url, {
@@ -104,12 +117,14 @@ export class WebChannel implements AppChannel {
 
   async #describeRefusal(response: Response): Promise<AppFailure> {
     const { status, headers } = response;
-    if (status === 401) {
+    const signInHint = headers.get('www-authenticate') ?? '';
+    const needsMoreRights = status === 403 && NEEDS_MORE_RIGHTS.test(signInHint);
+    if (status === 401 || needsMoreRights) {
       await response.body?.cancel();
-      return {
-        ...failApp('needsSignIn', 'It needs you to sign in.'),
-        signInHint: headers.get('www-authenticate') ?? '',
-      };
+      const message = needsMoreRights
+        ? 'It needs more rights than the last sign-in gave it.'
+        : 'It needs a sign-in.';
+      return { ...failApp('needsSignIn', message), signInHint };
     }
     if (status === 404 && this.#sessionId !== null) {
       await response.body?.cancel();
@@ -171,27 +186,8 @@ export class WebChannel implements AppChannel {
   }
 }
 
-async function readText(response: Response): Promise<string> {
-  let text = '';
-  for await (const part of readTextParts(response)) text += part;
-  return text;
-}
-
-async function* readTextParts(response: Response): AsyncGenerator<string> {
-  if (!response.body) return;
-  const decoder = new TextDecoder();
-  let length = 0;
-  for await (const bytes of response.body as AsyncIterable<Uint8Array>) {
-    length += bytes.length;
-    if (length > MAX_MESSAGE_LENGTH) throw new Error('The answer is too long.');
-    yield decoder.decode(bytes, { stream: true });
-  }
-}
-
-function describeLostConnection(error: unknown): AppFailure {
-  if (!(error instanceof Error)) return failApp('lost', String(error));
-  const cause = error.cause instanceof Error ? error.cause.message : '';
-  return failApp('lost', `No connection. ${cause === '' ? error.message : cause}`);
+function isAboutOldSignIn({ kind, signInHint = '' }: AppFailure): boolean {
+  return kind === 'needsSignIn' && !NEEDS_MORE_RIGHTS.test(signInHint);
 }
 
 function ignoreMissedGoodbye(): void {}
