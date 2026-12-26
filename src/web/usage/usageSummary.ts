@@ -19,6 +19,7 @@ import {
   groupRecords,
   type ModelLabels,
   type Period,
+  TOKEN_KINDS,
   type UsageGroup,
 } from './usageParts.ts';
 
@@ -73,9 +74,9 @@ export function writeUsageAsText(
   const dates = dateFormat.formatRange(findFirstDay(chosen, period, today), today);
   const totals = [
     `All tokens: ${formatExactly(countAllTokens(total))}`,
-    `Read: ${formatExactly(total.inputTokens + total.cacheWriteTokens)}`,
-    `Read again from cache: ${formatExactly(total.cachedInputTokens)}`,
-    `Written: ${formatExactly(total.outputTokens)}`,
+    ...TOKEN_KINDS.map(
+      ({ label, countTokens }) => `${label}: ${formatExactly(countTokens(total))}`,
+    ),
     `Answers: ${formatExactly(total.answerCount)}`,
     `Cost: ${formatUsd(total.costUsd)}`,
     ...(total.uncountedCount > 0 ? [describeUncounted(total.uncountedCount)] : []),

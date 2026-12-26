@@ -1,6 +1,12 @@
 import { nameAgent } from '../../shared/agents.ts';
+import type { Usage } from '../../shared/events.ts';
 import type { WorkSection } from '../../shared/goalView.ts';
-import { addUpTokens, countAllTokens, type TokenRecord } from '../../shared/tokenUsage.ts';
+import {
+  addUpTokens,
+  countAllTokens,
+  type TokenCount,
+  type TokenRecord,
+} from '../../shared/tokenUsage.ts';
 
 const MS_PER_DAY = 86_400_000;
 const FEWEST_BARS = 7;
@@ -62,7 +68,23 @@ export type UsageGroup = {
   costUsd: number;
 };
 
-export type UsageDay = { date: Date; tokenCount: number; answerCount: number };
+export type UsageDay = { date: Date; count: TokenCount };
+
+type TokenKind = { id: string; label: string; countTokens(usage: Usage): number };
+
+export const TOKEN_KINDS: TokenKind[] = [
+  { id: 'written', label: 'Written', countTokens: ({ outputTokens }) => outputTokens },
+  {
+    id: 'read',
+    label: 'Read',
+    countTokens: ({ inputTokens, cacheWriteTokens }) => inputTokens + cacheWriteTokens,
+  },
+  {
+    id: 'cached',
+    label: 'Read from cache',
+    countTokens: ({ cachedInputTokens }) => cachedInputTokens,
+  },
+];
 
 const exactFormat = new Intl.NumberFormat('en-US');
 
@@ -124,8 +146,7 @@ export function listDays(records: TokenRecord[], period: Period, today: Date): U
   const recordsByDay = Map.groupBy(records, ({ day }) => day);
   return Array.from({ length: barCount }, (_, index) => {
     const date = findDayBefore(today, barCount - 1 - index);
-    const total = addUpTokens(recordsByDay.get(date.toDateString()) ?? []);
-    return { date, tokenCount: countAllTokens(total), answerCount: total.answerCount };
+    return { date, count: addUpTokens(recordsByDay.get(date.toDateString()) ?? []) };
   });
 }
 

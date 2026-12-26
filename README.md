@@ -299,11 +299,12 @@ Models count text in tokens. One token is about three quarters of a word. Work t
 
 Press **Usage** at the left to open the page. The line at the bottom shows the tokens of today, and a click on it opens the same page.
 
-- **Choose the time:** today, 7 days, 30 days or all. Work from before this page existed is counted too, but for Claude Code those older numbers are too low.
+- **See how much of your plan is used.** The boxes at the top show each limit of Claude Code and Codex, how much is used and when it starts again. Codex is asked when you open the page, at most once a minute, and this uses no tokens. Claude Code says it only together with an answer, and often without the percent.
+- **Choose the time:** today, 7 days, 30 days or all. The boxes and the graph below it follow your choice. Work from before this page existed is counted too, but for Claude Code those older numbers are too low.
+- **Look at the bar graph.** Each bar is one day, split into written, read, and read from cache. Point at a day, or use the arrow keys, to see its numbers. Today alone has no graph, and **All** shows at most the last 30 days in it.
 - **Read the summary.** It says in a few sentences who used the most and how it compares with the time before. Mica makes it from the numbers, without a model. **Copy summary** copies it with the lists.
 - **See where the tokens went:** by model, by agent, or by idea, session or chat.
-- **See how much of your plan is used.** For Claude Code and Codex, **Your plans** shows each limit, how much is used and when it starts again. Codex is asked when you open the page, at most once a minute, and this uses no tokens. Claude Code says it only together with an answer, and often without the percent.
-- **"Read again from cache"** is text that the model already knew from an earlier step. It is much cheaper than new text.
+- **"Read from cache"** is text that the model already knew from an earlier step. It is much cheaper than new text.
 - **Answers that failed or were stopped** have no number, because the provider sends none. The page says how many there were.
 
 The fake model uses no tokens, so with only that model all numbers stay 0. There is no limit on tokens. The spending limits above are in dollars.

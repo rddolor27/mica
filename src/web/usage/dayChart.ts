@@ -1,6 +1,6 @@
-import { formatTokens } from '../../shared/tokenUsage.ts';
+import { countAllTokens, formatTokens } from '../../shared/tokenUsage.ts';
 import { countOf, createElement } from '../dom.ts';
-import { formatExactly, type UsageDay } from './usageParts.ts';
+import { formatExactly, TOKEN_KINDS, type UsageDay } from './usageParts.ts';
 
 const MOST_DAY_LABELS = 7;
 const SMALLEST_SCALE = 10;
@@ -27,7 +27,19 @@ export function createDayChart() {
     scale,
     bars,
   );
-  const table = createElement('table', { className: 'usage-table' });
+  const table = createElement('table', {});
+  const legend = TOKEN_KINDS.map((kind) => {
+    const value = createElement('strong', {});
+    const element = createElement(
+      'li',
+      {},
+      createElement('span', { className: 'usage-swatch', data: { kind: kind.id } }),
+      kind.label,
+      ' ',
+      value,
+    );
+    return { kind, value, element };
+  });
   plot.addEventListener('keydown', (event) => {
     const newIndex = findNextIndex(event.key, pointedIndex ?? days.length - 1, days.length - 1);
     if (newIndex === null) return;
@@ -39,7 +51,7 @@ export function createDayChart() {
   plot.addEventListener('pointerleave', () => pointAt(null));
   const element = createElement(
     'section',
-    { className: 'usage-chart' },
+    { className: 'usage-box usage-chart' },
     createElement(
       'div',
       { className: 'usage-chart-head' },
@@ -47,14 +59,15 @@ export function createDayChart() {
       createElement('p', { className: 'usage-readout' }, amount, ' ', dayText),
     ),
     plot,
-    table,
+    createElement('ul', { className: 'usage-legend' }, ...legend.map(({ element }) => element)),
+    createElement('div', { className: 'usage-table' }, table),
   );
   return { element, show };
 
   function show(newDays: UsageDay[]): void {
     days = newDays;
-    const scaleTop = findScaleTop(Math.max(...days.map(({ tokenCount }) => tokenCount)));
-    title.textContent = `Last ${countOf(days.length, 'day')}`;
+    const scaleTop = findScaleTop(Math.max(...days.map(({ count }) => countAllTokens(count))));
+    title.textContent = `Tokens for each day, last ${countOf(days.length, 'day')}`;
     scale.replaceChildren(
       ...[scaleTop, scaleTop / 2, 0].map((mark) =>
         createElement('span', { textContent: formatTokens(mark) }),
@@ -80,8 +93,13 @@ export function createDayChart() {
     const day = days[shownIndex];
     if (!day) return;
     const date = longDayFormat.format(day.date);
-    amount.textContent = formatTokens(day.tokenCount);
-    amount.title = formatExactly(day.tokenCount);
+    const tokenCount = countAllTokens(day.count);
+    amount.textContent = formatTokens(tokenCount);
+    amount.title = formatExactly(tokenCount);
+    for (const { kind, value } of legend) {
+      value.textContent = formatTokens(kind.countTokens(day.count));
+      value.title = formatExactly(kind.countTokens(day.count));
+    }
     dayText.textContent =
       index === null ? `on the busiest day, ${date}` : `on ${date}, ${describeAnswers(day)}`;
     [...bars.children].forEach((column, position) =>
@@ -89,12 +107,21 @@ export function createDayChart() {
     );
     plot.ariaValueMax = String(days.length);
     plot.ariaValueNow = String(shownIndex + 1);
-    plot.ariaValueText = `${date}: ${formatExactly(day.tokenCount)} tokens in ${describeAnswers(day)}`;
+    plot.ariaValueText = `${date}: ${formatExactly(tokenCount)} tokens in ${describeAnswers(day)}. ${describeKinds(day).join(', ')}`;
   }
 }
 
-function createDayColumn({ tokenCount }: UsageDay, scaleTop: number, label: string): HTMLElement {
-  const bar = createElement('span', { className: 'usage-bar' });
+function createDayColumn({ count }: UsageDay, scaleTop: number, label: string): HTMLElement {
+  const tokenCount = countAllTokens(count);
+  const bar = createElement(
+    'span',
+    { className: 'usage-bar' },
+    ...TOKEN_KINDS.filter((kind) => kind.countTokens(count) > 0).map((kind) => {
+      const part = createElement('span', { data: { kind: kind.id } });
+      part.style.flexGrow = String(kind.countTokens(count));
+      return part;
+    }),
+  );
   bar.style.setProperty('--height', `${(tokenCount / scaleTop) * 100}%`);
   return createElement(
     'div',
@@ -109,13 +136,20 @@ function createDayRow(day: UsageDay): HTMLElement {
     'tr',
     {},
     createElement('th', { scope: 'row', textContent: longDayFormat.format(day.date) }),
-    createElement('td', { textContent: `${formatExactly(day.tokenCount)} tokens` }),
+    createElement('td', { textContent: `${formatExactly(countAllTokens(day.count))} tokens` }),
+    ...describeKinds(day).map((textContent) => createElement('td', { textContent })),
     createElement('td', { textContent: describeAnswers(day) }),
   );
 }
 
-function describeAnswers({ answerCount }: UsageDay): string {
-  return countOf(answerCount, 'answer');
+function describeAnswers({ count }: UsageDay): string {
+  return countOf(count.answerCount, 'answer');
+}
+
+function describeKinds({ count }: UsageDay): string[] {
+  return TOKEN_KINDS.map(
+    ({ label, countTokens }) => `${label}: ${formatExactly(countTokens(count))}`,
+  );
 }
 
 function findDayLabel(days: UsageDay[], index: number): string {
@@ -127,8 +161,8 @@ function findDayLabel(days: UsageDay[], index: number): string {
 }
 
 function findBusiestIndex(days: UsageDay[]): number {
-  const highest = Math.max(...days.map(({ tokenCount }) => tokenCount));
-  return days.findLastIndex(({ tokenCount }) => tokenCount === highest);
+  const highest = Math.max(...days.map(({ count }) => countAllTokens(count)));
+  return days.findLastIndex(({ count }) => countAllTokens(count) === highest);
 }
 
 function findScaleTop(highestCount: number): number {

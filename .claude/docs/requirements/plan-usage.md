@@ -10,7 +10,7 @@ The owner works through a Claude or ChatGPT plan. Mica shows how much of the pla
 
 | # | Question | Answer | Decided by |
 |---|---|---|---|
-| 1 | Where is it shown? | On the Usage page, next to the numbers, or below them in a small window. Nowhere else | Assumed |
+| 1 | Where is it shown? | At the top of the Usage page, one box for each limit. Nowhere else | Assumed |
 | 2 | Used or left? | "Used", in percent, for both programs. They count in different ways themselves | Assumed |
 | 3 | Which limits? | Each one that the program names, with its length: 5 hours, 1 week, 30 days. Mica doesn't assume a length | Assumed |
 | 4 | When does Mica ask? | When the Usage page opens, and at most once a minute. Never at the start | Assumed |

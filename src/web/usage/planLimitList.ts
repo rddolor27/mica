@@ -10,8 +10,8 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' });
 
 export function createPlanLimitList() {
-  const list = createElement('ul', { className: 'usage-list' });
-  const note = createElement('p', { className: 'quiet' });
+  const list = createElement('ul', { className: 'usage-plan-boxes' });
+  const note = createElement('p', { className: 'usage-box quiet' });
   const element = createElement(
     'section',
     { className: 'usage-plans', hidden: true },
@@ -26,10 +26,10 @@ export function createPlanLimitList() {
     const reply = await request<PlanLimits[]>('/api/plan-limits');
     if (!reply.ok) return showNote(reply.message);
     const now = new Date();
-    const rows = reply.value.flatMap((limits) => createRows(limits, now));
-    list.replaceChildren(...rows);
+    const boxes = reply.value.flatMap((limits) => createBoxes(limits, now));
+    list.replaceChildren(...boxes);
     note.hidden = true;
-    element.hidden = rows.length === 0;
+    element.hidden = boxes.length === 0;
   }
 
   function showNote(text: string): void {
@@ -39,26 +39,36 @@ export function createPlanLimitList() {
   }
 }
 
-function createRows({ label, windows, comesWithAnswers }: PlanLimits, now: Date): HTMLElement[] {
-  if (windows.length > 0) return windows.map((window) => createWindowRow(label, window, now));
+function createBoxes({ label, windows, comesWithAnswers }: PlanLimits, now: Date): HTMLElement[] {
+  if (windows.length > 0) return windows.map((window) => createWindowBox(label, window, now));
   const reason = comesWithAnswers
     ? 'It says this only together with an answer. There was none since Mica started.'
     : 'It did not say this time. Open this page again in a minute.';
-  return [createRow({ label, details: reason, amount: 'Not known', readAt: null, percent: null })];
+  return [
+    createBox({
+      label,
+      length: null,
+      amount: 'Not known',
+      percent: null,
+      details: reason,
+      readAt: null,
+    }),
+  ];
 }
 
-function createWindowRow(label: string, window: PlanWindow, now: Date): HTMLElement {
+function createWindowBox(label: string, window: PlanWindow, now: Date): HTMLElement {
   const { usedPercent, isUsedUp, startsAgainAt, readAt } = window;
   const length = describeLength(window.lengthMinutes);
   const readTime = describeMoment(new Date(readAt), now);
   if (startsAgainAt !== null && new Date(startsAgainAt) <= now) {
     const start = describeMoment(new Date(startsAgainAt), now);
-    return createRow({
+    return createBox({
       label,
-      details: `${length} It started again ${start}, and there is no new number since then.`,
+      length,
       amount: 'Not known',
-      readAt: readTime,
       percent: null,
+      details: `It started again ${start}, and there is no new number since then.`,
+      readAt: readTime,
     });
   }
   const nextStart =
@@ -66,12 +76,13 @@ function createWindowRow(label: string, window: PlanWindow, now: Date): HTMLElem
       ? 'It did not say when it starts again.'
       : `Starts again ${describeMoment(new Date(startsAgainAt), now)}.`;
   const missingPercent = usedPercent === null ? ' It did not say the percent.' : '';
-  return createRow({
+  return createBox({
     label,
-    details: `${length} ${nextStart}${missingPercent}`,
+    length,
     amount: describeAmount(usedPercent, isUsedUp),
-    readAt: readTime,
     percent: usedPercent,
+    details: `${nextStart}${missingPercent}`,
+    readAt: readTime,
   });
 }
 
@@ -82,14 +93,14 @@ function describeAmount(usedPercent: number | null, isUsedUp: boolean | null): s
 }
 
 function describeLength(lengthMinutes: number | null): string {
-  if (lengthMinutes === null) return 'Limit of the plan.';
-  if (lengthMinutes === MINUTES_PER_WEEK) return 'Limit for 1 week.';
+  if (lengthMinutes === null) return 'Limit of the plan';
+  if (lengthMinutes === MINUTES_PER_WEEK) return 'Limit for 1 week';
   if (lengthMinutes % MINUTES_PER_DAY === 0) {
-    return `Limit for ${countOf(lengthMinutes / MINUTES_PER_DAY, 'day')}.`;
+    return `Limit for ${countOf(lengthMinutes / MINUTES_PER_DAY, 'day')}`;
   }
   return lengthMinutes % MINUTES_PER_HOUR === 0
-    ? `Limit for ${countOf(lengthMinutes / MINUTES_PER_HOUR, 'hour')}.`
-    : `Limit for ${countOf(lengthMinutes, 'minute')}.`;
+    ? `Limit for ${countOf(lengthMinutes / MINUTES_PER_HOUR, 'hour')}`
+    : `Limit for ${countOf(lengthMinutes, 'minute')}`;
 }
 
 function describeMoment(moment: Date, now: Date): string {
@@ -100,31 +111,31 @@ function describeMoment(moment: Date, now: Date): string {
   return `on ${dateFormat.format(moment)} ${time}`;
 }
 
-type PlanRow = {
+type PlanBox = {
   label: string;
-  details: string;
+  length: string | null;
   amount: string;
-  readAt: string | null;
   percent: number | null;
+  details: string;
+  readAt: string | null;
 };
 
-function createRow({ label, details, amount, readAt, percent }: PlanRow): HTMLElement {
+function createBox({ label, length, amount, percent, details, readAt }: PlanBox): HTMLElement {
   return createElement(
     'li',
-    {},
+    { className: 'usage-box' },
     createElement(
-      'div',
-      { className: 'usage-name' },
-      label,
-      createElement('span', { className: 'quiet', textContent: details }),
+      'p',
+      { className: 'usage-plan-name' },
+      createElement('span', { textContent: label }),
+      length !== null && createElement('span', { className: 'quiet', textContent: length }),
     ),
-    createElement(
-      'div',
-      { className: 'usage-amount' },
-      createElement('strong', { textContent: amount }),
-      readAt !== null && createElement('span', { className: 'quiet', textContent: `read ${readAt}` }),
-    ),
+    createElement('strong', { className: 'usage-number', textContent: amount }),
     percent !== null && createShareBar(percent),
+    createElement('p', {
+      className: 'quiet',
+      textContent: readAt === null ? details : `${details} Read ${readAt}.`,
+    }),
   );
 }
 
