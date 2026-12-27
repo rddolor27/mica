@@ -86,12 +86,6 @@ export class SettingsStore {
     return this.#fileProblem;
   }
 
-  change(change: Partial<Settings>): CommandResult {
-    return this.#fileProblem === null
-      ? this.save({ ...this.#settings, ...change })
-      : { ok: false, message: 'The settings file has a problem. Open Settings to fix it first.' };
-  }
-
   save(settings: Settings): CommandResult {
     const problem = findSettingsProblem(settings);
     if (problem) return { ok: false, message: problem };

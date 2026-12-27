@@ -11,16 +11,6 @@
   max-width: 100%;
 }
 
-.model-field select:disabled {
-  background: none;
-  color: var(--quiet);
-  cursor: default;
-}
-
-.model-field select:disabled::picker-icon {
-  visibility: hidden;
-}
-
 .action-area[data-stage='chat'] .composer > textarea {
   min-height: calc(1lh + 24px);
   max-height: 30vh;

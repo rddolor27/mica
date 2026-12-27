@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "scripts", "desktop/setup"]
+  "include": ["src", "desktop/setup"]
 }

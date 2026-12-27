@@ -17,8 +17,6 @@ import { loadModelCatalogue } from './modelCatalogue.ts';
 import { ModelChooser } from './modelChooser.ts';
 import { createProviders } from './providers/index.ts';
 import { RequirementsFlow } from './requirementsFlow.ts';
-import { SampleCompany } from './sampleCompany.ts';
-import { describeSampleProblem, loadSampleFiles } from './sampleFiles.ts';
 import { SettingsStore } from './settings.ts';
 import { SettingsEditor } from './settingsEditor.ts';
 import {
@@ -50,19 +48,6 @@ export async function startServer(): Promise<RunningServer> {
     (error) => describeFolderProblem(dataFolder, error),
   );
 
-  const rolesFolder = join(projectFolder, 'roles');
-  const { teamFiles, searchInstructions } = startOrExplain(
-    () => ({
-      teamFiles: loadTeamFiles(rolesFolder),
-      searchInstructions: loadSearchInstructions(rolesFolder),
-    }),
-    (error) => describeTeamProblem(rolesFolder, error),
-  );
-  const samplesFolder = join(projectFolder, 'samples');
-  const sampleFiles = startOrExplain(
-    () => loadSampleFiles(samplesFolder, teamFiles.readyTeams),
-    (error) => describeSampleProblem(samplesFolder, error),
-  );
   const settings = new SettingsStore(join(dataFolder, 'settings.json'));
   const logoShelf = new LogoShelf([
     join(projectFolder, 'src/web/logos'),
@@ -78,7 +63,6 @@ export async function startServer(): Promise<RunningServer> {
     loadModelCatalogue(),
     createProviders(
       process.env.FAKE_MODEL_SCENARIO ?? 'normal',
-      { ideas: sampleFiles.projects.flatMap(({ ideas }) => ideas), chats: sampleFiles.chats },
       engineCatalogue,
       engineDetector,
       harnesses,
@@ -87,6 +71,14 @@ export async function startServer(): Promise<RunningServer> {
     ),
     [engineDetector, harnessDetector],
     settings,
+  );
+  const rolesFolder = join(projectFolder, 'roles');
+  const { teamFiles, searchInstructions } = startOrExplain(
+    () => ({
+      teamFiles: loadTeamFiles(rolesFolder),
+      searchInstructions: loadSearchInstructions(rolesFolder),
+    }),
+    (error) => describeTeamProblem(rolesFolder, error),
   );
   const team = new Team(teamFiles, () => settings.read().ownAgents);
   const log = startOrExplain(() => new EventLog(databasePath), explainSavedWork);
@@ -107,7 +99,6 @@ export async function startServer(): Promise<RunningServer> {
   log.subscribe((event) => webBrowser.followWork(event));
   log.subscribe((event) => liveAnswers.followWork(event));
   startOrExplain(() => flow.loadSavedGoals(), explainSavedWork);
-  const sampleCompany = new SampleCompany(sampleFiles, settings, team, modelChooser, flow);
 
   const server = createWebServer({
     sourceFolder: join(projectFolder, 'src'),
@@ -128,11 +119,9 @@ export async function startServer(): Promise<RunningServer> {
       team,
       logoShelf,
       webKit,
-      sampleCompany,
     ),
     folderPicker: new FolderPicker(),
     webKit,
-    sampleCompany,
     readTeamInfo,
     readMainColourId: () => settings.read().mainColour,
   });
@@ -163,7 +152,6 @@ export async function startServer(): Promise<RunningServer> {
         ...ownRoles.map(({ role, project }) => ({ ...describeMember(role), project })),
       ],
       usesFakeModel: allRoles.some((role) => modelChooser.findRoleModel(role)?.provider.isFake),
-      fakeModelLabel: modelChooser.findFakeModel().model.label,
       limits: settings.read().limits,
       mainColour: settings.read().mainColour,
       showsOffice: settings.read().showsOffice,

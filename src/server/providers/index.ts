@@ -8,13 +8,11 @@ import type { ModelProvider } from '../model.ts';
 import { createClaudeProvider } from './claude/claude.ts';
 import { createDeepSeekProvider } from './deepseek/deepseek.ts';
 import { createFakeProvider } from './fake/fake.ts';
-import type { PreparedWork } from './fake/preparedWork.ts';
 import { createGeminiProvider } from './gemini/gemini.ts';
 import { createOpenAiProvider } from './openai/openai.ts';
 
 export function createProviders(
   fakeScenario: string,
-  preparedWork: PreparedWork,
   { engines, ...limits }: EngineCatalogue,
   detector: EngineDetector,
   harnesses: Harness[],
@@ -30,7 +28,7 @@ export function createProviders(
     ...engines.map((engine) =>
       detector.waker.startWhenNeeded(engine, engine.createProvider(engine, detector, limits)),
     ),
-    createFakeProvider(fakeScenario, preparedWork),
+    createFakeProvider(fakeScenario),
   ];
   return new Map(providers.map((provider) => [provider.id, provider]));
 }

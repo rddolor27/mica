@@ -1,6 +1,6 @@
 import { type GoalView, separateChats } from '../shared/goalView.ts';
 import { groupByProject } from '../shared/projects.ts';
-import { listMembersOn } from '../shared/teamInfo.ts';
+import { listMembers } from '../shared/teamInfo.ts';
 import { giveChatToTeam, hideActionArea, showActionArea } from './actionArea.ts';
 import { createChatForm } from './chat/chatForm.ts';
 import { createChatList } from './chat/chatList.ts';
@@ -9,7 +9,6 @@ import { showMainColour } from './colour/mainColour.ts';
 import { showConversation } from './conversation.ts';
 import { findElement } from './dom.ts';
 import { followGoals } from './goalFeed.ts';
-import { showModelNotice } from './modelNotice.ts';
 import { showOffice } from './office/office.ts';
 import {
   followOfficeSetting,
@@ -61,7 +60,7 @@ prepareSettings(async () => {
   showMainColour(teamInfo.mainColour);
   showEverything();
   followOfficeSetting(teamInfo.showsOffice);
-}, listProjectNames, openGoal);
+}, listProjectNames);
 prepareTalkTabs();
 followTalkEnd();
 findElement('new-idea').addEventListener('click', () => startIdea(lastOpenProject));
@@ -123,7 +122,7 @@ function showEverything(): void {
   showSections(openPlace);
   showGoalList(projects, goal?.id ?? null);
   chatList.show(chats, goal?.id ?? null);
-  showModelNotice(openPlace, teamInfo.usesFakeModel);
+  findElement('fake-notice').hidden = !teamInfo.usesFakeModel || workSection === 'chat';
   showStatusLine(teamInfo.limits, isUsageOpen ? undefined : goal, oldestFirst);
   findElement('panes').inert = isUsageOpen;
   if (isUsageOpen) usagePage.showWorkOf(oldestFirst, teamInfo.modelLabels);
@@ -132,12 +131,11 @@ function showEverything(): void {
   showPagePanel(goal);
   if (workSection === 'chat') {
     hideActionArea();
-    const lastOwnChat = chats.findLast(({ isSample }) => !isSample);
-    chatForm.show(goal, lastOwnChat?.soloWork?.chatModelId ?? null);
+    chatForm.show(goal, chats.at(-1)?.soloWork?.chatModelId ?? null);
   } else {
     chatForm.hide();
     showActionArea(goal, {
-      members: listMembersOn(goal, teamInfo, goal?.project ?? ''),
+      members: listMembers(teamInfo, goal?.project ?? ''),
       projectNames: listProjectNames(),
       knownFolders: listKnownFolders(),
       findChat: (chatId) => chats.find(({ id }) => id === chatId),
@@ -147,7 +145,7 @@ function showEverything(): void {
   }
   showTalk(goal);
   const openProjectName = goal?.project ?? (readChosenProject() || 'New project');
-  showTeam(listMembersOn(goal, teamInfo, openProjectName), goal);
+  showTeam(listMembers(teamInfo, openProjectName), goal);
   followWorkSection(workSection);
   if (!isOfficeOpen()) return;
   showOffice({

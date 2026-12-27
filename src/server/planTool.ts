@@ -1,12 +1,5 @@
 import { isOwnAgent, type Superior } from '../shared/agents.ts';
-import type {
-  AuthorId,
-  HarnessEvent,
-  Plan,
-  PlanDraft,
-  PlanTask,
-  Requirement,
-} from '../shared/events.ts';
+import type { AuthorId, HarnessEvent, Plan, PlanTask, Requirement } from '../shared/events.ts';
 import { FEWEST_TASKS_FOR_LEAD } from '../shared/ownAgents.ts';
 import type { JsonSchema } from './schema.ts';
 import { fail, shortText, succeed, type Tool } from './toolParts.ts';
@@ -14,6 +7,8 @@ import { fail, shortText, succeed, type Tool } from './toolParts.ts';
 const NO_SPECIALIST_USED = 'No task is for a specialist that the owner added';
 
 export type PlanAuthor = { id: AuthorId; reportsTo: Superior };
+
+type PlanDraft = Omit<Plan, 'tasks'> & { tasks: Omit<PlanTask, 'id'>[] };
 
 const idList = (description: string): JsonSchema => ({
   type: 'array',

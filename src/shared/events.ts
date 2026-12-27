@@ -52,10 +52,6 @@ export type RequirementsPage = {
   stillOpen: string[];
 };
 
-export type PageDraft = Omit<RequirementsPage, 'requirements'> & {
-  requirements: RequirementContent[];
-};
-
 export type WebSource = { title: string; url: string };
 
 export type WebFinding = { question: string; text: string; sources: WebSource[] };
@@ -74,8 +70,6 @@ export type PlanTask = {
 };
 
 export type Plan = { summary: string; tasks: PlanTask[]; risks: string[] };
-
-export type PlanDraft = Omit<Plan, 'tasks'> & { tasks: Omit<PlanTask, 'id'>[] };
 
 export type TaskDoer = AuthorId | 'owner' | 'nobody';
 
@@ -172,7 +166,6 @@ export type EventDataByType = {
     chatModelId?: string;
     files?: AttachedFile[];
     fromChat?: SourceChat;
-    isSample?: true;
   };
   'goal.paused': { reason: RunEndReason; message: string };
   'task.assigned': {
@@ -260,7 +253,6 @@ export type EventDataByType = {
     costByDay: Record<string, Cost>;
     tokenEntries: TokenEntry[];
   };
-  'sample.removed': { chatModelId?: string };
   'run.ended': { reason: RunEndReason; message: string };
 };
 

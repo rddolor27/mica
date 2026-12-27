@@ -22,7 +22,6 @@ export type TeamMember = {
 export type TeamInfo = {
   members: TeamMember[];
   usesFakeModel: boolean;
-  fakeModelLabel: string;
   limits: SpendingLimits;
   mainColour: MainColourId;
   showsOffice: boolean;
@@ -31,23 +30,6 @@ export type TeamInfo = {
 
 export function listMembers({ members }: TeamInfo, projectName: string): TeamMember[] {
   return members.filter(({ project }) => project === undefined || project === projectName);
-}
-
-export function listSampleMembers(teamInfo: TeamInfo, projectName: string): TeamMember[] {
-  return listMembers(teamInfo, projectName).map((member) => ({
-    ...member,
-    modelLabel: teamInfo.fakeModelLabel,
-  }));
-}
-
-export function listMembersOn(
-  goal: GoalView | undefined,
-  teamInfo: TeamInfo,
-  projectName: string,
-): TeamMember[] {
-  return goal?.isSample
-    ? listSampleMembers(teamInfo, projectName)
-    : listMembers(teamInfo, projectName);
 }
 
 export function findMember(members: TeamMember[], agentId: AgentId): TeamMember | undefined {

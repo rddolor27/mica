@@ -11,10 +11,10 @@ import type { AttachedFile } from '../shared/attachedFiles.ts';
 import type {
   Answer,
   ApprovalSubject,
-  EventDataByType,
   HarnessEvent,
   RoleId,
   RunEndReason,
+  SourceChat,
   TaskDocument,
   TaskDoer,
 } from '../shared/events.ts';
@@ -32,7 +32,6 @@ import {
 } from '../shared/goalView.ts';
 import { findFileChange, findUndoProblem } from '../shared/fileUndo.ts';
 import { CHAT_PROJECT, MAX_PROJECT_NAME_LENGTH, WEB_PROJECT } from '../shared/projects.ts';
-import { SAMPLE_AT_WORK_TEXT } from '../shared/sampleCompany.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
 import {
   countAgentsNeeded,
@@ -140,10 +139,6 @@ export class RequirementsFlow {
     return [...this.#goals.values()].some(({ stage }) => stage === 'working');
   }
 
-  listGoals(): GoalView[] {
-    return [...this.#goals.values()];
-  }
-
   createGoal(
     text: string,
     project: string,
@@ -151,31 +146,7 @@ export class RequirementsFlow {
   ): { ok: true; goalId: string } | Refusal {
     const found = this.#fileInbox.findFiles(fileIds, []);
     if (!found.ok) return found;
-    return this.#startGoal({ text, project }, found.files);
-  }
-
-  startSampleIdea(text: string, project: string): string {
-    return this.#startGoal({ text, project, isSample: true }, []).goalId;
-  }
-
-  startSampleChat(text: string): string {
-    const chatModelId = this.#modelChooser.findFakeModel().model.id;
-    return this.#startGoal({ text, project: CHAT_PROJECT, chatModelId, isSample: true }, []).goalId;
-  }
-
-  removeSampleGoals(): CommandResult {
-    const sampleGoals = this.listGoals().filter(({ isSample }) => isSample);
-    if (sampleGoals.some(({ id }) => this.#stopControls.has(id))) return reject(SAMPLE_AT_WORK_TEXT);
-    for (const { id: goalId, soloWork } of sampleGoals) {
-      this.#log.deleteGoal({
-        type: 'sample.removed',
-        goalId,
-        runId: null,
-        roleId: null,
-        data: { chatModelId: soloWork?.chatModelId ?? undefined },
-      });
-    }
-    return { ok: true };
+    return this.#startTeamGoal({ text, project }, found.files);
   }
 
   createGoalFromChat(
@@ -191,11 +162,11 @@ export class RequirementsFlow {
     if (!found.ok) return found;
     const chatFiles = this.#log.readFiles(chat.files.map(({ id }) => id));
     const files = [...chatFiles.map(copyFile), ...found.files];
-    return this.#startGoal({ text, project, fromChat: copyChat(chat) }, files);
+    return this.#startTeamGoal({ text, project, fromChat: copyChat(chat) }, files);
   }
 
-  #startGoal(
-    data: Omit<EventDataByType['goal.created'], 'files'>,
+  #startTeamGoal(
+    data: { text: string; project: string; fromChat?: SourceChat },
     files: WaitingFile[],
   ): { ok: true; goalId: string } {
     const goalId = randomUUID();
@@ -239,13 +210,23 @@ export class RequirementsFlow {
     if (!this.#modelChooser.hasModel(modelId)) return refuse(MISSING_CHAT_MODEL_TEXT);
     const found = this.#fileInbox.findFiles(fileIds, []);
     if (!found.ok) return found;
-    return this.#startGoal({ text, project: CHAT_PROJECT, chatModelId: modelId }, found.files);
+    const goalId = randomUUID();
+    const files = listNames(found.files);
+    this.#recordOwnerWords(
+      goalId,
+      {
+        type: 'goal.created',
+        data: { text, project: CHAT_PROJECT, chatModelId: modelId, files },
+      },
+      found.files,
+    );
+    this.#letTeamWork(goalId);
+    return { ok: true, goalId };
   }
 
   chooseChatModel(goalId: string, modelId: string): CommandResult {
     const chat = this.#findChat(goalId);
     if (!chat) return reject(MISSING_CHAT_TEXT);
-    if (chat.isSample) return reject('This chat is a sample, so it always uses the fake model.');
     if (chat.stage === 'working') return reject(STILL_ANSWERING_TEXT);
     if (!this.#modelChooser.hasModel(modelId)) return reject(MISSING_CHAT_MODEL_TEXT);
     this.#recordOwnerStep(goalId, { type: 'chatModel.chosen', data: { modelId } });
@@ -595,25 +576,20 @@ export class RequirementsFlow {
           message: `${step.planTaskId} is for ${nameRole(roleId)}, and that agent is not on the team of this project anymore. Create it again in Settings, then press Continue.`,
         };
       }
-      const chosen = this.#chooseModel(goal, role);
+      const chatModelId = goal.soloWork?.chatModelId;
+      const chosen = chatModelId
+        ? this.#modelChooser.findModelIfListed(chatModelId)
+        : this.#modelChooser.findRoleModel(role);
       if (!chosen) {
         return {
           reason: 'modelError',
-          message: goal.soloWork?.chatModelId
+          message: chatModelId
             ? MISSING_CHAT_MODEL_TEXT
             : `${role.title} has no model. Choose one in Settings.`,
         };
       }
       startAgent(this.#assignTask(goal, step, role, chosen));
     }
-  }
-
-  #chooseModel({ isSample, soloWork }: GoalView, role: LoadedRole): ChosenModel | null {
-    if (isSample) return this.#modelChooser.findFakeModel();
-    const chatModelId = soloWork?.chatModelId;
-    return chatModelId
-      ? this.#modelChooser.findModelIfListed(chatModelId)
-      : this.#modelChooser.findRoleModel(role);
   }
 
   #isComputerBusy(): boolean {

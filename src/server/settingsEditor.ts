@@ -5,7 +5,6 @@ import type { HarnessDetector } from './harnesses/harnessDetector.ts';
 import type { LogoShelf } from './logoShelf.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import type { CommandResult } from './requirementsFlow.ts';
-import type { SampleCompany } from './sampleCompany.ts';
 import type { SettingsStore } from './settings.ts';
 import type { Team } from './team.ts';
 import type { NocaKit } from './webWork/noca/nocaKit.ts';
@@ -18,7 +17,6 @@ export class SettingsEditor {
   readonly #team: Team;
   readonly #logoShelf: LogoShelf;
   readonly #webKit: NocaKit;
-  readonly #sampleCompany: SampleCompany;
 
   constructor(
     settings: SettingsStore,
@@ -28,7 +26,6 @@ export class SettingsEditor {
     team: Team,
     logoShelf: LogoShelf,
     webKit: NocaKit,
-    sampleCompany: SampleCompany,
   ) {
     this.#settings = settings;
     this.#modelChooser = modelChooser;
@@ -37,7 +34,6 @@ export class SettingsEditor {
     this.#team = team;
     this.#logoShelf = logoShelf;
     this.#webKit = webKit;
-    this.#sampleCompany = sampleCompany;
   }
 
   async readInfo(): Promise<SettingsInfo> {
@@ -78,7 +74,6 @@ export class SettingsEditor {
       engines,
       harnesses,
       webKit: this.#webKit.readState(),
-      sample: this.#sampleCompany.readState(),
     };
   }
 
@@ -112,9 +107,15 @@ export class SettingsEditor {
   }
 
   saveLeadModel(modelId: string): CommandResult {
+    if (this.#settings.findFileProblem() !== null) {
+      return { ok: false, message: 'The settings file has a problem. Open Settings to fix it first.' };
+    }
     if (!this.#modelChooser.hasModel(modelId)) return refuseUnknownModel(modelId);
-    const { roleModels } = this.#settings.read();
-    return this.#settings.change({ roleModels: { ...roleModels, orchestrator: modelId } });
+    const settings = this.#settings.read();
+    return this.#settings.save({
+      ...settings,
+      roleModels: { ...settings.roleModels, orchestrator: modelId },
+    });
   }
 }
 

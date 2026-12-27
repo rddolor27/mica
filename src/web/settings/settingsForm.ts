@@ -1,4 +1,3 @@
-import type { SampleAction } from '../../shared/sampleCompany.ts';
 import type { Settings, SettingsInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import type { Reply } from '../requests.ts';
@@ -9,7 +8,6 @@ import { createLimitField } from './limitField.ts';
 import { createModelPicker } from './modelPicker.ts';
 import { createOwnAgentList } from './ownAgentList.ts';
 import { createProviderList } from './providerList.ts';
-import { createSamplePanel } from './samplePanel.ts';
 import { saveSettings } from './settingsRequests.ts';
 import { createSwitchRow } from './switchRow.ts';
 import { createWebKitList } from './webKitList.ts';
@@ -37,9 +35,6 @@ const COLOUR_TEXT =
 const OFFICE_TEXT =
   'The office is a map where you can watch your team. Every project is a building, and every idea is a floor.';
 
-const SAMPLE_TEXT =
-  'See how a team works in Mica before you give it real work. The sample has example projects with a team each, ideas at different steps, and a few chats. All its texts were written beforehand. It is free, and no AI model works on it.';
-
 export type SectionId =
   | 'engines'
   | 'harnesses'
@@ -49,12 +44,9 @@ export type SectionId =
   | 'agents'
   | 'limits'
   | 'colour'
-  | 'office'
-  | 'sample';
+  | 'office';
 
 export type SettingsForm = { element: HTMLElement; canClose(): boolean };
-
-export type SampleActions = Record<SampleAction, () => Promise<string | null>>;
 
 export function createSettingsForm(
   info: SettingsInfo,
@@ -62,7 +54,6 @@ export function createSettingsForm(
   firstSectionId: SectionId,
   closeButton: HTMLButtonElement,
   updatePage: () => Promise<Reply<SettingsInfo>>,
-  sampleActions: SampleActions,
 ): SettingsForm {
   const listedIds = [...info.engines, ...info.harnesses].map(({ id }) => id);
   const otherProviders = info.providers.filter(({ id }) => !listedIds.includes(id));
@@ -115,7 +106,6 @@ export function createSettingsForm(
     ),
     createSection('colour', 'Colour', COLOUR_TEXT, colourChoice.element),
     createSection('office', 'Office', OFFICE_TEXT, officeSwitch.element),
-    createSection('sample', 'Sample', SAMPLE_TEXT, createSamplePanel(info.sample, runSampleAction)),
   ];
   const content = createElement(
     'div',
@@ -166,7 +156,7 @@ export function createSettingsForm(
   return {
     element: form,
     canClose() {
-      if (hasWarned || !hasUnsavedChanges()) return true;
+      if (hasWarned || JSON.stringify(readSettings()) === savedText) return true;
       hasWarned = true;
       showResult('problem', 'Your changes are not saved. Press Save, or Close again to drop them.');
       return false;
@@ -189,16 +179,6 @@ export function createSettingsForm(
       mainColour: colourChoice.readColourId(),
       showsOffice: officeSwitch.input.checked,
     };
-  }
-
-  function hasUnsavedChanges(): boolean {
-    return JSON.stringify(readSettings()) !== savedText;
-  }
-
-  async function runSampleAction(action: SampleAction): Promise<string | null> {
-    return hasUnsavedChanges()
-      ? 'Your changes in Settings are not saved. Press Save first, or close Settings to drop them.'
-      : sampleActions[action]();
   }
 
   async function showNewModels(): Promise<void> {

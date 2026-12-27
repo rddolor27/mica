@@ -1,6 +1,5 @@
 node_modules/
 data/
-sample-data/
 desktop/target/
 dist/
 desktop/gen/

@@ -1,12 +1,7 @@
 import type { AgentId } from '../../shared/agents.ts';
 import type { GoalView } from '../../shared/goalView.ts';
 import type { Project } from '../../shared/projects.ts';
-import {
-  listMembers,
-  listSampleMembers,
-  type TeamInfo,
-  type TeamMember,
-} from '../../shared/teamInfo.ts';
+import { listMembers, type TeamInfo, type TeamMember } from '../../shared/teamInfo.ts';
 import { createElement } from '../dom.ts';
 import { chooseRoofItems } from './buildingLooks.ts';
 import { LOBBY_HEIGHT, ROOF_HEIGHT, drawLobby, drawRoof } from './exteriorArt.ts';
@@ -51,7 +46,6 @@ export function createBuilding(
   let freeFloorNumber = 0;
   let shownTeamInfo: TeamInfo | null = null;
   let members: TeamMember[] = [];
-  let sampleMembers: TeamMember[] = [];
   let openFloorId = FREE_FLOOR;
   let columns = 0;
   let canMove = false;
@@ -65,15 +59,12 @@ export function createBuilding(
     findOpenDesk: (agentId) => floors.get(openFloorId)?.findDesk(agentId),
 
     show(teamInfo, { goalsOldestFirst }, openGoal) {
-      if (teamInfo !== shownTeamInfo) {
-        members = listMembers(teamInfo, projectName);
-        sampleMembers = listSampleMembers(teamInfo, projectName);
-        shownTeamInfo = teamInfo;
-      }
+      if (teamInfo !== shownTeamInfo) members = listMembers(teamInfo, projectName);
+      shownTeamInfo = teamInfo;
       openFloorId = openGoal?.id ?? FREE_FLOOR;
       for (const [index, goal] of goalsOldestFirst.entries()) {
         const floor = floors.get(goal.id) ?? addFloor(goal.id, index + 1, createGoalPlate(goal.id));
-        floor.show(goal.isSample ? sampleMembers : members, goal, goal.id === openGoal?.id);
+        floor.show(members, goal, goal.id === openGoal?.id);
       }
       showFreeFloor(goalsOldestFirst.length + 1, !openGoal);
       arrangeFloors();

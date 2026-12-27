@@ -144,7 +144,6 @@ export type SoloWork = {
 
 export type GoalView = {
   id: string;
-  isSample: boolean;
   project: string;
   soloWork: SoloWork | null;
   title: string;
@@ -211,9 +210,6 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
   if (event.type === 'chat.deleted') {
     return createDeletedChatView(event.goalId, event.data, event.time);
   }
-  if (event.type === 'sample.removed') {
-    return createDeletedView(event.goalId, { text: 'A removed sample', ...event.data }, event.time);
-  }
   if (!goal) throw new Error(`Event ${event.seq} belongs to a goal that was never created`);
   const changedGoal = applyGoalChange(goal, event);
   return { ...changedGoal, agentsSince: findAgentTimes(goal, changedGoal, event.time) };
@@ -221,7 +217,7 @@ export function applyEvent(goal: GoalView | undefined, event: HarnessEvent): Goa
 
 function applyGoalChange(
   goal: GoalView,
-  event: Exclude<HarnessEvent, { type: 'goal.created' | 'chat.deleted' | 'sample.removed' }>,
+  event: Exclude<HarnessEvent, { type: 'goal.created' | 'chat.deleted' }>,
 ): GoalView {
   switch (event.type) {
     case 'goal.paused': {
@@ -737,11 +733,10 @@ function createGoalView(
   created: EventDataByType['goal.created'],
   time: string,
 ): GoalView {
-  const { text, project, files = [], fromChat, isSample = false } = created;
+  const { text, project, files = [], fromChat } = created;
   const chatWords = fromChat?.messages.filter(({ writer }) => writer === 'owner') ?? [];
   return {
     id,
-    isSample,
     project: project ?? FIRST_PROJECT,
     soloWork: createSoloWork(created),
     title: shortenToTitle(text || (fromChat?.title ?? '')),
@@ -787,19 +782,13 @@ function createDeletedChatView(
   time: string,
 ): GoalView {
   const created = { text: 'A deleted chat', project: CHAT_PROJECT, chatModelId };
-  return { ...createDeletedView(id, created, time), costByDay, tokenEntries };
-}
-
-function createDeletedView(
-  id: string,
-  created: EventDataByType['goal.created'],
-  time: string,
-): GoalView {
   return {
     ...createGoalView(id, created, time),
     isDeleted: true,
     stage: 'finished',
     conversation: [],
+    costByDay,
+    tokenEntries,
   };
 }
 
