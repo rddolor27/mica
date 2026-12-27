@@ -29,6 +29,9 @@ The owner sees how many tokens the agents use: today, over time, and by which mo
 | 17 | How far back can the owner look? | Everything, because it is all on this computer. "All" has no limit of 30 days | Owner |
 | 18 | How does the owner reach the hours of an older day? | A click on a month opens its days, and a click on a day opens its hours | Assumed |
 | 19 | What about chats that were deleted before the hours were saved? | They count in the boxes. The page says how many tokens the graph by hour leaves out | Assumed |
+| 20 | Can the owner look at some models only? | Yes: first the provider, such as Claude, ChatGPT or Grok, then the kind of model, such as Opus or Sonnet (27 December 2026) | Owner |
+| 21 | Where does a model belong that runs through a plan or on this computer? | To the one who made it. Opus in Claude Code and Opus with an API key are both under Claude, and Qwen on Ollama is under Qwen. "Mica Engine (automatic)" has its own button, because Mica doesn't save which model answered | Assumed |
+| 22 | What about a model that Mica can't place? | It is under "Other", so no token is lost | Assumed |
 
 ## Acceptance criteria
 
@@ -51,6 +54,10 @@ The owner sees how many tokens the agents use: today, over time, and by which mo
 - [x] "All" starts with the first answer. After about three months, one bar is one month.
 - [x] A click on a bar opens it, the boxes and the summary follow, and one click goes back.
 - [x] A chat that is deleted now keeps its hours, and its text is still gone.
+- [x] The boxes, the graph, the summary, the list and the copied text follow the chosen models, and say which ones they count.
+- [x] The kinds of one provider add up to that provider, and all providers add up to all models.
+- [x] The filter stays while new work comes in, and when a bar is opened.
+- [x] With one model only, there is no filter to choose.
 - [x] The three shades can be told apart in each of the four main colours.
 - [x] The page fits a small window, also with very long names.
 

@@ -20,6 +20,13 @@ import {
 } from './usageParts.ts';
 import { chooseEarlierRecords, chooseRecords, type TimeSpan } from './usageTime.ts';
 
+export type UsageChoice = {
+  records: TokenRecord[];
+  modelLabels: ModelLabels;
+  modelsName: string | null;
+  span: TimeSpan;
+};
+
 const MOST_COPIED_ROWS = 5;
 const SAME_WITHIN_SHARE = 0.1;
 
@@ -35,18 +42,19 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 });
 
-export function summarizeUsage(
-  records: TokenRecord[],
-  modelLabels: ModelLabels,
-  span: TimeSpan,
-): string[] {
+export function summarizeUsage({
+  records,
+  modelLabels,
+  modelsName,
+  span,
+}: UsageChoice): string[] {
   const chosen = chooseRecords(records, span);
   const total = addUpTokens(chosen);
   const tokenCount = countAllTokens(total);
-  if (tokenCount === 0) return describeAnswersWithoutTokens(total.answerCount, span);
+  if (tokenCount === 0) return describeAnswersWithoutTokens(total.answerCount, span, modelsName);
   const earlierTokenCount = countAllTokens(addUpTokens(chooseEarlierRecords(records, span)));
   return [
-    `${span.opening} Mica used ${formatTokens(tokenCount)} tokens in ${countAnswers(total.answerCount)}.`,
+    `${span.opening} Mica used ${formatTokens(tokenCount)} tokens${nameModels('with', modelsName)} in ${countAnswers(total.answerCount)}.`,
     describeChange(tokenCount, earlierTokenCount, span),
     describeBiggest(
       groupRecords(chosen, BY_AGENT_IN_SENTENCE, modelLabels),
@@ -56,14 +64,12 @@ export function summarizeUsage(
   ].filter((sentence) => sentence !== null);
 }
 
-export function writeUsageAsText(
-  records: TokenRecord[],
-  modelLabels: ModelLabels,
-  span: TimeSpan,
-): string {
+export function writeUsageAsText(choice: UsageChoice): string {
+  const { records, modelLabels, modelsName, span } = choice;
   const chosen = chooseRecords(records, span);
   const dates = dateFormat.formatRange(span.firstDay, span.lastDay);
-  if (chosen.length === 0) return `Token usage in Mica, ${dates}\n\nNo answers.`;
+  const title = `Token usage in Mica${nameModels('with', modelsName)}, ${dates}`;
+  if (chosen.length === 0) return `${title}\n\nNo answers.`;
   const total = addUpTokens(chosen);
   const totals = [
     `All tokens: ${formatExactly(countAllTokens(total))}`,
@@ -75,8 +81,8 @@ export function writeUsageAsText(
     ...(total.uncountedCount > 0 ? [describeUncounted(total.uncountedCount)] : []),
   ];
   return [
-    `Token usage in Mica, ${dates}`,
-    summarizeUsage(records, modelLabels, span).join(' '),
+    title,
+    summarizeUsage(choice).join(' '),
     totals.join('\n'),
     ...[BY_MODEL, BY_AGENT, BY_IDEA].map((grouping) =>
       writeList(grouping.label, groupRecords(chosen, grouping, modelLabels)),
@@ -92,11 +98,19 @@ export function describeUncounted(uncountedCount: number): string {
     : `${countAnswers(uncountedCount)} failed or were stopped. Their tokens are not known, so they are not counted here.`;
 }
 
-function describeAnswersWithoutTokens(answerCount: number, { opening }: TimeSpan): string[] {
+function nameModels(joiningWord: string, modelsName: string | null): string {
+  return modelsName === null ? '' : ` ${joiningWord} ${modelsName}`;
+}
+
+function describeAnswersWithoutTokens(
+  answerCount: number,
+  { opening }: TimeSpan,
+  modelsName: string | null,
+): string[] {
   return answerCount === 0
     ? []
     : [
-        `${opening} Mica got ${countAnswers(answerCount)}, but the model reported no tokens.`,
+        `${opening} Mica got ${countAnswers(answerCount)}${nameModels('from', modelsName)}, but the model reported no tokens.`,
         'The fake model never uses any.',
       ];
 }

@@ -8,6 +8,7 @@ import {
 import type { RoleId } from './events.ts';
 import { type GoalView, listAgentsOnGoal } from './goalView.ts';
 import type { MainColourId } from './mainColours.ts';
+import type { ModelMaker } from './modelMakers.ts';
 import type { SpendingLimits } from './settings.ts';
 
 export type TeamMember = {
@@ -26,6 +27,7 @@ export type TeamInfo = {
   mainColour: MainColourId;
   showsOffice: boolean;
   modelLabels: Record<string, string>;
+  modelMakers: ModelMaker[];
 };
 
 export function listMembers({ members }: TeamInfo, projectName: string): TeamMember[] {

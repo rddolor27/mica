@@ -9,17 +9,24 @@ import {
 } from '../../shared/tokenUsage.ts';
 import { copyText, createElement, findElement } from '../dom.ts';
 import { createBarChart } from './barChart.ts';
+import { createChoice } from './choice.ts';
+import { createModelFilter, type ModelNames } from './modelFilter.ts';
 import { createPlanLimitList } from './planLimitList.ts';
 import {
   BY_MODEL,
   formatExactly,
+  type Grouping,
   GROUPINGS,
   groupRecords,
-  type ModelLabels,
   TOKEN_KINDS,
   type UsageGroup,
 } from './usageParts.ts';
-import { describeUncounted, summarizeUsage, writeUsageAsText } from './usageSummary.ts';
+import {
+  describeUncounted,
+  summarizeUsage,
+  type UsageChoice,
+  writeUsageAsText,
+} from './usageSummary.ts';
 import {
   chooseRecords,
   findBarSpan,
@@ -38,19 +45,20 @@ const INTRODUCTION =
   'A token is about three quarters of a word. Work through a plan or a model on this computer costs $0 here, but it uses tokens too.';
 
 type UsagePage = {
-  showWorkOf(goals: GoalView[], modelLabels: ModelLabels): void;
+  showWorkOf(goals: GoalView[], modelNames: ModelNames): void;
   hide(): void;
 };
 
 export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
   const section = findElement('usage');
-  let records: TokenRecord[] = [];
-  let labels: ModelLabels = {};
+  let allRecords: TokenRecord[] = [];
+  let names: ModelNames = { modelLabels: {}, modelMakers: [] };
   let period = LAST_7_DAYS;
   let opened: { name: string; span: TimeSpan } | null = null;
   let grouping = BY_MODEL;
   let shownKey = '';
   const planLimits = createPlanLimitList();
+  const modelFilter = createModelFilter(show);
   const total = createNumberBox('All tokens');
   const kindBoxes = TOKEN_KINDS.map((kind) => ({ kind, box: createNumberBox(kind.label) }));
   const answers = createNumberBox('Answers');
@@ -65,14 +73,16 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
     summary,
   );
   const list = createElement('ul', { className: 'usage-list' });
+  const groupingChoice = createChoice<Grouping>('List', (chosen) => {
+    grouping = chosen;
+    show();
+  });
+  groupingChoice.show(GROUPINGS, grouping);
   const listBox = createElement(
     'section',
     { className: 'usage-box' },
     createElement('h3', { textContent: 'Where the tokens went' }),
-    createChoice('List', GROUPINGS, grouping, (chosen) => {
-      grouping = chosen;
-      show();
-    }).element,
+    groupingChoice.element,
     list,
   );
   const numbers = createElement(
@@ -87,10 +97,7 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
     createElement('div', { className: 'usage-graph-row' }, chart.element, summaryBox),
     listBox,
   );
-  const empty = createElement('p', {
-    className: 'usage-box quiet usage-empty',
-    textContent: 'No model used tokens in this time.',
-  });
+  const empty = createElement('p', { className: 'usage-box quiet usage-empty' });
   const copyResult = createElement('p', { className: 'usage-copied', role: 'status' });
   const copyButton = createElement('button', {
     type: 'button',
@@ -98,11 +105,10 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
     textContent: 'Copy summary',
   });
   copyButton.addEventListener('click', async () => {
-    copyResult.textContent = await copyText(
-      writeUsageAsText(records, labels, findSpan(new Date())),
-    );
+    copyResult.textContent = await copyText(writeUsageAsText(readChoice(new Date())));
   });
-  const timeChoice = createChoice('Time', PERIODS, period, choosePeriod);
+  const timeChoice = createChoice('Time', choosePeriod);
+  timeChoice.show(PERIODS, period);
   const openedButton = createElement('button', {
     type: 'button',
     ariaPressed: 'true',
@@ -130,15 +136,20 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
         copyButton,
       ),
       planLimits.element,
-      timeChoice.element,
+      createElement(
+        'div',
+        { className: 'usage-choices' },
+        timeChoice.element,
+        modelFilter.element,
+      ),
       numbers,
       empty,
     ),
   );
   return {
-    showWorkOf(goals, modelLabels) {
-      records = listTokenRecords(goals);
-      labels = modelLabels;
+    showWorkOf(goals, modelNames) {
+      allRecords = listTokenRecords(goals);
+      names = modelNames;
       show();
       if (!section.hidden) return;
       section.hidden = false;
@@ -150,15 +161,19 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
     },
   };
 
-  function findSpan(today: Date): TimeSpan {
-    return opened?.span ?? findPeriodSpan(period, records, today);
+  function readChoice(today: Date): UsageChoice {
+    return {
+      ...modelFilter.chooseModels(allRecords, names),
+      modelLabels: names.modelLabels,
+      span: opened?.span ?? findPeriodSpan(period, allRecords, today),
+    };
   }
 
   function choosePeriod(chosen: Period): void {
     period = chosen;
     opened = null;
     openedButton.hidden = true;
-    timeChoice.press(chosen);
+    timeChoice.show(PERIODS, chosen);
     show();
   }
 
@@ -168,26 +183,31 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
     openedButton.textContent = `${bar.name} ×`;
     openedButton.title = `Back to ${period.label}`;
     openedButton.hidden = false;
-    timeChoice.press(null);
+    timeChoice.show(PERIODS, null);
     show();
   }
 
   function show(): void {
     const today = new Date();
-    const span = findSpan(today);
-    const key = JSON.stringify([records, labels, span, grouping.label]);
+    const choice = readChoice(today);
+    const { records, modelLabels, modelsName, span } = choice;
+    const key = JSON.stringify([choice, grouping.label]);
     if (key === shownKey) return;
     shownKey = key;
     copyResult.textContent = '';
     const chosenRecords = chooseRecords(records, span);
     empty.hidden = chosenRecords.length > 0;
+    empty.textContent =
+      modelsName === null
+        ? 'No model used tokens in this time.'
+        : `Mica used no tokens with ${modelsName} in this time.`;
     numbers.hidden = chosenRecords.length === 0;
     copyButton.disabled = chosenRecords.length === 0;
     if (chosenRecords.length === 0) return;
 
     const count = addUpTokens(chosenRecords);
     const allTokens = countAllTokens(count);
-    const sentences = summarizeUsage(records, labels, span);
+    const sentences = summarizeUsage(choice);
     summaryBox.hidden = sentences.length === 0;
     summary.textContent = sentences.join(' ');
     listBox.hidden = allTokens === 0;
@@ -199,7 +219,7 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
     uncounted.textContent = describeUncounted(count.uncountedCount);
     chart.element.hidden = allTokens === 0;
     if (allTokens > 0) chart.show(listBars(chosenRecords, span, today), opened?.name ?? null);
-    showGroups(groupRecords(chosenRecords, grouping, labels));
+    showGroups(groupRecords(chosenRecords, grouping, modelLabels));
   }
 
   function showGroups(groups: UsageGroup[]): void {
@@ -210,38 +230,6 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
     [...list.querySelectorAll('button')]
       .find(({ dataset }) => dataset.goalId === focusedId)
       ?.focus({ preventScroll: true });
-  }
-}
-
-function createChoice<T extends { label: string }>(
-  name: string,
-  options: T[],
-  first: T,
-  choose: (option: T) => void,
-) {
-  const buttons = options.map((option) => {
-    const button = createElement('button', {
-      type: 'button',
-      ariaPressed: String(option === first),
-      textContent: option.label,
-    });
-    button.addEventListener('click', () => {
-      press(option);
-      choose(option);
-    });
-    return button;
-  });
-  const element = createElement(
-    'div',
-    { className: 'usage-choice', role: 'group', ariaLabel: name },
-    ...buttons,
-  );
-  return { element, press };
-
-  function press(pressed: T | null): void {
-    buttons.forEach((button, index) => {
-      button.ariaPressed = String(options[index] === pressed);
-    });
   }
 }
 

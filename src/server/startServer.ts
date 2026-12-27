@@ -23,6 +23,7 @@ import { LiveAnswers } from './liveAnswers.ts';
 import { LogoShelf } from './logoShelf.ts';
 import { loadModelCatalogue } from './modelCatalogue.ts';
 import { ModelChooser } from './modelChooser.ts';
+import { loadModelMakers } from './modelMakers.ts';
 import { findPort } from './port.ts';
 import { createProviders } from './providers/index.ts';
 import { RequirementsFlow } from './requirementsFlow.ts';
@@ -67,6 +68,7 @@ export async function startServer(): Promise<RunningServer> {
   const engineCatalogue = loadEngineCatalogue();
   const engineKeeper = new EngineKeeper(join(dataFolder, 'engines'));
   const engineDetector = new EngineDetector(engineCatalogue, engineKeeper, logoShelf);
+  const modelMakers = loadModelMakers();
   const harnesses = loadHarnesses();
   const harnessDetector = new HarnessDetector(harnesses, logoShelf);
   const planLimitBook = new PlanLimitBook(harnesses, harnessDetector);
@@ -191,6 +193,7 @@ export async function startServer(): Promise<RunningServer> {
       mainColour: settings.read().mainColour,
       showsOffice: settings.read().showsOffice,
       modelLabels: modelChooser.listModelLabels(),
+      modelMakers,
     };
   }
 

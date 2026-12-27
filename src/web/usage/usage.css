@@ -118,11 +118,21 @@
   gap: 4px;
 }
 
+.usage-choices {
+  display: grid;
+  gap: 4px;
+}
+
+.usage-models {
+  display: contents;
+}
+
 .usage-box > .usage-choice {
   margin: 8px 0 0 -12px;
 }
 
 .usage-choice button {
+  max-width: 100%;
   min-height: 32px;
   padding: 4px 12px;
   border: 0;
@@ -131,6 +141,7 @@
   color: var(--quiet);
   font: inherit;
   font-weight: 500;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 

@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join, parse } from 'node:path';
+import { findWordStart } from '../shared/modelMakers.ts';
 
 const LOGO_FILE = /^[a-z0-9-]+\.(svg|png)$/;
 
@@ -38,8 +39,4 @@ function readLogos(folder: string): Logo[] {
       address: `/logos/${fileName}`,
       filePath: join(folder, fileName),
     }));
-}
-
-function findWordStart(text: string, word: string): number {
-  return text.toLowerCase().search(new RegExp(`(?<![a-z])${word}`));
 }

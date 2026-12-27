@@ -145,7 +145,7 @@ function showEverything(): void {
   findElement('fake-notice').hidden = !teamInfo.usesFakeModel || workSection !== 'team';
   showStatusLine(teamInfo.limits, isUsageOpen ? undefined : goal, oldestFirst);
   findElement('panes').inert = isUsageOpen;
-  if (isUsageOpen) usagePage.showWorkOf(oldestFirst, teamInfo.modelLabels);
+  if (isUsageOpen) usagePage.showWorkOf(oldestFirst, teamInfo);
   else usagePage.hide();
   showTalkHeader(goal, workSection);
   showPagePanel(goal);

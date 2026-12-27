@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Claude",
+    "words": ["claude", "fable", "mythos", "opus", "sonnet", "haiku"],
+    "families": ["Fable", "Mythos", "Opus", "Sonnet", "Haiku"]
+  },
+  { "name": "ChatGPT", "words": ["gpt", "codex", "openai"], "families": ["Astra", "Sol", "Luna"] },
+  { "name": "Gemini", "words": ["gemini"], "families": ["Carbon", "Helium", "Flash"] },
+  { "name": "Grok", "words": ["grok"], "families": [] },
+  { "name": "DeepSeek", "words": ["deepseek"], "families": ["Pro", "Flash"] },
+  { "name": "Qwen", "words": ["qwen"], "families": [] },
+  { "name": "Granite", "words": ["granite"], "families": [] },
+  { "name": "Gemma", "words": ["gemma"], "families": [] },
+  { "name": "Llama", "words": ["llama"], "families": [] },
+  { "name": "Mistral", "words": ["mistral", "ministral"], "families": [] },
+  { "name": "Mica Engine", "words": ["mica"], "families": [] }
+]
