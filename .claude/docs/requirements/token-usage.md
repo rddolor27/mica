@@ -24,12 +24,16 @@ The owner sees how many tokens the agents use: today, over time, and by which mo
 | 12 | What do the numbers of Claude Code and Codex include? | Everything the program used for the answer: its own instructions, its steps, and for Claude Code also its helpers, such as a web search. Claude Code's numbers from before 25 December 2026 are too low, because Mica missed those steps | Assumed |
 | 13 | How does the page look? | Like Claude's usage pages: boxes and a bar graph (26 December 2026). Only the layout is borrowed | Owner; the form is assumed |
 | 14 | What is in the boxes? | One box for each limit of a plan, with a bar. One for each main number. One each for the graph, the summary and the list | Assumed |
-| 15 | What does one bar of the graph show? | One day, split into written, read, and read from the cache, in three shades of the main colour | Assumed |
+| 15 | What does one bar of the graph show? | An hour, a day or a month, split into written, read, and read from the cache, in three shades of the main colour | Assumed |
+| 16 | Are the tokens saved per hour? | Yes (27 December 2026) | Owner |
+| 17 | How far back can the owner look? | Everything, because it is all on this computer. "All" has no limit of 30 days | Owner |
+| 18 | How does the owner reach the hours of an older day? | A click on a month opens its days, and a click on a day opens its hours | Assumed |
+| 19 | What about chats that were deleted before the hours were saved? | They count in the boxes. The page says how many tokens the graph by hour leaves out | Assumed |
 
 ## Acceptance criteria
 
 - [x] The line at the bottom shows the tokens of today, and it changes while agents work.
-- [x] The page shows the totals, one bar for each day, and the list by model, agent or idea.
+- [x] The page shows the totals, the graph, and the list by model, agent or idea.
 - [x] The totals are the same in each list, and the same as the sum in the event log.
 - [x] Work that was saved before this change is counted.
 - [x] A failed or stopped answer is named, and not counted as zero without saying so.
@@ -42,14 +46,17 @@ The owner sees how many tokens the agents use: today, over time, and by which mo
 - [x] The names and numbers in the data center are real text, for a screen reader too.
 - [x] After closing and opening Mica, the numbers are the same.
 - [x] The plans, the main numbers, the graph, the summary and the list each stand in a box.
-- [x] For 7 and 30 days, the bars add up to the numbers in the boxes. Pointing at a day shows the parts of that day.
-- [x] The title of the graph says how many days it shows, because "All" has at most 30 bars.
+- [x] The bars add up to the numbers in the boxes for each time. Pointing at a bar shows its parts.
+- [x] Today shows 24 hours, and work from before this change has its hours too.
+- [x] "All" starts with the first answer. After about three months, one bar is one month.
+- [x] A click on a bar opens it, the boxes and the summary follow, and one click goes back.
+- [x] A chat that is deleted now keeps its hours, and its text is still gone.
 - [x] The three shades can be told apart in each of the four main colours.
 - [x] The page fits a small window, also with very long names.
 
 ## Out of scope
 
-A limit on tokens, a file to download, a graph by hour for today, and the short messages of the Check button in Settings (they belong to no idea).
+A limit on tokens, a file to download, and the short messages of the Check button in Settings (they belong to no idea).
 
 ## Follow-ups for the owner
 

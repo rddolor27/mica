@@ -4,7 +4,14 @@ import { findWorkSection, type GoalView, type WorkSection } from './goalView.ts'
 
 export type TokenCount = Usage & { answerCount: number; uncountedCount: number; costUsd: number };
 
-export type TokenEntry = TokenCount & { day: string; modelId: string; agentId: AgentId };
+export type TokenEntry = TokenCount & {
+  day: string;
+  hour: number | null;
+  modelId: string;
+  agentId: AgentId;
+};
+
+export type SavedTokenEntry = Omit<TokenEntry, 'hour'> & { hour?: number | null };
 
 export type TokenRecord = TokenEntry & {
   goalId: string;
@@ -36,8 +43,11 @@ export function countAnswer(usage: Usage | null, costUsd: number): TokenCount {
 }
 
 export function addTokenEntry(entries: TokenEntry[], added: TokenEntry): TokenEntry[] {
-  const isSameKind = ({ day, modelId, agentId }: TokenEntry) =>
-    day === added.day && modelId === added.modelId && agentId === added.agentId;
+  const isSameKind = ({ day, hour, modelId, agentId }: TokenEntry) =>
+    day === added.day &&
+    hour === added.hour &&
+    modelId === added.modelId &&
+    agentId === added.agentId;
   return entries.some(isSameKind)
     ? entries.map((entry) => (isSameKind(entry) ? { ...entry, ...addUpTokens([entry, added]) } : entry))
     : [...entries, added];

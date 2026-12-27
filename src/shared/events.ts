@@ -2,7 +2,7 @@ import type { AgentCounts, AgentId } from './agents.ts';
 import type { AppAction, AppUse } from './apps.ts';
 import type { AttachedFile } from './attachedFiles.ts';
 import type { SkillUse } from './skills.ts';
-import type { TokenEntry } from './tokenUsage.ts';
+import type { SavedTokenEntry } from './tokenUsage.ts';
 
 export type OwnAgentId = `own:${string}`;
 
@@ -257,7 +257,7 @@ export type EventDataByType = {
   'chat.deleted': {
     chatModelId: string;
     costByDay: Record<string, Cost>;
-    tokenEntries: TokenEntry[];
+    tokenEntries: SavedTokenEntry[];
   };
   'run.ended': { reason: RunEndReason; message: string };
 };

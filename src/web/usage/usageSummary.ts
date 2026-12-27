@@ -11,17 +11,14 @@ import {
   BY_AGENT,
   BY_IDEA,
   BY_MODEL,
-  chooseEarlierRecords,
-  chooseRecords,
-  findFirstDay,
   formatExactly,
   type Grouping,
   groupRecords,
   type ModelLabels,
-  type Period,
   TOKEN_KINDS,
   type UsageGroup,
 } from './usageParts.ts';
+import { chooseEarlierRecords, chooseRecords, type TimeSpan } from './usageTime.ts';
 
 const MOST_COPIED_ROWS = 5;
 const SAME_WITHIN_SHARE = 0.1;
@@ -41,19 +38,16 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', {
 export function summarizeUsage(
   records: TokenRecord[],
   modelLabels: ModelLabels,
-  period: Period,
-  today: Date,
+  span: TimeSpan,
 ): string[] {
-  const chosen = chooseRecords(records, period, today);
+  const chosen = chooseRecords(records, span);
   const total = addUpTokens(chosen);
   const tokenCount = countAllTokens(total);
-  if (tokenCount === 0) return describeAnswersWithoutTokens(total.answerCount, period);
-  const earlierTokenCount = countAllTokens(
-    addUpTokens(chooseEarlierRecords(records, period, today)),
-  );
+  if (tokenCount === 0) return describeAnswersWithoutTokens(total.answerCount, span);
+  const earlierTokenCount = countAllTokens(addUpTokens(chooseEarlierRecords(records, span)));
   return [
-    `${describePeriod(period)} Mica used ${formatTokens(tokenCount)} tokens in ${countAnswers(total.answerCount)}.`,
-    describeChange(tokenCount, earlierTokenCount, period),
+    `${span.opening} Mica used ${formatTokens(tokenCount)} tokens in ${countAnswers(total.answerCount)}.`,
+    describeChange(tokenCount, earlierTokenCount, span),
     describeBiggest(
       groupRecords(chosen, BY_AGENT_IN_SENTENCE, modelLabels),
       groupRecords(chosen, BY_MODEL, modelLabels),
@@ -65,13 +59,12 @@ export function summarizeUsage(
 export function writeUsageAsText(
   records: TokenRecord[],
   modelLabels: ModelLabels,
-  period: Period,
-  today: Date,
+  span: TimeSpan,
 ): string {
-  const chosen = chooseRecords(records, period, today);
-  if (chosen.length === 0) return `Token usage in Mica, ${dateFormat.format(today)}\n\nNo answers.`;
+  const chosen = chooseRecords(records, span);
+  const dates = dateFormat.formatRange(span.firstDay, span.lastDay);
+  if (chosen.length === 0) return `Token usage in Mica, ${dates}\n\nNo answers.`;
   const total = addUpTokens(chosen);
-  const dates = dateFormat.formatRange(findFirstDay(chosen, period, today), today);
   const totals = [
     `All tokens: ${formatExactly(countAllTokens(total))}`,
     ...TOKEN_KINDS.map(
@@ -83,7 +76,7 @@ export function writeUsageAsText(
   ];
   return [
     `Token usage in Mica, ${dates}`,
-    summarizeUsage(records, modelLabels, period, today).join(' '),
+    summarizeUsage(records, modelLabels, span).join(' '),
     totals.join('\n'),
     ...[BY_MODEL, BY_AGENT, BY_IDEA].map((grouping) =>
       writeList(grouping.label, groupRecords(chosen, grouping, modelLabels)),
@@ -99,18 +92,13 @@ export function describeUncounted(uncountedCount: number): string {
     : `${countAnswers(uncountedCount)} failed or were stopped. Their tokens are not known, so they are not counted here.`;
 }
 
-function describeAnswersWithoutTokens(answerCount: number, period: Period): string[] {
+function describeAnswersWithoutTokens(answerCount: number, { opening }: TimeSpan): string[] {
   return answerCount === 0
     ? []
     : [
-        `${describePeriod(period)} Mica got ${countAnswers(answerCount)}, but the model reported no tokens.`,
+        `${opening} Mica got ${countAnswers(answerCount)}, but the model reported no tokens.`,
         'The fake model never uses any.',
       ];
-}
-
-function describePeriod({ dayCount }: Period): string {
-  if (dayCount === null) return 'In all,';
-  return dayCount === 1 ? 'Today' : `In the last ${dayCount} days`;
 }
 
 function describeBiggest(agents: UsageGroup[], models: UsageGroup[]): string | null {
@@ -137,11 +125,10 @@ function describeCache(cachedShare: number): string | null {
 function describeChange(
   tokenCount: number,
   earlierTokenCount: number,
-  { dayCount }: Period,
+  { comparison }: TimeSpan,
 ): string | null {
-  if (earlierTokenCount === 0) return null;
-  const start = dayCount === 1 ? 'So far that is' : 'That is';
-  const earlier = dayCount === 1 ? 'all of yesterday' : `in the ${dayCount} days before`;
+  if (comparison === null || earlierTokenCount === 0) return null;
+  const { start, earlier } = comparison;
   const ratio = tokenCount / earlierTokenCount;
   if (Math.abs(ratio - 1) < SAME_WITHIN_SHARE) return `${start} about as much as ${earlier}.`;
   if (ratio < 1) return `${start} ${formatShare(1 - ratio)} less than ${earlier}.`;

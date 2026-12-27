@@ -132,7 +132,7 @@ export type OpenRun = {
   taskKind: TaskKind;
   planTaskId: string | null;
   modelId: string;
-  openCall: { day: string; maxCostUsd: number } | null;
+  openCall: { day: string; hour: number; maxCostUsd: number } | null;
 };
 
 export type Spending = Cost & { openCallsMaxCostUsd: number };
@@ -836,7 +836,7 @@ function createDeletedChatView(
     stage: 'finished',
     conversation: [],
     costByDay,
-    tokenEntries,
+    tokenEntries: tokenEntries.map((entry) => ({ ...entry, hour: entry.hour ?? null })),
   };
 }
 
@@ -973,7 +973,12 @@ function openModelCall(
   time: string,
   maxCostUsd: number,
 ): GoalView {
-  return changeOpenCall(goal, runId, { day: findLocalDay(new Date(time)), maxCostUsd });
+  const start = new Date(time);
+  return changeOpenCall(goal, runId, {
+    day: findLocalDay(start),
+    hour: start.getHours(),
+    maxCostUsd,
+  });
 }
 
 function closeModelCall(
@@ -985,7 +990,7 @@ function closeModelCall(
   const run = findRun(goal, runId);
   if (!run?.openCall) return goal;
   const { modelId, agentId, openCall } = run;
-  const { day } = openCall;
+  const { day, hour } = openCall;
   const dayCost = goal.costByDay[day] ?? { costUsd: 0, unconfirmedCostUsd: 0 };
   return {
     ...changeOpenCall(goal, runId, null),
@@ -993,6 +998,7 @@ function closeModelCall(
     costByDay: { ...goal.costByDay, [day]: addCost(dayCost, cost) },
     tokenEntries: addTokenEntry(goal.tokenEntries, {
       day,
+      hour,
       modelId,
       agentId,
       ...countAnswer(usage, cost.costUsd),

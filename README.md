@@ -317,7 +317,9 @@ Press **Usage** at the left to open the page. The line at the bottom shows the t
 
 - **See how much of your plan is used.** The boxes at the top show each limit of Claude Code and Codex, how much is used and when it starts again. Codex is asked when you open the page, at most once a minute, and this uses no tokens. Claude Code says it only together with an answer, and often without the percent.
 - **Choose the time:** today, 7 days, 30 days or all. The boxes and the graph below it follow your choice. Work from before this page existed is counted too, but for Claude Code those older numbers are too low.
-- **Look at the bar graph.** Each bar is one day, split into written, read, and read from cache. Point at a day, or use the arrow keys, to see its numbers. Today alone has no graph, and **All** shows at most the last 30 days in it.
+- **Look at the bar graph.** Each bar is split into written, read, and read from cache. **Today** has a bar for each hour, and 7 and 30 days have a bar for each day. **All** goes back to your first answer. When that is more than about three months ago, it has a bar for each month. Point at a bar, or use the arrow keys, to see its numbers.
+- **Open a bar.** Click a month to see its days, or a day to see its hours. The boxes, the summary and the list then show only that time. The **×** next to the date brings you back.
+- **Everything stays on this computer.** Mica reads the hours from its own log, so your older work has them too. Only chats that you deleted before 27 December 2026 have no hour, and the page says so.
 - **Read the summary.** It says in a few sentences who used the most and how it compares with the time before. Mica makes it from the numbers, without a model. **Copy summary** copies it with the lists.
 - **See where the tokens went:** by model, by agent, or by idea, session or chat.
 - **"Read from cache"** is text that the model already knew from an earlier step. It is much cheaper than new text.
