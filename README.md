@@ -116,6 +116,8 @@ Keep Mica open, and type these in a terminal in the folder of Mica:
 
 | Command | What it does |
 |---|---|
+| `.\bin\mica granite` | Loads the model and opens a chat with it |
+| `.\bin\mica qwen -engine=ollama` | The same, in the engine you choose |
 | `.\bin\mica models` | Shows the models you can use, and which ones are in memory |
 | `.\bin\mica start granite` | Loads a model on this computer |
 | `.\bin\mica stop granite` | Stops it and gives the memory back |
@@ -127,6 +129,9 @@ Keep Mica open, and type these in a terminal in the folder of Mica:
 | `.\bin\mica mcp login notion` | Gives you the address of the sign-in page and waits for you. `mcp logout notion` signs out |
 
 - **Type the name of a model or a part of it.** When it fits more than one, Mica shows them and asks you to choose.
+- **Choose the engine with `-engine=`,** such as `mica gemma -engine=basalt`. `-model=basalt` means the same. It also works after `start`, `stop`, `chat`, `ask` and `models`.
+- **When the engine isn't there, or doesn't have that model,** Mica says so and shows which models would fit. The terminal never downloads anything. You do that in **Settings**.
+- **For Qwen in Basalt,** start Basalt yourself with a Qwen model. When Mica installs Basalt, it comes with Gemma 4 26B.
 - **Only models on this computer need `start`.** A chat starts them by itself too. They stop after a few minutes without work.
 - **`stop` does not break running work.** It refuses while an agent uses the engine.
 - **An engine that you opened yourself,** such as LM Studio, is closed in its own window. In Ollama, Mica can load and unload the model.
