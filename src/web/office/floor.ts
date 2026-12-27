@@ -1,5 +1,5 @@
-import { nameAgent, type AgentId } from '../../shared/agents.ts';
-import type { GoalView } from '../../shared/goalView.ts';
+import type { AgentId } from '../../shared/agents.ts';
+import { type GoalView, nameWorker } from '../../shared/goalView.ts';
 import { findMember, listAgentsOnFloor, type TeamMember } from '../../shared/teamInfo.ts';
 import { createElement } from '../dom.ts';
 import { describeStage, findUrgency } from '../stages.ts';
@@ -70,7 +70,7 @@ export function createFloor(floorNumber: number, plate: HTMLElement, theme: Them
   });
   canvas.addEventListener('pointermove', (event) => {
     const agentId = cast?.findAgentAt(findArtPoint(event), performance.now());
-    canvas.title = agentId ? nameAgent(agentId) : '';
+    canvas.title = agentId ? nameWorker(shownParts?.[1], agentId) : '';
   });
 
   return {
@@ -122,7 +122,9 @@ export function createFloor(floorNumber: number, plate: HTMLElement, theme: Them
     plan = planRoom(agentIds, COURIER_ID, columns, theme);
     cast = new Cast(plan, `${floorNumber} ${title.textContent}`);
     labels.clear();
-    for (const [id, seat] of plan.seats) labels.set(id, createDeskLabel(id, seat));
+    for (const [id, seat] of plan.seats) {
+      labels.set(id, createDeskLabel(id, nameWorker(shownParts?.[1], id), seat));
+    }
     desks.replaceChildren(...[...labels.values()].map(({ element: label }) => label));
     setArtSize(room, plan.width, plan.height);
     prepareCanvas();

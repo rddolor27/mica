@@ -1,5 +1,4 @@
 import { listTeamMembers, MAX_OWN_AGENTS, type OwnAgent } from '../../shared/ownAgents.ts';
-import { FIRST_PROJECT } from '../../shared/projects.ts';
 import { createTeamAgents, type TeamAgents } from '../../shared/readyTeams.ts';
 import type { ProviderInfo, SettingsInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
@@ -19,10 +18,9 @@ export type OwnAgentList = {
 
 export function createOwnAgentList(
   info: SettingsInfo,
-  knownProjects: string[],
+  projectNames: string[],
   showNotice: (text: string) => void,
 ): OwnAgentList {
-  const projectNames = knownProjects.length > 0 ? knownProjects : [FIRST_PROJECT];
   const writerModelId = info.roles.find(({ id }) => id === 'writer')?.modelId ?? '';
   let { providers } = info;
   let createdCount = 0;

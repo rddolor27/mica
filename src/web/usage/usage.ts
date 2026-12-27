@@ -20,6 +20,7 @@ import {
   listDays,
   type ModelLabels,
   PERIODS,
+  TOKEN_KINDS,
   type UsageGroup,
 } from './usageParts.ts';
 import { describeUncounted, summarizeUsage, writeUsageAsText } from './usageSummary.ts';
@@ -40,22 +41,24 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
   let grouping = BY_MODEL;
   let shownKey = '';
   const planLimits = createPlanLimitList();
-  const summary = createElement('p', { className: 'usage-summary' });
-  const total = createElement('strong', {});
-  const tiles = {
-    read: createTile('Read'),
-    cached: createTile('Read again from cache'),
-    written: createTile('Written'),
-    answers: createTile('Answers'),
-    cost: createTile('Cost'),
-  };
+  const total = createNumberBox('All tokens');
+  const kindBoxes = TOKEN_KINDS.map((kind) => ({ kind, box: createNumberBox(kind.label) }));
+  const answers = createNumberBox('Answers');
+  const cost = createNumberBox('Cost');
   const uncounted = createElement('p', { className: 'quiet' });
   const chart = createDayChart();
+  const summary = createElement('p', { className: 'usage-summary' });
+  const summaryBox = createElement(
+    'section',
+    { className: 'usage-box' },
+    createElement('h3', { textContent: 'Summary' }),
+    summary,
+  );
   const list = createElement('ul', { className: 'usage-list' });
-  const details = createElement(
-    'div',
-    {},
-    chart.element,
+  const listBox = createElement(
+    'section',
+    { className: 'usage-box' },
+    createElement('h3', { textContent: 'Where the tokens went' }),
     createChoice('List', GROUPINGS, grouping, (chosen) => {
       grouping = chosen;
       show();
@@ -64,19 +67,18 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
   );
   const numbers = createElement(
     'div',
-    {},
-    summary,
+    { className: 'usage-numbers' },
     createElement(
-      'div',
-      { className: 'usage-totals' },
-      createElement('p', { className: 'usage-total' }, total, ' tokens'),
-      createElement('dl', {}, ...Object.values(tiles).map(({ element }) => element)),
+      'dl',
+      { className: 'usage-number-boxes' },
+      ...[total, ...kindBoxes.map(({ box }) => box), answers, cost].map(({ element }) => element),
     ),
     uncounted,
-    details,
+    createElement('div', { className: 'usage-days' }, chart.element, summaryBox),
+    listBox,
   );
   const empty = createElement('p', {
-    className: 'usage-empty',
+    className: 'usage-box quiet usage-empty',
     textContent: 'No model used tokens in this time.',
   });
   const copyResult = createElement('p', { className: 'usage-copied', role: 'status' });
@@ -104,17 +106,13 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
         copyResult,
         copyButton,
       ),
-      createElement(
-        'div',
-        { className: 'usage-numbers' },
-        createChoice('Time', PERIODS, period, (chosen) => {
-          period = chosen;
-          show();
-        }),
-        numbers,
-        empty,
-      ),
       planLimits.element,
+      createChoice('Time', PERIODS, period, (chosen) => {
+        period = chosen;
+        show();
+      }),
+      numbers,
+      empty,
     ),
   );
   return {
@@ -153,20 +151,17 @@ export function createUsagePage(openIdea: (goalId: string) => void): UsagePage {
     const count = addUpTokens(chosenRecords);
     const allTokens = countAllTokens(count);
     const sentences = summarizeUsage(records, labels, period, today);
-    summary.hidden = sentences.length === 0;
+    summaryBox.hidden = sentences.length === 0;
     summary.textContent = sentences.join(' ');
-    details.hidden = allTokens === 0;
-    total.textContent = formatTokens(allTokens);
-    total.title = formatExactly(allTokens);
-    tiles.read.showCount(count.inputTokens + count.cacheWriteTokens);
-    tiles.cached.showCount(count.cachedInputTokens);
-    tiles.written.showCount(count.outputTokens);
-    tiles.answers.showCount(count.answerCount);
-    tiles.cost.showText(formatUsd(count.costUsd));
+    listBox.hidden = allTokens === 0;
+    total.showCount(allTokens);
+    for (const { kind, box } of kindBoxes) box.showCount(kind.countTokens(count));
+    answers.showCount(count.answerCount);
+    cost.showText(formatUsd(count.costUsd));
     uncounted.hidden = count.uncountedCount === 0;
     uncounted.textContent = describeUncounted(count.uncountedCount);
-    chart.element.hidden = period.dayCount === 1;
-    if (period.dayCount !== 1) chart.show(listDays(chosenRecords, period, today));
+    chart.element.hidden = period.dayCount === 1 || allTokens === 0;
+    if (!chart.element.hidden) chart.show(listDays(chosenRecords, period, today));
     showGroups(groupRecords(chosenRecords, grouping, labels));
   }
 
@@ -206,9 +201,14 @@ function createChoice<T extends { label: string }>(
   );
 }
 
-function createTile(name: string) {
-  const value = createElement('dd', {});
-  const element = createElement('div', {}, createElement('dt', { textContent: name }), value);
+function createNumberBox(name: string) {
+  const value = createElement('dd', { className: 'usage-number' });
+  const element = createElement(
+    'div',
+    { className: 'usage-box' },
+    createElement('dt', { textContent: name }),
+    value,
+  );
   return {
     element,
     showCount(count: number): void {

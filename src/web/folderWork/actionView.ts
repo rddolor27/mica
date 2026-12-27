@@ -62,14 +62,14 @@ export function createCommandStep(finished: FinishedCommand): HTMLElement {
   );
 }
 
-function createStep(title: string, content: HTMLElement): HTMLElement {
+export function createStep(title: string, content: HTMLElement, author = 'Agent'): HTMLElement {
   return createElement(
     'details',
     { className: 'folder-step' },
     createElement(
       'summary',
       {},
-      createElement('strong', { textContent: 'Orchestrator: ' }),
+      createElement('strong', { textContent: `${author}: ` }),
       title,
     ),
     content,

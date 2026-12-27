@@ -1,4 +1,4 @@
-import { type AgentId, nameAgent, nameSuperior } from '../../shared/agents.ts';
+import { type AgentId, nameSuperior } from '../../shared/agents.ts';
 import type { AgentState } from '../../shared/agentStates.ts';
 import { findLocalDay, readAgentState, type GoalView } from '../../shared/goalView.ts';
 import type { TeamMember } from '../../shared/teamInfo.ts';
@@ -16,8 +16,11 @@ export type DeskLabel = {
   openCard(besides: HTMLElement): void;
 };
 
-export function createDeskLabel(agentId: AgentId, { centre, rowTop }: Seat): DeskLabel {
-  const agentName = nameAgent(agentId);
+export function createDeskLabel(
+  agentId: AgentId,
+  agentName: string,
+  { centre, rowTop }: Seat,
+): DeskLabel {
   const name = createElement('span', { className: 'office-name', textContent: agentName });
   const detail = createElement('span', { className: 'office-detail' });
   const taskTitle = createElement('span', { className: 'office-task' });

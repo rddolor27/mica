@@ -14,13 +14,15 @@ export function createLineReader(readLine: LineReader): (text: string) => void {
 export function followAnswer(
   { showAnswerSoFar }: ModelRequest,
   readPiece: ((line: string) => string) | undefined,
+  readText = (pieces: string) => pieces,
 ): LineReader | undefined {
   if (!showAnswerSoFar || !readPiece) return undefined;
-  let answerSoFar = '';
+  let pieces = '';
   return (line) => {
     const piece = readPiece(line);
     if (piece === '') return;
-    answerSoFar += piece;
-    showAnswerSoFar(answerSoFar);
+    pieces += piece;
+    const answerSoFar = readText(pieces);
+    if (answerSoFar !== '') showAnswerSoFar(answerSoFar);
   };
 }

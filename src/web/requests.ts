@@ -1,3 +1,4 @@
+import type { AppsInfo, FoundSetups } from '../shared/apps.ts';
 import type { AttachedFile } from '../shared/attachedFiles.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 
@@ -10,6 +11,11 @@ export function request<T = unknown>(path: string, body?: unknown): Promise<Repl
     body: JSON.stringify(body),
   });
 }
+
+export const fetchApps = () => request<AppsInfo>('/api/apps');
+
+export const findAppSetups = (source: { text: string } | { folder: string }) =>
+  request<FoundSetups>('/api/app-setups', source);
 
 export function sendFile(file: File): Promise<Reply<{ file: AttachedFile }>> {
   return fetchReply('/api/files', {

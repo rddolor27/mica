@@ -17,6 +17,7 @@ import { findSchemaProblem, type JsonSchema, type ObjectSchema } from './schema.
 type RoleLimits = {
   maxOutputTokens: number;
   maxTurns: number;
+  maxTurnsWithApps?: number;
   maxMinutes: number;
   maxWebSearches: number;
   maxAtOnce: number;
@@ -52,7 +53,7 @@ const SUPERIORS: Superior[] = ['owner', 'orchestrator'];
 
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 
-const limitProperties: Record<keyof RoleLimits, JsonSchema> = {
+const limitProperties: Record<Exclude<keyof RoleLimits, 'maxTurnsWithApps'>, JsonSchema> = {
   maxOutputTokens: { type: 'integer', minimum: 1 },
   maxTurns: { type: 'integer', minimum: 1 },
   maxMinutes: { type: 'integer', minimum: 1 },
@@ -62,7 +63,7 @@ const limitProperties: Record<keyof RoleLimits, JsonSchema> = {
 
 const limitsSchema: ObjectSchema = {
   type: 'object',
-  properties: limitProperties,
+  properties: { ...limitProperties, maxTurnsWithApps: { type: 'integer', minimum: 1 } },
   required: Object.keys(limitProperties),
   additionalProperties: false,
 };
@@ -78,7 +79,7 @@ const teamSchema: JsonSchema = {
       canDo: { type: 'string', minLength: 1 },
       reportsTo: { type: 'string', enum: SUPERIORS },
       defaultModelId: { type: 'string', minLength: 1 },
-      ...limitProperties,
+      ...limitsSchema.properties,
     },
     required: ['id', 'title', 'canDo', 'reportsTo', 'defaultModelId', ...limitsSchema.required],
     additionalProperties: false,

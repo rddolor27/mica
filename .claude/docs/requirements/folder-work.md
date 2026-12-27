@@ -11,8 +11,8 @@ The owner chooses a folder on this computer and tells one agent what to do there
 | # | Question | Answer | Decided by |
 |---|---|---|---|
 | 1 | What can a normal harness do? | Work in a folder: read files, change files, run commands, answer, and go on with the next message | Owner, in general; the list is assumed |
-| 2 | How does it start? | On the start page, the owner chooses "One agent in a folder", gives the folder and says what to do. There are no requirements and no plan | Assumed |
-| 3 | Which agent does it? | The lead, with the model that the owner chose for it. It works with every provider, also with a model on this computer | Assumed |
+| 2 | How does it start? | In Session, the owner gives the folder and says what to do. There are no requirements and no plan | Assumed |
+| 3 | Which agent does it? | One agent, with the model that the owner chose for this session. It works with every provider, also with a model on this computer. Changed on 26 December 2026; before, it had the model of the lead. See `ways-to-work.md` | Assumed |
 | 4 | What may it do alone? | See, read and search the files in that folder | Assumed |
 | 5 | What does it ask first? | Every change of a file and every command. The owner sees the exact change or the exact command | Assumed |
 | 6 | Is a yes for each file too much? | The owner can allow all file changes for one piece of work. Commands always ask | Assumed |
@@ -25,7 +25,7 @@ The owner chooses a folder on this computer and tells one agent what to do there
 
 ## Acceptance criteria
 
-- [x] The start page has two ways to work: "The team" and "One agent in a folder". A folder that doesn't exist, or a whole drive, is refused with a clear message.
+- [x] The start page of Session has two places to work: "In a folder" and "On the web". A folder that doesn't exist, or a whole drive, is refused with a clear message.
 - [x] The agent reads and searches without asking. The conversation shows each file it opened.
 - [x] Before a change, the owner sees the lines that go and the lines that come. Nothing is written before the yes.
 - [x] Before a command, the owner sees the exact command and why. After it, the output is in the conversation.

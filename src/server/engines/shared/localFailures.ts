@@ -10,6 +10,11 @@ export function failAsNotRunning({ label, howToStart }: Engine): ModelFailure {
   return { ok: false, kind: 'notSetUp', message: `${label} is not running. ${howToStart}` };
 }
 
+export function failAsStarting({ label }: Engine): ModelFailure {
+  const message = `${label} is still loading its model. Wait a minute, then try again.`;
+  return { ok: false, kind: 'notSetUp', message };
+}
+
 export function failAsNotDownloaded(engine: Engine, modelName: string): ModelFailure {
   const { label } = engine;
   const message = `${label} does not have ${labelModel(engine, modelName)} yet. Open Settings and download it under ${label}, or choose another model.`;

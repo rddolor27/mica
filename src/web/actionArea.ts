@@ -1,4 +1,4 @@
-import { nameAgent } from '../shared/agents.ts';
+import { canBeFree } from '../shared/apps.ts';
 import { describeAction } from '../shared/askedActions.ts';
 import type { Answer, ApprovalSubject, AskedAction, Plan, Question } from '../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../shared/events.ts';
@@ -7,15 +7,19 @@ import {
   findOpenCorrection,
   hasStoppedByItself,
   isAtSpendingLimit,
+  nameWorker,
   readAgentState,
   type GoalView,
+  type WorkSection,
 } from '../shared/goalView.ts';
 import type { TeamMember } from '../shared/teamInfo.ts';
 import { findWorkTask, isAuthor, type WorkTask } from '../shared/work.ts';
+import { askAboutApp, createAppActionView } from './apps/appActionView.ts';
 import {
   answerApproval,
   answerPermission,
   answerQuestions,
+  chooseModel,
   createGoal,
   deliverOwnerTask,
   leaveTaskOut,
@@ -33,16 +37,13 @@ import { forgetSentDraft, keepDraft, restoreDraft } from './drafts.ts';
 import { createFileTray, type FileTray } from './files/fileTray.ts';
 import { createActionView } from './folderWork/actionView.ts';
 import { createMicrophone, type Microphone } from './microphone/microphone.ts';
+import { createModelField, describeMissingModel } from './modelField.ts';
 import { createProjectFields, readChosenProject } from './projectFields.ts';
 import type { Reply } from './requests.ts';
+import { KEY_HELP, sendOnEnter } from './sendOnEnter.ts';
+import { createFolderField, createPlaceChoice, readChosenPlace } from './sessionFields.ts';
+import { createSkillMenu } from './skills/skillMenu.ts';
 import { openDocuments } from './talkTabs.ts';
-import {
-  chooseTeamWay,
-  type ChosenWay,
-  createFolderField,
-  createWayChoice,
-  readChosenWay,
-} from './wayFields.ts';
 import { askAboutWebAction, createWebActionView } from './webWork/webActionView.ts';
 import { createDocumentChoice, createDoerFields, nameDocument } from './workForms.ts';
 
@@ -54,6 +55,8 @@ const APPROVAL_TEXTS: Record<ApprovalSubject, { question: string; readFirst: str
 };
 
 export type ActionAreaParts = {
+  workSection: WorkSection;
+  lastSessionModelId: string | null;
   members: TeamMember[];
   projectNames: string[];
   knownFolders: string[];
@@ -64,20 +67,24 @@ export type ActionAreaParts = {
 
 let shownKey = '';
 let shownDraftKey = '';
-let shownGoalId: string | undefined;
+let shownGoal: GoalView | undefined;
 let microphone: Microphone | null = null;
 let ideaFiles: FileTray | null = null;
+let newSessionModelId: string | null = null;
+const sessionModel = createModelField(chooseSessionModel);
 
 export function showActionArea(
   goal: GoalView | undefined,
   parts: ActionAreaParts,
 ): void {
-  const { members } = parts;
-  const draftKey = goal ? createDraftKey(goal) : 'new idea';
+  const { members, workSection } = parts;
+  const draftKey = goal ? createDraftKey(goal) : `new in ${workSection}`;
   const key = goal?.stage === 'planned' ? `${draftKey}/${describeTeam(members)}` : draftKey;
   const container = findElement('action-area');
   container.hidden = false;
   ideaFiles?.refreshChat(parts.findChat);
+  const isOtherGoal = shownGoal?.id !== goal?.id;
+  shownGoal = goal;
   if (key !== shownKey) {
     container.dataset.stage = goal?.stage ?? 'newIdea';
     stopListening();
@@ -86,22 +93,27 @@ export function showActionArea(
     const hadFocus = container.contains(document.activeElement);
     const isReadingTheEnd = isInView(container);
     container.replaceChildren(
-      ...(goal ? createActions(goal, members) : [createNewIdeaForm(parts)]),
+      ...(goal ? createActions(goal, members) : [createStartForm(parts)]),
     );
     restoreDraft(draftKey, container);
-    if (hadFocus) container.focus({ preventScroll: true });
-    if (isReadingTheEnd || shownGoalId !== goal?.id) container.scrollIntoView({ block: 'end' });
+    if (hadFocus) {
+      const messageField = container.querySelector<HTMLElement>('#message');
+      (messageField ?? container).focus({ preventScroll: true });
+    }
+    if (isReadingTheEnd || isOtherGoal) container.scrollIntoView({ block: 'end' });
     shownKey = key;
     shownDraftKey = draftKey;
-    shownGoalId = goal?.id;
   }
+  sessionModel.show(
+    goal ? (goal.soloWork?.modelId ?? null) : (newSessionModelId ?? parts.lastSessionModelId),
+    false,
+  );
   const status = document.getElementById('work-status');
   const statusText = goal ? describeWork(goal) : '';
   if (status && status.textContent !== statusText) status.textContent = statusText;
 }
 
 export function giveChatToTeam(chat: GoalView): void {
-  chooseTeamWay();
   ideaFiles?.attachChat(chat);
 }
 
@@ -168,9 +180,78 @@ function createActions(goal: GoalView, members: TeamMember[]): HTMLElement[] {
   }
 }
 
+function createStartForm(parts: ActionAreaParts): HTMLElement {
+  return parts.workSection === 'session' ? createSessionForm(parts) : createNewIdeaForm(parts);
+}
+
+function createSessionForm({ knownFolders, openGoal }: ActionAreaParts): HTMLElement {
+  const input = createElement('textarea', {
+    id: 'session-text',
+    rows: 3,
+    placeholder: `For example: Make a list of all prices. ${KEY_HELP}`,
+  });
+  const form = createForm(
+    async () => {
+      const text = input.value;
+      const modelId = sessionModel.readModelId();
+      if (text.trim() === '') return { ok: false, message: 'Say what you want first.' };
+      if (modelId === '') return { ok: false, message: describeMissingModel() };
+      const place = readChosenPlace(form);
+      const reply =
+        place.kind === 'folder'
+          ? await startFolderWork(text, place.folder, modelId)
+          : await startWebWork(text, modelId);
+      if (!reply.ok) return reply;
+      newSessionModelId = null;
+      openGoal(reply.value.goalId);
+      return reply;
+    },
+    createElement('label', {
+      htmlFor: 'session-text',
+      textContent: 'What should the agent do?',
+    }),
+    createPlaceChoice(),
+    createComposer(
+      input,
+      ...createSkillTools(input, () => {
+        const place = readChosenPlace(form);
+        return place.kind === 'folder' ? place.folder : '';
+      }),
+      createFolderField(knownFolders, (message) => showFormProblem(form, message)),
+      sessionModel.element,
+      createSubmitButton('Send'),
+    ),
+  );
+  submitOnEnter(input);
+  return form;
+}
+
+function submitOnEnter(input: HTMLTextAreaElement): void {
+  sendOnEnter(input, () => {
+    const canSend = input.form?.querySelector<HTMLButtonElement>('[type="submit"]')?.disabled === false;
+    if (canSend && input.value.trim() !== '') input.form?.requestSubmit();
+  });
+}
+
+async function chooseSessionModel(modelId: string): Promise<void> {
+  const session = shownGoal;
+  const form = sessionModel.element.closest('form');
+  if (!session || !form) {
+    newSessionModelId = modelId;
+    return;
+  }
+  const sendButton = form.querySelector<HTMLButtonElement>('[type="submit"]');
+  if (sendButton) sendButton.disabled = true;
+  showFormProblem(form, '');
+  const reply = await chooseModel(session.id, modelId);
+  if (sendButton) sendButton.disabled = false;
+  if (reply.ok) return;
+  showFormProblem(form, reply.message);
+  sessionModel.show(session.soloWork?.modelId ?? null, false);
+}
+
 function createNewIdeaForm({
   projectNames,
-  knownFolders,
   openGoal,
   showChosenProject,
 }: ActionAreaParts): HTMLElement {
@@ -183,21 +264,24 @@ function createNewIdeaForm({
   fileTray.button.disabled = false;
   const form = createForm(
     async () => {
-      if (input.value.trim() === '' && !hasChatForTeam(form)) {
+      if (input.value.trim() === '' && !fileTray.hasChat()) {
         return { ok: false, message: 'Say what you want first.' };
       }
-      const reply = await startChosenWork(readChosenWay(form), input.value, fileTray);
+      const reply = await startTeamWork(input.value, fileTray);
       if (reply.ok) openGoal(reply.value.goalId);
       return reply;
     },
     createElement('label', { htmlFor: 'idea', textContent: 'What do you want?' }),
-    createWayChoice(),
+    createElement('p', {
+      className: 'quiet start-note',
+      textContent:
+        'Say it your own way. The main agent plans the work and gives it to the team.',
+    }),
     createComposer(
       input,
       fileTray.list,
       fileTray.button,
       createProjectFields(projectNames, showChosenProject),
-      createFolderField(knownFolders, (message) => showFormProblem(form, message)),
       createSubmitButton('Send'),
     ),
   );
@@ -210,13 +294,9 @@ function showIdeaHint(): void {
   const form = ideaFiles?.button.form;
   const input = form?.querySelector<HTMLTextAreaElement>('#idea');
   if (!form || !input) return;
-  input.placeholder = hasChatForTeam(form)
+  input.placeholder = ideaFiles?.hasChat()
     ? 'Press Send, or first say what the team should make of the chat.'
     : 'For example: I want a page where customers can book a cleaner...';
-}
-
-function hasChatForTeam(form: HTMLFormElement): boolean {
-  return readChosenWay(form).kind === 'team' && ideaFiles?.hasChat() === true;
 }
 
 function showIdeaProblem(message: string): void {
@@ -238,24 +318,13 @@ async function startTeamWork(
   return reply;
 }
 
-function startChosenWork(way: ChosenWay, text: string, fileTray: FileTray) {
-  switch (way.kind) {
-    case 'team':
-      return startTeamWork(text, fileTray);
-    case 'folder':
-      return startFolderWork(text, way.folder);
-    case 'web':
-      return startWebWork(text);
-  }
-}
-
 function createPermissionForm(
   goal: GoalView,
   { callId, action }: { callId: string; action: AskedAction },
 ): HTMLElement {
   const comment = createElement('textarea', { id: 'refusal', rows: 2 });
-  const answer = (allowed: boolean, coversFileChanges = false) =>
-    answerPermission(goal.id, callId, allowed, comment.value, coversFileChanges);
+  const answer = (allowed: boolean, covers = {}) =>
+    answerPermission(goal.id, callId, allowed, comment.value, covers);
   const typedText = {
     input: comment,
     warning: 'Not allowed yet, because you typed something. Press "No", or empty the box first.',
@@ -268,7 +337,22 @@ function createPermissionForm(
     createButtonRow(
       allow,
       ...(action.kind === 'changeFile'
-        ? [createCommandButton('Allow all file changes here', () => answer(true, true), typedText)]
+        ? [
+            createCommandButton(
+              'Allow all file changes here',
+              () => answer(true, { fileChanges: true }),
+              typedText,
+            ),
+          ]
+        : []),
+      ...(action.kind === 'useApp' && canBeFree(action)
+        ? [
+            createCommandButton(
+              'Allow this tool here',
+              () => answer(true, { appTool: true }),
+              typedText,
+            ),
+          ]
         : []),
       createCommandButton('Stop', () => stopGoal(goal.id)),
     ),
@@ -289,6 +373,11 @@ function createPermissionQuestion(action: AskedAction): HTMLElement[] {
         createElement('h2', { textContent: `May the agent ${describeAction(action)}?` }),
         ...createActionView(action),
       ];
+    case 'useApp':
+      return [
+        createElement('h2', { textContent: askAboutApp(action) }),
+        ...createAppActionView(action),
+      ];
     default:
       return [
         createElement('h2', { textContent: askAboutWebAction(action) }),
@@ -303,11 +392,12 @@ function createMessageForm(goal: GoalView): HTMLElement {
     rows: 2,
     required: true,
     ariaLabel: 'Your next message',
-    placeholder: 'Write back, or say what to do next',
+    placeholder: `Write back, or say what to do next. ${KEY_HELP}`,
   });
+  submitOnEnter(message);
   return createForm(
     () => sendMessage(goal.id, message.value),
-    createComposer(message, createSubmitButton('Send')),
+    createSessionComposer(goal, message, createSubmitButton('Send')),
   );
 }
 
@@ -523,6 +613,7 @@ function createPausedBar(goal: GoalView): HTMLElement {
     ariaLabel: 'A message for the agent',
     placeholder: 'You can say what should change before it goes on',
   });
+  submitOnEnter(message);
   return createForm(
     () => (message.value.trim() === '' ? resumeGoal(goal.id) : sendMessage(goal.id, message.value)),
     createElement(
@@ -531,7 +622,7 @@ function createPausedBar(goal: GoalView): HTMLElement {
       createElement('p', { textContent: describePause(goal) }),
       createSubmitButton('Continue'),
     ),
-    goal.soloWork !== null && createComposer(message),
+    goal.soloWork !== null && createSessionComposer(goal, message),
     findOpenCorrection(goal) !== null &&
       createButtonRow(
         createCommandButton('Go back without your last change', () => withdrawCorrection(goal.id)),
@@ -550,8 +641,26 @@ function describePause(goal: GoalView): string {
     return 'The work stopped at a spending limit. What was finished is saved.';
   }
   return hasStoppedByItself(goal)
-    ? 'The work stopped because of a problem. What was finished is saved. Press Continue to try again. If it stops again, choose another model in Settings.'
+    ? `The work stopped because of a problem. What was finished is saved. Press Continue to try again. If it stops again, choose another model ${goal.soloWork ? 'here' : 'in Settings'}.`
     : 'The work is paused. What was finished is saved.';
+}
+
+function createSessionComposer(
+  { soloWork }: GoalView,
+  message: HTMLTextAreaElement,
+  ...tools: HTMLElement[]
+): HTMLElement {
+  return createComposer(
+    message,
+    ...createSkillTools(message, () => soloWork?.folder ?? ''),
+    sessionModel.element,
+    ...tools,
+  );
+}
+
+function createSkillTools(input: HTMLTextAreaElement, readFolder: () => string): HTMLElement[] {
+  const { list, button } = createSkillMenu(input, readFolder);
+  return [list, button];
 }
 
 function createComposer(
@@ -649,6 +758,6 @@ function createButtonRow(...buttons: HTMLButtonElement[]): HTMLElement {
 function describeWork(goal: GoalView): string {
   if (goal.openRuns.length === 0) return 'Passing the work on';
   return goal.openRuns
-    .map(({ agentId }) => `${nameAgent(agentId)}: ${readAgentState(goal, agentId).detail}`)
+    .map(({ agentId }) => `${nameWorker(goal, agentId)}: ${readAgentState(goal, agentId).detail}`)
     .join(' \u00b7 ');
 }

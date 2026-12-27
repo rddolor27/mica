@@ -4,9 +4,10 @@
 
 Mica is an agent harness with its own engine, and it works with 7 others. An engine is a program that runs AI models on your own computer. You choose which one to use. Mica Engine is built on llama.cpp and does the most by itself. Mica also knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM, and shows which ones your computer can run. It also connects to Claude, OpenAI, Gemini and DeepSeek in the cloud, and it can work through Claude Code or Codex with the plan you already have. You choose the model for each agent, and you can mix them.
 
-The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. You can add agents of your own, each with its own role. Or add a ready team with a lead.
+Mica opens as a normal chat with one model. When you want more help, there are two ways:
 
-For work on your own files, you can also give one agent a folder. It reads the files, changes them and runs commands, and it asks you first. Or let one agent use websites for you, in a browser window of its own. And when you only have a question, ask one model directly.
+- **Session:** one agent works for you, as in Claude Code. In a folder, it reads the files, changes them and runs commands, and it asks you first. Or it uses websites for you, in a browser window of its own.
+- **Team:** a main agent, the orchestrator, leads a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. You can add agents of your own, each with its own role, or a ready team with a lead.
 
 You can also turn on an office, a map where you watch the agents work. It is off at first.
 
@@ -32,16 +33,17 @@ Close the window to stop Mica. If agents are still working, Mica asks first. The
 
 The bar at the left opens them:
 
-- **Harness:** your agents work for you. Here are your ideas, your team and the office. This is the page you see first.
-- **Chat:** only you and one model. See below.
+- **Chat:** only you and one model. This is the page you see first.
+- **Session:** one agent works in a [folder](#work-in-a-folder) or [on the web](#work-on-the-web).
+- **Team:** the main agent and your other agents work on your ideas. Here you also choose who leads.
 - **Usage:** how many tokens and how much of your plan you used. See [AI usage](#ai-usage).
-- **Settings:** the engines, the models, your own agents, the limits and the colour. Mica is ice blue. Under **Colour** you can change it to gold, lilac or green.
+- **Settings:** the engines, the models, your own agents, your skills, the limits and the colour. Mica is ice blue. Under **Colour** you can change it to gold, lilac or green.
 
-Each part remembers what you had open.
+Each part remembers what you had open. When you turn on the office, you see it in **Session** and **Team**.
 
 ## Chat with a model
 
-Open **Chat**, choose a model next to **Send**, and ask. The model answers you directly. There is no team, no plan and nothing to approve.
+Mica opens in **Chat**. Choose a model next to **Send**, and ask. The model answers you directly. There is no team, no plan and nothing to approve.
 
 - **Every model that is ready is in the list:** from the cloud, through your plan, or on this computer.
 - **Enter sends.** Shift + Enter makes a new line.
@@ -49,13 +51,88 @@ Open **Chat**, choose a model next to **Send**, and ask. The model answers you d
 - **You can write your next message during an answer,** and send it when the answer is there. **Stop** ends the answer and keeps what was written.
 - **Write back to go on.** The model sees what you both said before. In a very long conversation, it sees only the newest part.
 - **You can change the model** between two messages. The next one reads the same conversation.
-- **It only answers.** It can't open websites or change your files. For that, go to **Harness**.
+- **It only answers.** It can't open websites or change your files. For that, use a **Session** or the **Team**.
+- **Type `/` to use a [skill](#skills).**
 
 Your chats are saved like your ideas. They count for the spending limits and for your plan in the same way.
 
 **The list of chats** has the last one you wrote in on top. The search box looks in the names and in the text. The three dots next to a chat rename it or delete it. A deleted chat is gone for good: its text is removed from the saved file. Its tokens and its cost still count.
 
 **Make this an idea,** at the top right of a chat, hands the chat to your team. The form for a new idea opens with the chat in it. Choose the project, add words or files if you want, and press **Send**. The business analyst reads the whole chat and its files, and writes the requirements for you to approve. What the model said in the chat counts only where you agreed to it. The idea keeps its own copy, also when you delete the chat.
+
+## Skills
+
+A skill says once how you want a kind of work done, such as "Customer letters" or "Meeting notes". After that, every agent can work that way.
+
+**Make one:** open **Settings**, then **Skills**, and press **New skill**. Fill in a name, when it should be used, and how the work is done. Press **Save**. It works from your next message.
+
+**Add a ready-made one:** press **Add a ready-made skill** and choose its folder. Mica copies it. A folder with several skills works too. A ready-made skill is a folder with a `SKILL.md` file, the open format from [agentskills.io](https://agentskills.io) that Claude Code and Codex use too. Read it before you use it: an agent follows what it says.
+
+**Use one:**
+
+- **In a chat or a session,** type `/` or press **Skills**, and pick one. It counts for the whole chat or session.
+- **By itself:** in a session and in the team, an agent opens a skill when it fits the task. The conversation shows which one. In the team, the writers and your own agents do this.
+- **From a work folder:** a session also finds the skills in `.claude/skills` and `.agents/skills` of its folder. When yours has the same name, yours counts.
+
+**A skill never gives permission.** Agents still ask before they change a file, run a command or open a new website, whatever the skill says. In a folder session, an agent can ask to run a program that came with a skill. Read that command well.
+
+## Connect your apps
+
+Agents can use other apps, such as your calendar, your notes or a database. Mica does this with MCP, the open standard that Claude Code uses too. A setup made for Claude Code works here.
+
+**Connect one:** open **Settings**, then **Apps**. Paste what the website of the app gives you: its address, its setup, or a line that starts with `claude mcp add`. Press **Next**, read what Mica found, and press **Connect**. To try it without an account, paste `https://learn.microsoft.com/api/mcp`. That is the help of Microsoft.
+
+**Use it:** ask for something that needs the app, in a chat or a session. The agent shows you the exact words that it wants to send. You can allow it once, allow this tool for the whole chat or session, or say no with a reason.
+
+**Choose what each tool may do,** under the name of the app:
+
+| Choice | What happens |
+|---|---|
+| Ask | The agent asks you each time. Every new tool starts here |
+| Don't ask | The agent uses it by itself, also in the team. You can't choose this for a tool that says it deletes or overwrites |
+| Off | Agents don't know the tool |
+
+- **In the team,** the writers and your own agents use only the tools that you set to "Don't ask".
+- **From a work folder:** when a folder has an `.mcp.json` file, the form for a new session tells you. Nothing starts until you press **Connect**, and only sessions in that folder can use the app.
+- **Keys go in the `.env` file,** by name. When the setup has a key in it, Mica puts a name in its place and tells you which line to add to `.env`. An app never gets your keys for the model providers.
+- **When an app changes a tool,** Mica closes that tool until you have looked at it.
+
+**An app with a sign-in** shows a **Sign in** button. Your own browser opens the page of the app, and you sign in there. Mica never sees your password. Notion (`https://mcp.notion.com/mcp`) and Linear (`https://mcp.linear.app/mcp`) are made for this. Mica keeps the sign-in on this computer, locked with the encryption of Windows, and renews it by itself. **Sign out** deletes it.
+
+**Gmail, Google Calendar and Google Drive** need one more step, because Google wants to know Mica first:
+
+1. Open Google's guide for [Gmail](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server), [Calendar](https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server) or [Drive](https://developers.google.com/workspace/drive/api/guides/configure-mcp-server). Use the quick setup for personal use, and choose the type **Desktop app**. Google gives you a client ID and a client secret.
+2. In Mica, connect the address of the app and name it `gmail`, `calendar` or `drive`: `https://gmailmcp.googleapis.com/mcp/v1`, `https://calendarmcp.googleapis.com/mcp/v1` or `https://drivemcp.googleapis.com/mcp/v1`.
+3. Put the client secret in the `.env` file. Its name is the name of the app and `_CLIENT_SECRET`, such as `GMAIL_CLIENT_SECRET`. Then close Mica and open it again.
+4. Press **Sign in** and fill in the client ID. Look at the list of rights, and take out what agents must not do. Google's guide names the few that you need. For Gmail, `gmail.readonly` is enough to read.
+
+While your project at Google has the status "Testing", Google ends each sign-in after 7 days. Then you press **Sign in** again.
+
+**Connect only apps that you trust.** An app that runs as a program on your computer can do everything that you can do there. Mica shows you the exact command before the first start.
+
+## Use Mica in a terminal
+
+Keep Mica open, and type these in a terminal in the folder of Mica:
+
+| Command | What it does |
+|---|---|
+| `.\bin\mica models` | Shows the models you can use, and which ones are in memory |
+| `.\bin\mica start granite` | Loads a model on this computer |
+| `.\bin\mica stop granite` | Stops it and gives the memory back |
+| `.\bin\mica chat granite` | Chats with a model. Ctrl+C stops an answer, and leaves the chat when nothing is running |
+| `.\bin\mica ask granite "Your question"` | Prints one answer and nothing else, so a script can use it |
+| `.\bin\mica mcp list` | Shows your apps and how they are |
+| `.\bin\mica mcp add` | Connects an app, with the same words as `claude mcp add` |
+| `.\bin\mica mcp get notes` | Shows one app and its tools. `mcp remove notes` takes it away |
+| `.\bin\mica mcp login notion` | Gives you the address of the sign-in page and waits for you. `mcp logout notion` signs out |
+
+- **Type the name of a model or a part of it.** When it fits more than one, Mica shows them and asks you to choose.
+- **Only models on this computer need `start`.** A chat starts them by itself too. They stop after a few minutes without work.
+- **`stop` does not break running work.** It refuses while an agent uses the engine.
+- **An engine that you opened yourself,** such as LM Studio, is closed in its own window. In Ollama, Mica can load and unload the model.
+- **These chats are normal chats.** You find them in Mica under **Chat**, and they count for the limits and for AI usage.
+
+**To type only `mica` in every folder,** add the folder `bin` to your PATH: open the Start menu, type "environment variables", open **Edit environment variables for your account**, choose **Path**, then **Edit** and **New**, and paste the full path of `bin`. Open a new terminal after that. If you installed Mica with the setup file, it is `%LOCALAPPDATA%\Programs\Mica\bin`.
 
 ## Attach files
 
@@ -142,11 +219,11 @@ Mica downloads an engine only when you say yes, and only on Windows. It checks e
 
 ## Choose who leads
 
-The lead is the orchestrator: it plans the work and hands it out. Choose its model at the left side of the main screen, under **Team**. The list has every model that is ready, from Claude, OpenAI, this computer or another provider. Your choice is saved at once and starts with the next task. The other agents keep their models.
+The lead is the orchestrator: it plans the work and hands it out. Open **Team** and choose its model at the left side, under **Main agent (orchestrator)**. The list has every model that is ready, from Claude, OpenAI, this computer or another provider. Your choice is saved at once and starts with the next task. The other agents keep their models.
 
 ## Work in a folder
 
-In **Harness**, press **New idea** and choose **One agent in a folder**. Press **Choose folder**, or paste the path of a folder, and say what you want, for example "Make every price 10 percent higher". There are no requirements and no plan. The lead does the work, with the model that you chose for it.
+Open **Session** and keep **In a folder**. Press **Choose folder**, or paste the path of a folder. Choose a model next to **Send**, and say what you want, for example "Make every price 10 percent higher". There are no requirements and no plan. One agent does the work, with the model that you chose here. You can change the model between two messages. The lead of your team stays as it is.
 
 - **It does this alone:** see, read and search the files in that folder: text, Word (`.docx`), Excel (`.xlsx`) and PDF. It can't change Word, Excel and PDF files.
 - **It asks you first:** each change of a file and each command. You see the exact lines or the exact command. You can say no and write what to do instead. **Allow all file changes here** stops the questions about files for this piece of work. Commands always ask.
@@ -162,7 +239,7 @@ Read each command before you allow it. It runs without a sandbox, so it can do e
 
 ## Work on the web
 
-In **Harness**, press **New idea**, choose **One agent on the web** and say what you want, for example "Find out when this shop is open on Sunday". The lead does it in a browser window of its own, with the model that you chose for it. It needs Chrome or Microsoft Edge, and NOCA. **Settings**, then **Web**, shows if NOCA is ready.
+Open **Session**, choose **On the web** and a model, and say what you want, for example "Find out when this shop is open on Sunday". One agent does it in a browser window of its own. It needs Chrome or Microsoft Edge, and NOCA. **Settings**, then **Web**, shows if NOCA is ready.
 
 - **It does this alone:** read the pages of a website that you allowed, scroll, and open its links.
 - **It asks you first:** each new website, each button, and all texts of a form before it types them. You see the exact address and the exact words. There is no "always allow" for buttons and forms.
@@ -238,11 +315,12 @@ Models count text in tokens. One token is about three quarters of a word. Work t
 
 Press **Usage** at the left to open the page. The line at the bottom shows the tokens of today, and a click on it opens the same page.
 
-- **Choose the time:** today, 7 days, 30 days or all. Work from before this page existed is counted too, but for Claude Code those older numbers are too low.
+- **See how much of your plan is used.** The boxes at the top show each limit of Claude Code and Codex, how much is used and when it starts again. Codex is asked when you open the page, at most once a minute, and this uses no tokens. Claude Code says it only together with an answer, and often without the percent.
+- **Choose the time:** today, 7 days, 30 days or all. The boxes and the graph below it follow your choice. Work from before this page existed is counted too, but for Claude Code those older numbers are too low.
+- **Look at the bar graph.** Each bar is one day, split into written, read, and read from cache. Point at a day, or use the arrow keys, to see its numbers. Today alone has no graph, and **All** shows at most the last 30 days in it.
 - **Read the summary.** It says in a few sentences who used the most and how it compares with the time before. Mica makes it from the numbers, without a model. **Copy summary** copies it with the lists.
-- **See where the tokens went:** by model, by agent, or by idea or chat.
-- **See how much of your plan is used.** For Claude Code and Codex, **Your plans** shows each limit, how much is used and when it starts again. Codex is asked when you open the page, at most once a minute, and this uses no tokens. Claude Code says it only together with an answer, and often without the percent.
-- **"Read again from cache"** is text that the model already knew from an earlier step. It is much cheaper than new text.
+- **See where the tokens went:** by model, by agent, or by idea, session or chat.
+- **"Read from cache"** is text that the model already knew from an earlier step. It is much cheaper than new text.
 - **Answers that failed or were stopped** have no number, because the provider sends none. The page says how many there were.
 
 The fake model uses no tokens, so with only that model all numbers stay 0. There is no limit on tokens. The spending limits above are in dollars.
@@ -253,7 +331,7 @@ Set these in `.env`, or as environment variables, before you start the app.
 
 | Name | What it does | Without it |
 |---|---|---|
-| `PORT` | The port of the app | `4700` |
+| `PORT` | The port of the app. The terminal commands need the same one | `4700` |
 | `MICA_DATA_DIR` | The folder for saved work | `data` |
 | `MICA_NO_DOWNLOADS` | Any text here stops the download of NOCA at the start. You can still press Download in Settings | Mica downloads it once |
 | `FAKE_MODEL_SCENARIO` | Makes the fake model fail on purpose. The names are in `src/server/providers/fake/fake.ts` | `normal` |
@@ -270,11 +348,14 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `src/server/engines/` | One folder for each engine on this computer: its code, `engine.json` with what it needs, and `install.json` with what Mica downloads for it. `more-models.json` lists the models that you can add. `limits.json` holds what we ask of them all |
 | `src/server/harnesses/` | One folder for each harness that Mica can work through: its code, `harness.json` with its facts, and `models.json` |
 | `src/server/folderWork/`, `src/server/webWork/` | The two ways to work with one agent: in a folder, and on the web. `soloWork/` has what both use |
+| `src/server/skills/` | Reads, saves and copies the skills, and the tool that opens one |
+| `src/server/apps/` | Connects other apps, and the tools that use them. `mcp/` speaks the standard, `signIn/` signs in |
 | `src/shared/` | The events, and the view that the server and the screen both build from them |
 | `src/web/` | The screen: the conversation, the settings, the office and the microphone |
+| `src/terminal/`, `bin/` | The commands for the terminal, and the small file that starts them |
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
 | `desktop/setup/` | The setup program that installs, updates and removes Mica, and the script that packs it into `dist/` |
-| `data/` | Your saved work and settings, the engines that Mica installed, and NOCA. It stays on this computer and out of git |
+| `data/` | Your saved work and settings, your skills in `data/skills/`, your apps in `data/apps.json`, your sign-ins to them in `data/app-sign-ins.locked`, the engines that Mica installed, and NOCA. It stays on this computer and out of git |
 | `src/web/logos/` | The logos that may be public, from `THIRD_PARTY_NOTICES.md`. You can put more in `data/logos/`, only for this computer: an SVG or PNG file with the id of the engine, harness or provider as its name, such as `claude.svg`, or the name of a model family, such as `qwen.svg`. Then start Mica again |
 
 ## Open source

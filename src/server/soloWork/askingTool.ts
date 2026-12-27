@@ -77,5 +77,5 @@ function isSameAction(askedAction: AskedAction | null, action: AskedAction): boo
 function describeRefusal(comment: string): string {
   return comment === ''
     ? 'Not done. The owner said no, without a reason. Find another way, or ask them what they want.'
-    : `Not done. The owner said no: ${comment}`;
+    : `Not done. The owner said no before it started. This is their reason, in their words: ${comment}`;
 }

@@ -1,8 +1,8 @@
 import type { HarnessInfo, HarnessState } from '../../shared/harnesses.ts';
 import type { ModelEntry } from '../../shared/models.ts';
+import { findProgram, type Program } from '../findProgram.ts';
 import type { LogoShelf } from '../logoShelf.ts';
 import type { Harness, ModelList, OfferedModel, SignIn } from './harness.ts';
-import { findProgram, type Program } from './shared/findProgram.ts';
 import { runProgram } from './shared/runProgram.ts';
 
 const CHECK_TIME_LIMIT_MS = 8000;

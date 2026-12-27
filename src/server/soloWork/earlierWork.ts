@@ -5,6 +5,7 @@ import { describeUndo } from '../folderWork/undoChange.ts';
 
 const MAX_EARLIER_CHARACTERS = 40_000;
 const MAX_OUTPUT_CHARACTERS = 1500;
+const MAX_APP_OUTPUT_CHARACTERS = 4000;
 
 export function describeEarlierWork(
   conversation: ConversationItem[],
@@ -28,6 +29,10 @@ function describeStep(item: ConversationItem): string | null {
       return `You said: ${item.text}`;
     case 'answerCutOff':
       return `You started to say this, but it was cut off: ${item.text}`;
+    case 'skillOpened':
+      return item.openedBy === 'agent' && item.fileName === null
+        ? `You worked with the skill ${item.name}. Open it again when you go on with that work.`
+        : null;
     case 'folderLooked':
       return describeLook(item);
     case 'fileChanged':
@@ -40,6 +45,14 @@ function describeStep(item: ConversationItem): string | null {
       const end = item.problem ?? `It ended with exit code ${item.exitCode}.`;
       const output = item.output.slice(-MAX_OUTPUT_CHARACTERS);
       return output === '' ? end : `${end} The end of its output:\n${output}`;
+    }
+    case 'appUsed': {
+      const { appName, title, input, output, problem } = item;
+      const shownInput = input.slice(0, MAX_OUTPUT_CHARACTERS);
+      const use = `You used "${title}" of ${appName} with ${shownInput}. ${problem ?? ''}`.trimEnd();
+      return output === ''
+        ? use
+        : `${use} The start of what the app answered:\n${output.slice(0, MAX_APP_OUTPUT_CHARACTERS)}`;
     }
     case 'webPageRead':
       return `You read the page "${item.title}" at ${item.address}.`;

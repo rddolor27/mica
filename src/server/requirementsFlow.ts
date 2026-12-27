@@ -11,12 +11,14 @@ import type { AttachedFile } from '../shared/attachedFiles.ts';
 import type {
   Answer,
   ApprovalSubject,
+  EventDataByType,
   HarnessEvent,
   RoleId,
   RunEndReason,
   SourceChat,
   TaskDocument,
   TaskDoer,
+  TaskKind,
 } from '../shared/events.ts';
 import {
   addUpDaySpending,
@@ -33,6 +35,7 @@ import {
 import { findFileChange, findUndoProblem } from '../shared/fileUndo.ts';
 import { CHAT_PROJECT, MAX_PROJECT_NAME_LENGTH, WEB_PROJECT } from '../shared/projects.ts';
 import type { SpendingLimits } from '../shared/settings.ts';
+import { readChosenSkillName } from '../shared/skills.ts';
 import {
   countAgentsNeeded,
   findUndecidedTask,
@@ -49,6 +52,8 @@ import {
   type RunProblem,
   type RunRecord,
 } from './agentLoop.ts';
+import type { AppKeeper, UsableTool } from './apps/appKeeper.ts';
+import { createAppTools } from './apps/appTools.ts';
 import { findLimitProblem } from './cost.ts';
 import { MAX_DOCUMENT_CHARACTERS } from './documentTool.ts';
 import { copyChat } from './chatCopy.ts';
@@ -61,12 +66,15 @@ import { findWorkFolder, refuse, type Refusal } from './folderWork/workFolder.ts
 import type { LiveAnswers } from './liveAnswers.ts';
 import { doesOneJobAtATime, type ChosenModel, type ModelChooser } from './modelChooser.ts';
 import { buildTaskMessage } from './taskMessage.ts';
+import { tellOwnerInChat } from './soloWork/tellOwner.ts';
 import type { LoadedRole, Team } from './team.ts';
 import type { RunEvent, Tool } from './toolParts.ts';
 import { createTools } from './tools.ts';
 import { canSearchWeb } from './webSearch.ts';
+import type { Skill, SkillShelf } from './skills/skillShelf.ts';
+import { createUseSkill, type RunSkills } from './skills/skillTool.ts';
 import type { WebBrowser } from './webWork/webBrowser.ts';
-import { chooseNextStep, TOOL_NAMES, type RunStep } from './workSteps.ts';
+import { chooseNextStep, knowsApps, TOOL_NAMES, type RunStep } from './workSteps.ts';
 
 const CALL_ENDINGS: HarnessEvent['type'][] = [
   'model.responded',
@@ -76,9 +84,10 @@ const CALL_ENDINGS: HarnessEvent['type'][] = [
   'run.ended',
 ];
 
-const MISSING_CHAT_MODEL_TEXT = 'This model is not in the list anymore. Choose another one.';
+const MISSING_MODEL_TEXT = 'This model is not in the list anymore. Choose another one.';
 const MISSING_CHAT_TEXT = 'This chat is not there anymore.';
 const STILL_ANSWERING_TEXT = 'The model is still answering. Press Stop first.';
+const STILL_WORKING_TEXT = 'The agent is still working. Press Stop first.';
 
 export type CommandResult = { ok: true } | { ok: false; message: string };
 
@@ -97,6 +106,8 @@ export class RequirementsFlow {
   readonly #searchInstructions: string;
   readonly #webWork: WebWork;
   readonly #liveAnswers: LiveAnswers;
+  readonly #skillShelf: SkillShelf;
+  readonly #appKeeper: AppKeeper;
   readonly #goals = new Map<string, GoalView>();
   readonly #stopControls = new Map<string, AbortController>();
 
@@ -109,6 +120,8 @@ export class RequirementsFlow {
     searchInstructions: string,
     webWork: WebWork,
     liveAnswers: LiveAnswers,
+    skillShelf: SkillShelf,
+    appKeeper: AppKeeper,
   ) {
     this.#log = log;
     this.#fileInbox = fileInbox;
@@ -118,6 +131,8 @@ export class RequirementsFlow {
     this.#searchInstructions = searchInstructions;
     this.#webWork = webWork;
     this.#liveAnswers = liveAnswers;
+    this.#skillShelf = skillShelf;
+    this.#appKeeper = appKeeper;
     log.subscribe((event) => {
       this.#goals.set(event.goalId, applyEvent(this.#goals.get(event.goalId), event));
     });
@@ -179,25 +194,35 @@ export class RequirementsFlow {
     return { ok: true, goalId };
   }
 
-  startFolderWork(text: string, typedFolder: string): { ok: true; goalId: string } | Refusal {
+  startFolderWork(
+    text: string,
+    typedFolder: string,
+    modelId: string,
+  ): { ok: true; goalId: string } | Refusal {
     const found = findWorkFolder(typedFolder);
     if (!found.ok) return found;
     const { folder } = found;
     const project = basename(folder).slice(0, MAX_PROJECT_NAME_LENGTH);
-    const goalId = randomUUID();
-    this.#recordOwnerStep(goalId, { type: 'goal.created', data: { text, project, folder } });
-    this.#letTeamWork(goalId);
-    return { ok: true, goalId };
+    return this.#startSession({ text, project, folder, sessionModelId: modelId });
   }
 
-  startWebWork(text: string): { ok: true; goalId: string } | Refusal {
+  startWebWork(text: string, modelId: string): { ok: true; goalId: string } | Refusal {
     const problem = this.#webWork.browser.findStartProblem();
     if (problem !== null) return refuse(problem);
-    const goalId = randomUUID();
-    this.#recordOwnerStep(goalId, {
-      type: 'goal.created',
-      data: { text, project: WEB_PROJECT, isOnWeb: true },
+    return this.#startSession({
+      text,
+      project: WEB_PROJECT,
+      isOnWeb: true,
+      sessionModelId: modelId,
     });
+  }
+
+  #startSession(
+    data: EventDataByType['goal.created'] & { sessionModelId: string },
+  ): { ok: true; goalId: string } | Refusal {
+    if (!this.#modelChooser.hasModel(data.sessionModelId)) return refuse(MISSING_MODEL_TEXT);
+    const goalId = randomUUID();
+    this.#recordOwnerStep(goalId, { type: 'goal.created', data });
     this.#letTeamWork(goalId);
     return { ok: true, goalId };
   }
@@ -207,7 +232,7 @@ export class RequirementsFlow {
     modelId: string,
     fileIds: string[],
   ): { ok: true; goalId: string } | Refusal {
-    if (!this.#modelChooser.hasModel(modelId)) return refuse(MISSING_CHAT_MODEL_TEXT);
+    if (!this.#modelChooser.hasModel(modelId)) return refuse(MISSING_MODEL_TEXT);
     const found = this.#fileInbox.findFiles(fileIds, []);
     if (!found.ok) return found;
     const goalId = randomUUID();
@@ -224,11 +249,14 @@ export class RequirementsFlow {
     return { ok: true, goalId };
   }
 
-  chooseChatModel(goalId: string, modelId: string): CommandResult {
-    const chat = this.#findChat(goalId);
-    if (!chat) return reject(MISSING_CHAT_TEXT);
-    if (chat.stage === 'working') return reject(STILL_ANSWERING_TEXT);
-    if (!this.#modelChooser.hasModel(modelId)) return reject(MISSING_CHAT_MODEL_TEXT);
+  chooseModel(goalId: string, modelId: string): CommandResult {
+    const goal = this.#goals.get(goalId);
+    if (goal?.isDeleted) return reject(MISSING_CHAT_TEXT);
+    if (!goal?.soloWork) return reject('Choose the models of the team in Settings.');
+    if (!isWaitingForMessage(goal)) {
+      return reject(isChat(goal) ? STILL_ANSWERING_TEXT : STILL_WORKING_TEXT);
+    }
+    if (!this.#modelChooser.hasModel(modelId)) return reject(MISSING_MODEL_TEXT);
     this.#recordOwnerStep(goalId, { type: 'chatModel.chosen', data: { modelId } });
     return { ok: true };
   }
@@ -251,7 +279,7 @@ export class RequirementsFlow {
       goalId,
       runId: null,
       roleId: null,
-      data: { chatModelId: soloWork?.chatModelId ?? '', costByDay, tokenEntries },
+      data: { chatModelId: soloWork?.modelId ?? '', costByDay, tokenEntries },
     });
     return { ok: true };
   }
@@ -260,9 +288,7 @@ export class RequirementsFlow {
     const goal = this.#goals.get(goalId);
     if (goal?.isDeleted) return reject(MISSING_CHAT_TEXT);
     if (!goal?.soloWork) return reject('Only an agent that works alone takes messages.');
-    if (goal.stage !== 'answered' && goal.stage !== 'paused') {
-      return reject('The agent is still working. Press Stop first.');
-    }
+    if (!isWaitingForMessage(goal)) return reject(STILL_WORKING_TEXT);
     if (fileIds.length > 0 && !isChat(goal)) return reject('Files can only go into a chat.');
     const found = this.#fileInbox.findFiles(fileIds, goal.files);
     if (!found.ok) return found;
@@ -280,7 +306,7 @@ export class RequirementsFlow {
     callId: string,
     allowed: boolean,
     comment: string,
-    coversFileChanges: boolean,
+    covers: { fileChanges: boolean; appTool: boolean },
   ): CommandResult {
     const goal = this.#goals.get(goalId);
     const openRequest = goal?.soloWork?.openRequest;
@@ -296,7 +322,9 @@ export class RequirementsFlow {
         callId,
         allowed,
         comment: comment.trim(),
-        coversFileChanges: allowed && coversFileChanges && openRequest.action.kind === 'changeFile',
+        coversFileChanges:
+          allowed && covers.fileChanges && openRequest.action.kind === 'changeFile',
+        coversAppTool: allowed && covers.appTool && openRequest.action.kind === 'useApp',
       },
     });
     this.#letTeamWork(goalId);
@@ -576,15 +604,15 @@ export class RequirementsFlow {
           message: `${step.planTaskId} is for ${nameRole(roleId)}, and that agent is not on the team of this project anymore. Create it again in Settings, then press Continue.`,
         };
       }
-      const chatModelId = goal.soloWork?.chatModelId;
-      const chosen = chatModelId
-        ? this.#modelChooser.findModelIfListed(chatModelId)
+      const modelId = goal.soloWork?.modelId;
+      const chosen = modelId
+        ? this.#modelChooser.findModelIfListed(modelId)
         : this.#modelChooser.findRoleModel(role);
       if (!chosen) {
         return {
           reason: 'modelError',
-          message: chatModelId
-            ? MISSING_CHAT_MODEL_TEXT
+          message: modelId
+            ? MISSING_MODEL_TEXT
             : `${role.title} has no model. Choose one in Settings.`,
         };
       }
@@ -621,7 +649,9 @@ export class RequirementsFlow {
       modelId: chosen.model.id,
       openCall: null,
     };
-    const run = this.#createRun(goal, openRun, role, chosen);
+    const skills = this.#findSkills(goal, taskKind);
+    const appTools = this.#findAppTools(goal, taskKind);
+    const run = this.#createRun(goal, openRun, role, chosen, skills, appTools);
     const folder = goal.soloWork?.folder;
     const folderNotes = folder ? readFolderNotes(folder) : null;
     this.#log.append({
@@ -634,10 +664,12 @@ export class RequirementsFlow {
         taskMessage: buildTaskMessage(
           goal,
           taskKind,
-          role.maxTurns,
+          run.role.maxTurns,
           this.#team.listRoles(goal.project),
           openRun.planTaskId,
           folderNotes,
+          skills,
+          appTools,
         ),
         toolNames: run.tools.map(({ name }) => name),
         modelId: chosen.model.id,
@@ -657,7 +689,38 @@ export class RequirementsFlow {
         data: { path, isCut, problem },
       });
     }
+    const newNames = listChosenSkillNames(goal.soloWork?.unansweredWords ?? []);
+    for (const { name } of skills.chosen.filter((skill) => newNames.includes(skill.name))) {
+      this.#log.append({
+        type: 'skill.opened',
+        goalId: goal.id,
+        runId,
+        roleId: role.id,
+        data: { name, openedBy: 'owner', fileName: null },
+      });
+    }
     return run;
+  }
+
+  #findSkills({ soloWork, conversation }: GoalView, taskKind: TaskKind): RunSkills {
+    const canOpenSkills = TOOL_NAMES[taskKind].includes('use_skill');
+    if (!soloWork && !canOpenSkills) return { chosen: [], offered: [] };
+    const ownerTexts = conversation.flatMap((item) => (item.kind === 'ownerText' ? item.text : []));
+    const chosenNames = soloWork ? listChosenSkillNames(ownerTexts) : [];
+    const skills = this.#skillShelf.listSkills(soloWork?.folder ?? null);
+    const isChosen = ({ name }: Skill) => chosenNames.includes(name);
+    return {
+      chosen: skills.filter(isChosen),
+      offered: canOpenSkills
+        ? skills.filter((skill) => !isChosen(skill) && !skill.startsOnlyByOwner)
+        : [],
+    };
+  }
+
+  #findAppTools({ soloWork }: GoalView, taskKind: TaskKind): UsableTool[] {
+    return knowsApps(taskKind)
+      ? this.#appKeeper.listUsableTools(soloWork?.folder ?? null, soloWork !== null)
+      : [];
   }
 
   #findRole({ soloWork, project }: GoalView, roleId: RoleId): LoadedRole | null {
@@ -670,7 +733,14 @@ export class RequirementsFlow {
     const goal = this.#readGoal(goalId);
     const role = this.#findRole(goal, openRun.roleId);
     if (!role) throw new Error(`The team has no ${openRun.roleId}`);
-    return this.#createRun(goal, openRun, role, this.#modelChooser.findModel(openRun.modelId));
+    return this.#createRun(
+      goal,
+      openRun,
+      role,
+      this.#modelChooser.findModel(openRun.modelId),
+      this.#findSkills(goal, openRun.taskKind),
+      this.#findAppTools(goal, openRun.taskKind),
+    );
   }
 
   #createRun(
@@ -678,21 +748,27 @@ export class RequirementsFlow {
     openRun: OpenRun,
     role: LoadedRole,
     chosen: ChosenModel,
+    skills: RunSkills,
+    appTools: UsableTool[],
   ): AgentRun {
+    const usableSkills = [...skills.chosen, ...skills.offered];
     const toolNames = TOOL_NAMES[openRun.taskKind];
     const canSearch = role.maxWebSearches > 0 && canSearchWeb(chosen);
     const isInChat = openRun.taskKind === 'answerInChat';
+    const hasApps = appTools.length > 0;
     return {
       ...this.#createRunRecord(goalId, openRun),
-      ...(isInChat && { agentName: chosen.model.label }),
+      ...(soloWork && { agentName: chosen.model.label }),
       ...chosen,
-      role,
-      tools: createTools(
-        this.#team.listAuthors(project),
-        soloWork ? this.#createSoloTools(soloWork) : [],
-      ).filter(
-        ({ name }) => toolNames.includes(name) && (name !== 'search_web' || canSearch),
-      ),
+      role: hasApps ? { ...role, maxTurns: role.maxTurnsWithApps ?? role.maxTurns } : role,
+      tools: createTools(this.#team.listAuthors(project), [
+        ...(usableSkills.length > 0
+          ? [createUseSkill(usableSkills, openRun.taskKind === 'workInFolder')]
+          : []),
+        ...(hasApps ? createAppTools(this.#appKeeper, soloWork !== null) : []),
+        ...(isInChat && hasApps ? [tellOwnerInChat] : []),
+        ...(soloWork ? this.#createSoloTools(soloWork) : []),
+      ]).filter(({ name }) => toolNames.includes(name) && (name !== 'search_web' || canSearch)),
       searchInstructions: this.#searchInstructions,
       planTaskId: openRun.planTaskId,
       acceptsPlainAnswer: soloWork !== null,
@@ -787,6 +863,10 @@ export class RequirementsFlow {
   }
 }
 
+function listChosenSkillNames(ownerTexts: string[]): string[] {
+  return ownerTexts.flatMap((text) => readChosenSkillName(text) ?? []);
+}
+
 function copyFile({ name, text }: FileText): WaitingFile {
   return { id: randomUUID(), name, text, characterCount: text.length };
 }
@@ -797,6 +877,10 @@ function listNames(files: WaitingFile[]): AttachedFile[] {
 
 function describeAppError(error: unknown): string {
   return `The app had an error: ${error instanceof Error ? error.message : String(error)}`;
+}
+
+function isWaitingForMessage({ stage }: GoalView): boolean {
+  return stage === 'answered' || stage === 'paused';
 }
 
 function reject(message: string): CommandResult {

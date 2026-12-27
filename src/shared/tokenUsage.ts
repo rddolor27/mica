@@ -1,6 +1,6 @@
 import type { AgentId } from './agents.ts';
 import type { Usage } from './events.ts';
-import { type GoalView, isChat } from './goalView.ts';
+import { findWorkSection, type GoalView, type WorkSection } from './goalView.ts';
 
 export type TokenCount = Usage & { answerCount: number; uncountedCount: number; costUsd: number };
 
@@ -10,7 +10,7 @@ export type TokenRecord = TokenEntry & {
   goalId: string;
   goalTitle: string;
   project: string;
-  isChat: boolean;
+  section: WorkSection;
   isDeleted: boolean;
 };
 
@@ -50,7 +50,7 @@ export function listTokenRecords(goals: GoalView[]): TokenRecord[] {
       goalId: goal.id,
       goalTitle: goal.title,
       project: goal.project,
-      isChat: isChat(goal),
+      section: findWorkSection(goal),
       isDeleted: goal.isDeleted,
     })),
   );

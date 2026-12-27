@@ -1,30 +1,28 @@
-.way-choice {
+.place-choice {
   margin-top: 26px;
   text-align: center;
 }
 
-.way-choice .choices {
+.place-choice .choices {
   justify-content: center;
   margin-block: 0 14px;
 }
 
-.way-choice .quiet {
+.place-choice .quiet {
   font-size: 1.0714rem;
 }
 
-form:has(.way-choice input[value='team']:checked) :is(.folder-way, .web-way),
-form:has(.way-choice input[value='folder']:checked) .web-way,
-form:has(.way-choice input[value='web']:checked) .folder-way,
-form:has(.way-choice input:not([value='team']):checked)
-  :is(.team-way, .project-fields, .attach-button, .file-list) {
+form:has(.place-choice input[value='folder']:checked) .web-place,
+form:has(.place-choice input[value='web']:checked) .folder-place {
   display: none;
 }
 
 .composer > .folder-field {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  grid-area: tools / 3 / send / 5;
-  margin: 0 8px 8px 4px;
+  grid-area: files / 1 / tools / -1;
+  margin: 0 8px 8px 12px;
 }
 
 .folder-field .button {
@@ -39,22 +37,6 @@ form:has(.way-choice input:not([value='team']):checked)
   border-color: transparent;
   background: var(--hover);
   font: 400 0.8571rem/1.5 var(--mono);
-}
-
-@container action-form (max-width: 560px) {
-  form:has(.way-choice input[value='folder']:checked) .composer > .folder-field {
-    grid-column: 1 / -1;
-    margin-inline: 8px;
-  }
-
-  form:has(.way-choice input[value='folder']:checked) .composer > .button,
-  form:has(.way-choice input[value='folder']:checked) .microphone > .button {
-    grid-row: send;
-  }
-
-  form:has(.way-choice input[value='folder']:checked) .microphone-button {
-    justify-self: start;
-  }
 }
 
 .code-box {

@@ -14,11 +14,9 @@ import type { EngineKeeper } from '../install/engineKeeper.ts';
 import { EngineWaker } from '../install/engineWaker.ts';
 import { describeKeyDemand } from '../shared/localFailures.ts';
 import { findUnusableReason, labelModel, shortenModelName } from '../shared/servedModels.ts';
-import { askForModels, type EngineAnswer } from './askForModels.ts';
+import { askForModels, CHECK_TIME_LIMIT_MS, type EngineAnswer } from './askForModels.ts';
 import { describeComputer, readComputer, type Computer } from './computer.ts';
 import { findMetNeed, isForSpecialHardware } from './hardwareMatch.ts';
-
-const CHECK_TIME_LIMIT_MS = 1500;
 
 type Reading = { state: EngineState; stateText: string; usableModels: ServedModel[] };
 

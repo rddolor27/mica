@@ -1,6 +1,7 @@
 import type { Engine, ServedModel } from '../engine.ts';
 import { getLocally } from '../shared/localHttp.ts';
 
+export const CHECK_TIME_LIMIT_MS = 1500;
 export const REQUEST_TIME_LIMIT_MS = 30_000;
 
 export type EngineAnswer =

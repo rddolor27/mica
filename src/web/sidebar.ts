@@ -6,18 +6,22 @@ import { createElement, findElement } from './dom.ts';
 import { describeStage, findActivityUrgency, findUrgency } from './stages.ts';
 
 const closedProjects = new Set<string>();
-let shownListKey = '';
+const shownListKeys = new Map<string, string>();
 
-export function showGoalList(projects: Project[], selectedId: string | null): void {
+export function showGoalList(
+  listId: 'goal-list' | 'session-list',
+  projects: Project[],
+  selectedId: string | null,
+): void {
   const key = JSON.stringify([
     selectedId,
     ...projects.flatMap(({ goalsOldestFirst }) =>
       goalsOldestFirst.map((goal) => [goal.id, goal.title, describeStage(goal)]),
     ),
   ]);
-  if (key === shownListKey) return;
-  shownListKey = key;
-  findElement('goal-list').replaceChildren(
+  if (key === shownListKeys.get(listId)) return;
+  shownListKeys.set(listId, key);
+  findElement(listId).replaceChildren(
     ...projects.toReversed().map((project) =>
       createElement('li', {}, createProjectFolder(project, selectedId)),
     ),

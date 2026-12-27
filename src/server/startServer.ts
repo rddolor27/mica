@@ -1,10 +1,18 @@
 import { once } from 'node:events';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import packageFile from '../../package.json' with { type: 'json' };
 import type { TeamInfo, TeamMember } from '../shared/teamInfo.ts';
+import { AppConnections } from './apps/appConnections.ts';
+import { AppKeeper } from './apps/appKeeper.ts';
+import { AppShelf } from './apps/appShelf.ts';
+import { AppSignIns } from './apps/signIn/appSignIns.ts';
+import { SIGN_IN_RETURN_PATH } from './apps/signIn/signInPage.ts';
+import { SignInVault } from './apps/signIn/signInVault.ts';
 import { EngineDetector } from './engines/detection/engineDetector.ts';
 import { loadEngineCatalogue } from './engines/engineCatalogue.ts';
 import { EngineKeeper } from './engines/install/engineKeeper.ts';
+import { LocalModels } from './engines/localModels.ts';
 import { describeLogProblem, EventLog } from './eventLog.ts';
 import { FileInbox } from './fileInbox.ts';
 import { FolderPicker } from './folderWork/folderPicker.ts';
@@ -15,10 +23,12 @@ import { LiveAnswers } from './liveAnswers.ts';
 import { LogoShelf } from './logoShelf.ts';
 import { loadModelCatalogue } from './modelCatalogue.ts';
 import { ModelChooser } from './modelChooser.ts';
+import { findPort } from './port.ts';
 import { createProviders } from './providers/index.ts';
 import { RequirementsFlow } from './requirementsFlow.ts';
 import { SettingsStore } from './settings.ts';
 import { SettingsEditor } from './settingsEditor.ts';
+import { SkillShelf } from './skills/skillShelf.ts';
 import {
   describeTeamProblem,
   loadSearchInstructions,
@@ -31,6 +41,7 @@ import { NocaKit } from './webWork/noca/nocaKit.ts';
 import { WebBrowser } from './webWork/webBrowser.ts';
 import { createWebTools } from './webWork/webTools.ts';
 
+const APP_NAME = 'Mica';
 const projectFolder = resolve(import.meta.dirname, '../..');
 
 export type RunningServer = {
@@ -41,7 +52,7 @@ export type RunningServer = {
 export async function startServer(): Promise<RunningServer> {
   const dataFolder = resolve(process.env.MICA_DATA_DIR ?? join(projectFolder, 'data'));
   const databasePath = join(dataFolder, 'harness.db');
-  const port = Number(process.env.PORT ?? 4700);
+  const port = findPort();
   const explainSavedWork = (error: unknown) => describeLogProblem(databasePath, error);
   startOrExplain(
     () => mkdirSync(dataFolder, { recursive: true }),
@@ -59,16 +70,17 @@ export async function startServer(): Promise<RunningServer> {
   const harnesses = loadHarnesses();
   const harnessDetector = new HarnessDetector(harnesses, logoShelf);
   const planLimitBook = new PlanLimitBook(harnesses, harnessDetector);
+  const providers = createProviders(
+    process.env.FAKE_MODEL_SCENARIO ?? 'normal',
+    engineCatalogue,
+    engineDetector,
+    harnesses,
+    harnessDetector,
+    planLimitBook,
+  );
   const modelChooser = new ModelChooser(
     loadModelCatalogue(),
-    createProviders(
-      process.env.FAKE_MODEL_SCENARIO ?? 'normal',
-      engineCatalogue,
-      engineDetector,
-      harnesses,
-      harnessDetector,
-      planLimitBook,
-    ),
+    providers,
     [engineDetector, harnessDetector],
     settings,
   );
@@ -86,6 +98,22 @@ export async function startServer(): Promise<RunningServer> {
   const webBrowser = new WebBrowser(webKit, join(dataFolder, 'web-sessions'));
   const liveAnswers = new LiveAnswers();
   const fileInbox = new FileInbox();
+  const skillShelf = new SkillShelf(join(dataFolder, 'skills'));
+  const appSignIns = new AppSignIns(
+    new SignInVault(join(dataFolder, 'app-sign-ins.locked')),
+    `http://localhost:${port}${SIGN_IN_RETURN_PATH}`,
+    APP_NAME,
+  );
+  const appKeeper = new AppKeeper(
+    new AppShelf(join(dataFolder, 'apps.json')),
+    new AppConnections(
+      join(dataFolder, 'apps'),
+      [...providers.values()].flatMap(({ keyName }) => keyName ?? []),
+      { name: APP_NAME, version: packageFile.version },
+      appSignIns,
+    ),
+    appSignIns,
+  );
   const flow = new RequirementsFlow(
     log,
     fileInbox,
@@ -95,6 +123,8 @@ export async function startServer(): Promise<RunningServer> {
     searchInstructions,
     { browser: webBrowser, tools: createWebTools(webBrowser, port) },
     liveAnswers,
+    skillShelf,
+    appKeeper,
   );
   log.subscribe((event) => webBrowser.followWork(event));
   log.subscribe((event) => liveAnswers.followWork(event));
@@ -109,6 +139,7 @@ export async function startServer(): Promise<RunningServer> {
     flow,
     modelChooser,
     engineDetector,
+    localModels: new LocalModels(engineCatalogue, engineDetector, modelChooser),
     planLimitBook,
     logoShelf,
     settingsEditor: new SettingsEditor(
@@ -119,7 +150,11 @@ export async function startServer(): Promise<RunningServer> {
       team,
       logoShelf,
       webKit,
+      skillShelf,
+      appKeeper,
     ),
+    skillShelf,
+    appKeeper,
     folderPicker: new FolderPicker(),
     webKit,
     readTeamInfo,

@@ -8,13 +8,24 @@ import type {
   EventDataByType,
   HarnessEvent,
 } from '../shared/events.ts';
+import { type AppChange, type AppSetup, MAX_APP_SETUP_LENGTH } from '../shared/apps.ts';
 import { MAX_FILE_BYTES, MAX_FILES_AT_ONCE } from '../shared/attachedFiles.ts';
 import { MAX_PROJECT_NAME_LENGTH, MAX_TITLE_LENGTH } from '../shared/projects.ts';
 import type { EngineAction, ModelAction } from '../shared/engines.ts';
 import type { LiveAnswer } from '../shared/liveAnswer.ts';
 import type { MainColourId } from '../shared/mainColours.ts';
 import type { Settings } from '../shared/settings.ts';
+import {
+  MAX_OWN_SKILLS,
+  MAX_SKILL_DESCRIPTION_LENGTH,
+  MAX_SKILL_INSTRUCTIONS_LENGTH,
+  MAX_SKILL_NAME_LENGTH,
+  type SkillChanges,
+} from '../shared/skills.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
+import type { AppKeeper, SetupSource } from './apps/appKeeper.ts';
+import { appSetupSchema, appSignInSchema } from './apps/appShelf.ts';
+import { SIGN_IN_RETURN_PATH, writeSignInPage } from './apps/signIn/signInPage.ts';
 import {
   colourLogo,
   LOGO_FILE_NAME,
@@ -23,6 +34,7 @@ import {
 } from './colouredFiles.ts';
 import { checkConnection } from './connectionCheck.ts';
 import type { EngineDetector } from './engines/detection/engineDetector.ts';
+import type { LocalModels } from './engines/localModels.ts';
 import { describeSaveProblem, type EventLog } from './eventLog.ts';
 import type { FileInbox } from './fileInbox.ts';
 import type { FolderPicker } from './folderWork/folderPicker.ts';
@@ -36,6 +48,7 @@ import { findSchemaProblem, type JsonSchema, type ObjectSchema } from './schema.
 import { redactSecrets } from './secrets.ts';
 import { settingsSchema } from './settings.ts';
 import type { SettingsEditor } from './settingsEditor.ts';
+import type { SkillShelf } from './skills/skillShelf.ts';
 import type { NocaKit } from './webWork/noca/nocaKit.ts';
 
 const MAX_BODY_BYTES = 500_000;
@@ -94,11 +107,14 @@ export type WebParts = {
   flow: RequirementsFlow;
   modelChooser: ModelChooser;
   engineDetector: EngineDetector;
+  localModels: LocalModels;
   planLimitBook: PlanLimitBook;
   logoShelf: LogoShelf;
   settingsEditor: SettingsEditor;
   folderPicker: FolderPicker;
   webKit: NocaKit;
+  skillShelf: SkillShelf;
+  appKeeper: AppKeeper;
   readTeamInfo(): TeamInfo;
   readMainColourId(): MainColourId;
 };
@@ -149,8 +165,17 @@ export function createWebServer(parts: WebParts): Server {
     if (pathname === '/api/engines') {
       return sendJson(response, 200, await parts.engineDetector.checkEngines());
     }
+    if (pathname === '/api/local-models') {
+      return sendJson(response, 200, await parts.localModels.listStates());
+    }
     if (pathname === '/api/plan-limits') {
       return sendJson(response, 200, await parts.planLimitBook.readLimits());
+    }
+    if (pathname === '/api/apps') return sendJson(response, 200, await parts.appKeeper.readInfo());
+    if (pathname === SIGN_IN_RETURN_PATH) {
+      const { searchParams } = new URL(request.url ?? '/', 'http://localhost');
+      const finished = await parts.appKeeper.finishSignIn(searchParams);
+      return sendPageFile(response, '.html', writeSignInPage(finished));
     }
     if (pathname === '/api/web-kit') return sendJson(response, 200, parts.webKit.readState());
     if (WORD_FILE_PATH.test(pathname)) return sendWordFile(response, pathname);
@@ -262,8 +287,9 @@ const folderWorkSchema: ObjectSchema = {
   properties: {
     text: { ...ownerText, minLength: 1 },
     folder: { type: 'string', maxLength: MAX_PATH_LENGTH },
+    modelId: { type: 'string', minLength: 1 },
   },
-  required: ['text', 'folder'],
+  required: ['text', 'folder', 'modelId'],
   additionalProperties: false,
 };
 
@@ -271,6 +297,86 @@ const folderChoiceSchema: ObjectSchema = {
   type: 'object',
   properties: { startFolder: { type: 'string', maxLength: MAX_PATH_LENGTH } },
   required: ['startFolder'],
+  additionalProperties: false,
+};
+
+const skillName = { type: 'string', minLength: 1, maxLength: MAX_SKILL_NAME_LENGTH } as const;
+
+const skillChangesSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    drafts: {
+      type: 'array',
+      maxItems: MAX_OWN_SKILLS,
+      items: {
+        type: 'object',
+        properties: {
+          oldName: skillName,
+          name: skillName,
+          description: { type: 'string', minLength: 1, maxLength: MAX_SKILL_DESCRIPTION_LENGTH },
+          instructions: { type: 'string', minLength: 1, maxLength: MAX_SKILL_INSTRUCTIONS_LENGTH },
+        },
+        required: ['name', 'description', 'instructions'],
+        additionalProperties: false,
+      },
+    },
+    removedNames: { type: 'array', maxItems: MAX_OWN_SKILLS, items: skillName },
+  },
+  required: ['drafts', 'removedNames'],
+  additionalProperties: false,
+};
+
+const skillFolderSchema: ObjectSchema = {
+  type: 'object',
+  properties: { folder: { type: 'string', maxLength: MAX_PATH_LENGTH } },
+  required: ['folder'],
+  additionalProperties: false,
+};
+
+const appName = { type: 'string', minLength: 1, maxLength: 100 } as const;
+
+const setupSourceSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    text: { type: 'string', maxLength: MAX_APP_SETUP_LENGTH },
+    words: {
+      type: 'array',
+      maxItems: 200,
+      items: { type: 'string', maxLength: MAX_APP_SETUP_LENGTH },
+    },
+    folder: { type: 'string', maxLength: MAX_PATH_LENGTH },
+  },
+  required: [],
+  additionalProperties: false,
+};
+
+const appNameSchema: ObjectSchema = {
+  type: 'object',
+  properties: { name: appName },
+  required: ['name'],
+  additionalProperties: false,
+};
+
+const appChangeSchema: ObjectSchema = {
+  type: 'object',
+  properties: {
+    name: appName,
+    isOn: { type: 'boolean' },
+    toolUses: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', minLength: 1 },
+          use: { type: 'string', enum: ['ask', 'free', 'off'] },
+        },
+        required: ['name', 'use'],
+        additionalProperties: false,
+      },
+    },
+    signIn: appSignInSchema,
+  },
+  required: ['name'],
   additionalProperties: false,
 };
 
@@ -283,8 +389,11 @@ const undoSchema: ObjectSchema = {
 
 const webWorkSchema: ObjectSchema = {
   type: 'object',
-  properties: { text: { ...ownerText, minLength: 1 } },
-  required: ['text'],
+  properties: {
+    text: { ...ownerText, minLength: 1 },
+    modelId: { type: 'string', minLength: 1 },
+  },
+  required: ['text', 'modelId'],
   additionalProperties: false,
 };
 
@@ -302,8 +411,9 @@ const permissionSchema: ObjectSchema = {
     allowed: { type: 'boolean' },
     comment: ownerText,
     coversFileChanges: { type: 'boolean' },
+    coversAppTool: { type: 'boolean' },
   },
-  required: ['callId', 'allowed', 'comment', 'coversFileChanges'],
+  required: ['callId', 'allowed', 'comment', 'coversFileChanges', 'coversAppTool'],
   additionalProperties: false,
 };
 
@@ -442,9 +552,12 @@ function createAppCommands({
   flow,
   modelChooser,
   engineDetector,
+  localModels,
   settingsEditor,
   folderPicker,
   webKit,
+  skillShelf,
+  appKeeper,
 }: WebParts): Map<string, AppCommand> {
   return new Map<string, AppCommand>([
     [
@@ -481,8 +594,12 @@ function createAppCommands({
       {
         schema: folderWorkSchema,
         run(body) {
-          const { text, folder } = body as { text: string; folder: string };
-          const started = flow.startFolderWork(text.trim(), folder);
+          const { text, folder, modelId } = body as {
+            text: string;
+            folder: string;
+            modelId: string;
+          };
+          const started = flow.startFolderWork(text.trim(), folder, modelId);
           return started.ok
             ? { status: 201, body: { goalId: started.goalId } }
             : { status: 400, body: { message: started.message } };
@@ -494,8 +611,8 @@ function createAppCommands({
       {
         schema: webWorkSchema,
         run(body) {
-          const { text } = body as { text: string };
-          const started = flow.startWebWork(text.trim());
+          const { text, modelId } = body as { text: string; modelId: string };
+          const started = flow.startWebWork(text.trim(), modelId);
           return started.ok
             ? { status: 201, body: { goalId: started.goalId } }
             : { status: 409, body: { message: started.message } };
@@ -543,6 +660,106 @@ function createAppCommands({
       },
     ],
     [
+      '/api/skills',
+      {
+        schema: skillChangesSchema,
+        run: (body) => toWebReply(skillShelf.save(body as SkillChanges)),
+      },
+    ],
+    [
+      '/api/skill-choices',
+      {
+        schema: skillFolderSchema,
+        run(body) {
+          const { folder } = body as { folder: string };
+          return { status: 200, body: skillShelf.listChoices(folder) };
+        },
+      },
+    ],
+    [
+      '/api/skill-folder',
+      {
+        schema: skillFolderSchema,
+        async run(body) {
+          const { folder } = body as { folder: string };
+          const added = await skillShelf.addFrom(folder);
+          return added.ok
+            ? {
+                status: 200,
+                body: { addedNames: added.addedNames, problems: added.problems },
+              }
+            : { status: 409, body: { message: added.message } };
+        },
+      },
+    ],
+    [
+      '/api/app-setups',
+      {
+        schema: setupSourceSchema,
+        run: (body) => ({ status: 200, body: appKeeper.findSetups(body as SetupSource) }),
+      },
+    ],
+    [
+      '/api/app-connect',
+      {
+        schema: appSetupSchema,
+        run: async (body) => toWebReply(await appKeeper.connect(body as AppSetup)),
+      },
+    ],
+    [
+      '/api/app-check',
+      {
+        schema: appNameSchema,
+        async run(body) {
+          const { name } = body as { name: string };
+          return toWebReply(await appKeeper.check(name));
+        },
+      },
+    ],
+    [
+      '/api/app-sign-in',
+      {
+        schema: appNameSchema,
+        async run(body) {
+          const { name } = body as { name: string };
+          const started = await appKeeper.startSignIn(name);
+          return started.ok
+            ? { status: 200, body: { pageAddress: started.pageAddress } }
+            : { status: 409, body: { message: started.message } };
+        },
+      },
+    ],
+    [
+      '/api/app-sign-out',
+      {
+        schema: appNameSchema,
+        async run(body) {
+          const { name } = body as { name: string };
+          return toWebReply(await appKeeper.signOut(name));
+        },
+      },
+    ],
+    [
+      '/api/app-change',
+      {
+        schema: appChangeSchema,
+        async run(body) {
+          const { name, ...change } = body as { name: string } & AppChange;
+          return toWebReply(await appKeeper.change(name, change));
+        },
+      },
+    ],
+    [
+      '/api/app-remove',
+      {
+        schema: appNameSchema,
+        async run(body) {
+          const { name } = body as { name: string };
+          return toWebReply(await appKeeper.remove(name));
+        },
+      },
+    ],
+    [
       '/api/settings',
       { schema: settingsSchema, run: (body) => toWebReply(settingsEditor.save(body as Settings)) },
     ],
@@ -577,6 +794,26 @@ function createAppCommands({
             action: ModelAction;
           };
           return toWebReply(await engineDetector.runModelAction(engineId, modelName, action));
+        },
+      },
+    ],
+    [
+      '/api/model-start',
+      {
+        schema: modelChoiceSchema,
+        async run(body) {
+          const { modelId } = body as { modelId: string };
+          return toWebReply(await localModels.start(modelId));
+        },
+      },
+    ],
+    [
+      '/api/model-stop',
+      {
+        schema: modelChoiceSchema,
+        async run(body) {
+          const { modelId } = body as { modelId: string };
+          return toWebReply(await localModels.stop(modelId));
         },
       },
     ],
@@ -628,7 +865,7 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
         schema: modelChoiceSchema,
         run(goalId, body) {
           const { modelId } = body as { modelId: string };
-          return flow.chooseChatModel(goalId, modelId);
+          return flow.chooseModel(goalId, modelId);
         },
       },
     ],
@@ -648,13 +885,17 @@ function createGoalCommands(flow: RequirementsFlow): Map<string, GoalCommand> {
       {
         schema: permissionSchema,
         run(goalId, body) {
-          const { callId, allowed, comment, coversFileChanges } = body as {
+          const { callId, allowed, comment, coversFileChanges, coversAppTool } = body as {
             callId: string;
             allowed: boolean;
             comment: string;
             coversFileChanges: boolean;
+            coversAppTool: boolean;
           };
-          return flow.answerPermission(goalId, callId, allowed, comment, coversFileChanges);
+          return flow.answerPermission(goalId, callId, allowed, comment, {
+            fileChanges: coversFileChanges,
+            appTool: coversAppTool,
+          });
         },
       },
     ],

@@ -5,6 +5,10 @@ import { findResultVersion, isAuthor, isReady, type WorkTask } from '../shared/w
 
 const MAX_TIMES_SENT_BACK = 2;
 
+const APP_TOOL_NAMES = ['read_app_tool', 'use_app_tool'];
+
+const TASKS_BEFORE_THE_WORK: TaskKind[] = ['understand', 'write', 'revise', 'plan'];
+
 export const TOOL_NAMES: Record<TaskKind, string[]> = {
   understand: ['search_web', 'share_understanding', 'save_requirements'],
   write: ['search_web', 'save_requirements'],
@@ -12,29 +16,41 @@ export const TOOL_NAMES: Record<TaskKind, string[]> = {
   revise: ['search_web', 'share_understanding', 'change_requirements'],
   check: ['report_check'],
   plan: ['save_plan'],
-  writeDocument: ['search_web', 'save_document'],
-  fixDocument: ['search_web', 'save_document'],
+  writeDocument: ['use_skill', ...APP_TOOL_NAMES, 'search_web', 'save_document'],
+  fixDocument: ['use_skill', ...APP_TOOL_NAMES, 'search_web', 'save_document'],
   checkDocument: ['report_check'],
   workInFolder: [
+    'use_skill',
     'list_files',
     'read_file',
     'search_files',
     'change_file',
     'write_file',
     'run_command',
+    ...APP_TOOL_NAMES,
     'tell_owner',
   ],
   workOnWeb: [
+    'use_skill',
     'open_page',
     'read_page',
     'scroll_page',
     'go_back',
     'press',
     'fill_in',
+    ...APP_TOOL_NAMES,
     'tell_owner',
   ],
-  answerInChat: [],
+  answerInChat: [...APP_TOOL_NAMES, 'tell_owner'],
 };
+
+export function canUseApps(taskKind: TaskKind): boolean {
+  return TOOL_NAMES[taskKind].includes('use_app_tool');
+}
+
+export function knowsApps(taskKind: TaskKind): boolean {
+  return canUseApps(taskKind) || TASKS_BEFORE_THE_WORK.includes(taskKind);
+}
 
 type PageTaskKind = 'understand' | 'write' | 'fix' | 'revise' | 'check' | 'plan';
 

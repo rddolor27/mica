@@ -13,7 +13,7 @@ The owner sees how many tokens the agents use: today, over time, and by which mo
 | 1 | Track tokens? | Yes | Owner |
 | 2 | Where is it shown? | On a page of its own, "AI usage". "Usage" in the bar at the left opens it, or a click on today's total in the line at the bottom | Owner; the two ways in are assumed |
 | 3 | What can the owner choose there? | The time: today, 7 days, 30 days or all. The list: by model, by agent, or by idea or chat | Assumed |
-| 4 | Which numbers? | All tokens, and how many were read, read again from the cache, and written. Plus the cost and the number of answers | Assumed |
+| 4 | Which numbers? | All tokens, and how many were written, read, and read from the cache. Plus the cost and the number of answers | Assumed |
 | 5 | Does it count work from before? | Yes. Mica already saved these numbers with every answer | Assumed |
 | 6 | What about answers that failed or were stopped? | The provider sends no number for them. The page says how many there were, and doesn't guess | Assumed |
 | 7 | Is there a limit on tokens? | No. The limits in dollars stay as they are | Assumed |
@@ -22,6 +22,9 @@ The owner sees how many tokens the agents use: today, over time, and by which mo
 | 10 | What is the warehouse view? | A "Data center" on the office map. Inside, each model has a row of servers, and each server stands for the same number of tokens | Owner; the form is assumed |
 | 11 | When do its lights blink? | Only while that model is really being called | Assumed |
 | 12 | What do the numbers of Claude Code and Codex include? | Everything the program used for the answer: its own instructions, its steps, and for Claude Code also its helpers, such as a web search. Claude Code's numbers from before 25 December 2026 are too low, because Mica missed those steps | Assumed |
+| 13 | How does the page look? | Like Claude's usage pages: boxes and a bar graph (26 December 2026). Only the layout is borrowed | Owner; the form is assumed |
+| 14 | What is in the boxes? | One box for each limit of a plan, with a bar. One for each main number. One each for the graph, the summary and the list | Assumed |
+| 15 | What does one bar of the graph show? | One day, split into written, read, and read from the cache, in three shades of the main colour | Assumed |
 
 ## Acceptance criteria
 
@@ -38,10 +41,15 @@ The owner sees how many tokens the agents use: today, over time, and by which mo
 - [x] The tokens of today are bright in the data center, and the older ones dim.
 - [x] The names and numbers in the data center are real text, for a screen reader too.
 - [x] After closing and opening Mica, the numbers are the same.
+- [x] The plans, the main numbers, the graph, the summary and the list each stand in a box.
+- [x] For 7 and 30 days, the bars add up to the numbers in the boxes. Pointing at a day shows the parts of that day.
+- [x] The title of the graph says how many days it shows, because "All" has at most 30 bars.
+- [x] The three shades can be told apart in each of the four main colours.
+- [x] The page fits a small window, also with very long names.
 
 ## Out of scope
 
-A limit on tokens, a file to download, and the short messages of the Check button in Settings (they belong to no idea).
+A limit on tokens, a file to download, a graph by hour for today, and the short messages of the Check button in Settings (they belong to no idea).
 
 ## Follow-ups for the owner
 

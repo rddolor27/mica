@@ -8,15 +8,16 @@ export const createGoal = (
   chatId: string | undefined,
 ) => request<{ goalId: string }>('/api/goals', { text, project, fileIds, chatId });
 
-export const startFolderWork = (text: string, folder: string) =>
-  request<{ goalId: string }>('/api/folder-work', { text, folder });
+export const startFolderWork = (text: string, folder: string, modelId: string) =>
+  request<{ goalId: string }>('/api/folder-work', { text, folder, modelId });
 
-export const startWebWork = (text: string) => request<{ goalId: string }>('/api/web-work', { text });
+export const startWebWork = (text: string, modelId: string) =>
+  request<{ goalId: string }>('/api/web-work', { text, modelId });
 
 export const startChat = (text: string, modelId: string, fileIds: string[]) =>
   request<{ goalId: string }>('/api/chats', { text, modelId, fileIds });
 
-export const chooseChatModel = (goalId: string, modelId: string) =>
+export const chooseModel = (goalId: string, modelId: string) =>
   request(`/api/goals/${goalId}/model`, { modelId });
 
 export const renameChat = (goalId: string, title: string) =>
@@ -38,8 +39,15 @@ export const answerPermission = (
   callId: string,
   allowed: boolean,
   comment: string,
-  coversFileChanges: boolean,
-) => request(`/api/goals/${goalId}/permission`, { callId, allowed, comment, coversFileChanges });
+  covers: { fileChanges?: boolean; appTool?: boolean } = {},
+) =>
+  request(`/api/goals/${goalId}/permission`, {
+    callId,
+    allowed,
+    comment,
+    coversFileChanges: covers.fileChanges ?? false,
+    coversAppTool: covers.appTool ?? false,
+  });
 
 export const answerQuestions = (
   goalId: string,

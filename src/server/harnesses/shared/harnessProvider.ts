@@ -6,6 +6,7 @@ import type { PlanLimitBook } from '../planLimitBook.ts';
 import { failAsNotSetUp } from './harnessFailures.ts';
 import type { ProgramResult } from '../../programs.ts';
 import { type ProgramRequest, runProgram } from './runProgram.ts';
+import { readToldText } from './turnText.ts';
 
 function waitForStop(signal: AbortSignal): Promise<never> {
   return new Promise((_, reject) => {
@@ -26,7 +27,14 @@ export function createHarnessProvider(
     findSetupProblem: () => detector.findSetupProblem(id),
     requestReply: (request) =>
       runHarness(
-        { ...harness.describeTurn(request), followLine: followAnswer(request, harness.readAnswerPiece) },
+        {
+          ...harness.describeTurn(request),
+          followLine: followAnswer(
+            request,
+            harness.readAnswerPiece,
+            request.tools.length > 0 ? readToldText : undefined,
+          ),
+        },
         request.signal,
         harness.readReply,
       ),

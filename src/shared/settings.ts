@@ -1,3 +1,4 @@
+import type { AppsInfo } from './apps.ts';
 import type { ComputerInfo, EngineInfo } from './engines.ts';
 import type { StandardRoleId } from './events.ts';
 import type { HarnessInfo } from './harnesses.ts';
@@ -5,6 +6,7 @@ import type { MainColourId } from './mainColours.ts';
 import type { ModelEntry } from './models.ts';
 import type { OwnAgent } from './ownAgents.ts';
 import type { ReadyTeam } from './readyTeams.ts';
+import type { SkillsInfo } from './skills.ts';
 import type { WebKitState } from './webKit.ts';
 
 export type SpendingLimits = { perGoalUsd: number; perDayUsd: number };
@@ -37,6 +39,8 @@ export type SettingsInfo = {
   roles: RoleModel[];
   ownAgents: OwnAgent[];
   readyTeams: ReadyTeam[];
+  skills: SkillsInfo;
+  apps: AppsInfo;
   limits: SpendingLimits;
   mainColour: MainColourId;
   showsOffice: boolean;

@@ -1,0 +1,14 @@
+.sign-in-page {
+  place-content: center;
+  grid-template: none;
+  padding: 24px;
+}
+
+.sign-in-page main {
+  max-width: 52ch;
+}
+
+.sign-in-page h1 {
+  margin-bottom: 8px;
+  font-size: 1.4286rem;
+}

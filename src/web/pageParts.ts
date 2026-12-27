@@ -1,4 +1,4 @@
-import type { Finding } from '../shared/events.ts';
+import type { FilledField, Finding } from '../shared/events.ts';
 import { copyText, createElement } from './dom.ts';
 
 const COPIED_NOTICE_MS = 2_000;
@@ -20,6 +20,17 @@ export function createCopyButton(text: string): HTMLButtonElement {
     }, COPIED_NOTICE_MS);
   });
   return button;
+}
+
+export function createFilledFields(fields: FilledField[]): HTMLElement {
+  return createElement(
+    'dl',
+    { className: 'filled-fields' },
+    ...fields.flatMap(({ label, text }) => [
+      createElement('dt', { textContent: label }),
+      createElement('dd', { textContent: text === '' ? '(empty)' : text }),
+    ]),
+  );
 }
 
 export function createFindingList(findings: Finding[]): HTMLElement {

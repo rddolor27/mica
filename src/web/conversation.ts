@@ -3,6 +3,7 @@ import type { Finding, WebFinding } from '../shared/events.ts';
 import { describeAction } from '../shared/askedActions.ts';
 import { type ConversationItem, type GoalView, isChat } from '../shared/goalView.ts';
 import type { PageChanges } from '../shared/pageChanges.ts';
+import { createAppStep } from './apps/appActionView.ts';
 import { countOf, createElement, createWebLink, findElement, isInView } from './dom.ts';
 import {
   createCommandStep,
@@ -60,14 +61,7 @@ function showModelNames(container: HTMLElement, modelLabels: Record<string, stri
 }
 
 function createChatItem(goalId: string, item: ConversationItem): HTMLElement {
-  switch (item.kind) {
-    case 'ownerTold':
-      return createModelAnswer(item);
-    case 'paused':
-      return createChatPause(item);
-    default:
-      return createConversationItem(goalId, item);
-  }
+  return item.kind === 'paused' ? createChatPause(item) : createConversationItem(goalId, item);
 }
 
 function createChatPause({
@@ -191,11 +185,17 @@ function createConversationItem(goalId: string, item: ConversationItem): HTMLEle
     case 'correctionWithdrawn':
       return createNote('You', `Took back this change: ${item.comment}`);
 
+    case 'skillOpened':
+      return createSkillNote(item);
+
+    case 'appUsed':
+      return createAppStep(item, item.agentId ? nameAgent(item.agentId) : 'Agent');
+
     case 'notesRead':
-      return createNote('Orchestrator', describeNotesReading(item));
+      return createNote('Agent', describeNotesReading(item));
 
     case 'folderLooked':
-      return createNote('Orchestrator', describeLook(item));
+      return createNote('Agent', describeLook(item));
 
     case 'fileChanged':
       return createUndoableChange(goalId, item);
@@ -213,7 +213,7 @@ function createConversationItem(goalId: string, item: ConversationItem): HTMLEle
       return createCommandStep(item);
 
     case 'webPageRead':
-      return createNote('Orchestrator', `Read ${item.title || 'a page'} (${item.address}).`);
+      return createNote('Agent', `Read ${item.title || 'a page'} (${item.address}).`);
 
     case 'webActionAllowed':
       return createNote('You', describeAllowedWebAction(item.action));
@@ -222,14 +222,27 @@ function createConversationItem(goalId: string, item: ConversationItem): HTMLEle
       return createNote('You', `Said no to this: ${describeAction(item.action)}. ${item.comment}`);
 
     case 'ownerTold':
-      return createAgentMessage('orchestrator', createElement('p', { textContent: item.text }));
-
     case 'answerCutOff':
       return createModelAnswer(item);
 
     case 'paused':
       return createNote('Paused', item.message);
   }
+}
+
+function createSkillNote({
+  agentId,
+  name,
+  openedBy,
+  fileName,
+}: Extract<ConversationItem, { kind: 'skillOpened' }>): HTMLElement {
+  if (openedBy === 'owner') return createNote('You', `Chose the skill ${name}.`);
+  return createNote(
+    agentId ? nameAgent(agentId) : 'Agent',
+    fileName === null
+      ? `Opened the skill ${name}.`
+      : `Read ${fileName} from the skill ${name}.`,
+  );
 }
 
 function describeApproval({

@@ -4,6 +4,9 @@ import type { Message, ToolDescription } from '../../model.ts';
 import { isRecord } from '../../providers/shared/answerParts.ts';
 import type { ObjectSchema } from '../../schema.ts';
 
+const TOLD_TEXT =
+  /"tell_owner"\s*:\s*\{(?:\s*"workGoesOn"\s*:\s*\w+\s*,)?\s*"text"\s*:\s*"((?:[^"\\\p{Cc}]|\\u[\da-f]{4}|\\[^u])*)/giu;
+
 export function createAnswerForm(tools: ToolDescription[]): ObjectSchema {
   return {
     type: 'object',
@@ -21,6 +24,11 @@ export function readToolCalls(answer: unknown): ToolCall[] | null {
     input,
   }));
   return toolCalls.length > 0 ? toolCalls : null;
+}
+
+export function readToldText(unfinishedAnswer: string): string {
+  const [, text = ''] = [...unfinishedAnswer.matchAll(TOLD_TEXT)].at(-1) ?? [];
+  return JSON.parse(`"${text}"`);
 }
 
 export function writeInstructions(

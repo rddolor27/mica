@@ -52,6 +52,7 @@ export function createOpenAiProvider(): ModelProvider {
     id: 'openai',
     label: LABEL,
     isFake: false,
+    keyName: KEY_NAME,
     findSetupProblem: () => (readApiKey(KEY_NAME) ? null : MISSING_KEY_TEXT),
     async requestReply(request) {
       const response = await postResponses(buildResponsesRequest(request), request.signal);

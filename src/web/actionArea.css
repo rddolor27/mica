@@ -117,7 +117,7 @@ form > label + .quiet {
     [files] auto
     [tools] auto
     [send] auto
-    [message] auto / auto auto auto 1fr auto;
+    [message] auto / auto auto auto auto 1fr auto;
   align-items: center;
   column-gap: 4px;
   padding: 0;
@@ -179,7 +179,7 @@ form > label + .quiet {
 }
 
 .composer > :is(.project-fields, .model-field) {
-  grid-column: 3;
+  grid-column: 4;
 }
 
 .composer > .button {

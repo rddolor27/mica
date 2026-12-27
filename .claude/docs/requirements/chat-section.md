@@ -10,8 +10,8 @@ The owner can ask one model something without starting the team, and finds each 
 
 | # | Question | Answer | Decided by |
 |---|---|---|---|
-| 1 | Which sections are there? | Harness and Chat, in the bar at the left. AI usage is a page of its own, next to them | Owner; the place is assumed |
-| 2 | What is in Harness? | Everything that was there before: the team, one agent in a folder, one agent on the web, and the office | Assumed |
+| 1 | Which sections are there? | Chat, Session and Team, in the bar at the left. AI usage is a page of its own, next to them. Changed on 26 December 2026; before, Session and Team were one section, called Harness. See `ways-to-work.md` | Owner; the place is assumed |
+| 2 | What is outside Chat? | One agent in a folder or on the web is in Session. The ideas for the team are in Team. The office is in both | Assumed |
 | 3 | What is in Chat? | The owner and one model. No team, no plan, no approvals and no web. Files can be attached, see `attach-files.md` | Assumed |
 | 4 | Which model answers? | The owner chooses it next to Send. The first time it is the model of the lead, later the one of the newest chat | Assumed |
 | 5 | Can the model change in the middle? | Yes, between two messages. The next model reads the same conversation | Assumed |
@@ -28,8 +28,8 @@ The owner can ask one model something without starting the team, and finds each 
 
 ## Acceptance criteria
 
-- [x] The bar at the left has Harness, Chat and Usage, and marks the open one.
-- [x] In Chat there is no team, no idea and no office. In Harness there is no chat.
+- [x] The bar at the left has Chat, Session, Team and Usage, and marks the open one.
+- [x] In Chat there is no team, no idea and no office. In Session and Team there is no chat.
 - [x] A message gets an answer from the chosen model, and nothing asks for an approval.
 - [x] The next message knows the earlier ones, also after the model was changed.
 - [x] Lists, tables, bold words and code in an answer look right, and Copy copies the answer as it was written.

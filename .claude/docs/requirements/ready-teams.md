@@ -45,7 +45,9 @@ On 27 December 2026 Claude Haiku and Claude Sonnet worked through Claude Code, w
 - **A sentence that did harm:** "follow what the owner wrote" when two documents don't agree. With it, Haiku once put the $15 fee into the table of lost income, where $30 was right. QA found it. The sentence is out again.
 - **Weak point:** Haiku doesn't always do everything that the role asks for. In one of the last two repeats, the lead left out the steps and the check after two weeks.
 
-Not checked with a real model: the Marketing and Research teams, a team that searches the web, and a model with an API key.
+- **With an app and a skill:** checked when skills and apps came together with the teams. The Marketing team had a made-up flower shop and a small app with made-up sales. At first, the rule about apps was only for the Writer. So in three of three plans, Haiku told the owner to look up a number that the team could get from the app. Now the rule counts for every agent that writes. After that, it happened in none of four plans by Haiku and not in one by Sonnet. In the work, both members used the app and copied the number correctly. The Copywriter and the lead opened the skill by themselves. QA passed the posts at the first check and the email at the third. The run ended after 20 model calls, before QA had checked the second version of the lead's document.
+
+Not checked with a real model: the Research team, a team that searches the web, and a model with an API key.
 
 ## Out of scope
 

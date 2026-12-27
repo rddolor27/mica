@@ -2,7 +2,7 @@ import type { PlanLimits, PlanWindow, PlanWindowState } from '../../shared/planL
 import type { ProgramResult } from '../programs.ts';
 import type { Harness, PlanLimitSource } from './harness.ts';
 import type { HarnessDetector } from './harnessDetector.ts';
-import type { Program } from './shared/findProgram.ts';
+import type { Program } from '../findProgram.ts';
 import { type ProgramRequest, runProgram } from './shared/runProgram.ts';
 
 const TIME_LIMIT_MS = 8000;

@@ -1,0 +1,102 @@
+.skill-menu {
+  position: absolute;
+  inset: auto 0 calc(100% + 8px);
+  max-height: min(320px, 44vh);
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+.composer > .skill-menu {
+  z-index: 5;
+}
+
+.skill-menu > p {
+  padding: 8px 10px;
+}
+
+.skill-menu > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skill-menu li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.skill-menu li:hover {
+  background: var(--hover);
+}
+
+.skill-menu li[aria-selected='true'] {
+  background: var(--main-tint);
+}
+
+.skill-menu li[aria-selected='true'] > strong {
+  color: var(--main);
+}
+
+.skill-menu li > strong {
+  flex: none;
+  max-width: 60%;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.skill-menu li > span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 0.9286rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer > .skills-button {
+  grid-column: 3;
+  margin-right: 0;
+}
+
+.skills-button::before {
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M8 4c-1.5-1.1-3.75-1.5-6-1.5v9.75c2.25 0 4.5.4 6 1.5 1.5-1.1 3.75-1.5 6-1.5V2.5c-2.25 0-4.5.4-6 1.5zM8 4v9.75'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  content: '';
+}
+
+@container action-form (max-width: 560px) {
+  .skills-button,
+  .composer:has(.skills-button) .microphone[data-state='ready'] .microphone-button {
+    gap: 0;
+    padding-inline: 9px;
+    font-size: 0;
+  }
+}
+
+.skill-problems {
+  margin-block: 14px 0;
+  padding-left: 18px;
+  color: var(--problem);
+}
+
+.skill-problems:empty {
+  display: none;
+}
+
+.skill-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

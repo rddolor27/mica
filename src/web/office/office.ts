@@ -1,6 +1,7 @@
-import { nameAgent, type AgentId } from '../../shared/agents.ts';
+import type { AgentId } from '../../shared/agents.ts';
 import {
   listAgentsOnGoal,
+  nameWorker,
   needsOwner,
   readAgentState,
   type GoalView,
@@ -216,7 +217,7 @@ function measureOverflow(start: number, end: number, viewStart: number, viewEnd:
 
 function describeLoudAgents(goal: GoalView): string {
   return listLoudAgents(goal)
-    .map(({ id, detail }) => `${nameAgent(id)}: ${detail}`)
+    .map(({ id, detail }) => `${nameWorker(goal, id)}: ${detail}`)
     .join('. ');
 }
 

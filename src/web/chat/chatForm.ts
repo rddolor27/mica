@@ -1,13 +1,15 @@
 import { type GoalView, hasStoppedByItself, isAtSpendingLimit } from '../../shared/goalView.ts';
-import { chooseChatModel, resumeGoal, sendMessage, startChat, stopGoal } from '../commands.ts';
+import { chooseModel as saveModel, resumeGoal, sendMessage, startChat, stopGoal } from '../commands.ts';
 import { createElement, findElement } from '../dom.ts';
 import { createFileTray } from '../files/fileTray.ts';
 import { createMicrophone } from '../microphone/microphone.ts';
+import { createModelField, describeMissingModel } from '../modelField.ts';
 import type { Reply } from '../requests.ts';
-import { createChatModelField, readChatModelId, showChatModel } from './chatModel.ts';
+import { KEY_HELP, sendOnEnter } from '../sendOnEnter.ts';
+import { START_HASHES } from '../sections.ts';
+import { createSkillMenu } from '../skills/skillMenu.ts';
 
 const NEW_CHAT = '';
-const KEY_HELP = 'Enter sends, Shift + Enter makes a new line.';
 
 export type ChatForm = {
   show(chat: GoalView | undefined, lastModelId: string | null): void;
@@ -23,16 +25,16 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
   let newChatModelId: string | null = null;
   let isBusy = false;
 
-  const startTexts = [
-    createElement('label', { htmlFor: 'chat-text', textContent: 'What do you want to ask?' }),
-    createElement('p', {
-      className: 'quiet start-note',
-      textContent: 'Only you and one model. No team and no approvals. You can attach files.',
-    }),
-  ];
+  const heading = createElement('label', {
+    htmlFor: 'chat-text',
+    textContent: 'What do you want to ask?',
+  });
+  const waysToGetHelp = createWaysToGetHelp();
   const input = createElement('textarea', { id: 'chat-text', rows: 1, ariaLabel: 'Your message' });
   const microphone = createMicrophone(input);
   const fileTray = createFileTray(showProblem);
+  const skillMenu = createSkillMenu(input);
+  const modelField = createModelField(chooseModel);
   const sendButton = createElement('button', {
     type: 'submit',
     className: 'button button-main',
@@ -47,7 +49,7 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
   const form = createElement(
     'form',
     {},
-    ...startTexts,
+    heading,
     retryBar,
     createElement(
       'div',
@@ -56,19 +58,18 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
       fileTray.list,
       fileTray.button,
       microphone.element,
-      createChatModelField(chooseModel),
+      skillMenu.list,
+      skillMenu.button,
+      modelField.element,
       sendButton,
       stopButton,
     ),
     problem,
+    waysToGetHelp,
   );
   area.append(form);
 
-  input.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
-    event.preventDefault();
-    sendText();
-  });
+  sendOnEnter(input, sendText);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     sendText();
@@ -103,15 +104,15 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
   function showState(): void {
     const isAnswering = shownChat?.stage === 'working';
     area.dataset.stage = shownChat ? 'chat' : 'newIdea';
-    for (const text of startTexts) text.hidden = shownChat !== undefined;
+    for (const part of [heading, waysToGetHelp]) part.hidden = shownChat !== undefined;
     retryBar.hidden = shownChat?.stage !== 'paused';
     retryText.textContent = shownChat ? describeRetry(shownChat) : '';
     sendButton.hidden = isAnswering;
     stopButton.hidden = !isAnswering;
     for (const button of [sendButton, stopButton, retryButton]) button.disabled = isBusy;
     input.placeholder = describeInput(isAnswering);
-    showChatModel(
-      shownChat ? (shownChat.soloWork?.chatModelId ?? null) : (newChatModelId ?? lastChatModelId),
+    modelField.show(
+      shownChat ? (shownChat.soloWork?.modelId ?? null) : (newChatModelId ?? lastChatModelId),
       isAnswering || isBusy,
     );
   }
@@ -142,8 +143,8 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
   }
 
   async function startNewChat(text: string, fileIds: string[]): Promise<Reply<unknown>> {
-    const modelId = readChatModelId();
-    if (modelId === '') return { ok: false, message: 'Choose a model first.' };
+    const modelId = modelField.readModelId();
+    if (modelId === '') return { ok: false, message: describeMissingModel() };
     const reply = await startChat(text, modelId, fileIds);
     if (reply.ok) {
       newChatModelId = null;
@@ -155,7 +156,7 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
   function chooseModel(modelId: string): void {
     const chatId = shownChat?.id;
     if (chatId === undefined) newChatModelId = modelId;
-    else runCommand(() => chooseChatModel(chatId, modelId));
+    else runCommand(() => saveModel(chatId, modelId));
   }
 
   function createButton(
@@ -189,6 +190,24 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
     input.focus();
     return reply.ok;
   }
+}
+
+function createWaysToGetHelp(): HTMLElement {
+  return createElement(
+    'nav',
+    { className: 'ways-to-get-help', ariaLabel: 'Let agents do the work' },
+    createWayLink(START_HASHES.session, 'Session', 'One agent works in a folder or on the web.'),
+    createWayLink(START_HASHES.team, 'Team', 'A main agent plans the work for a team.'),
+  );
+}
+
+function createWayLink(href: string, name: string, description: string): HTMLElement {
+  return createElement(
+    'a',
+    { href },
+    createElement('strong', { textContent: name }),
+    createElement('span', { textContent: description }),
+  );
 }
 
 function describeRetry(chat: GoalView): string {

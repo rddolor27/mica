@@ -29,6 +29,7 @@ const TOOL_STATES: Record<string, AgentState> = {
   report_check: { activity: 'checking', detail: 'Writing down what it found' },
   save_plan: { activity: 'writing', detail: 'Writing the plan' },
   save_document: { activity: 'writing', detail: 'Writing' },
+  use_skill: { activity: 'reading', detail: 'Reading a skill' },
   list_files: { activity: 'reading', detail: 'Looking at the files' },
   read_file: { activity: 'reading', detail: 'Reading a file' },
   search_files: { activity: 'searching', detail: 'Searching in the files' },
@@ -41,6 +42,8 @@ const TOOL_STATES: Record<string, AgentState> = {
   go_back: { activity: 'reading', detail: 'Going back a page' },
   press: { activity: 'writing', detail: 'Pressing something on a web page' },
   fill_in: { activity: 'writing', detail: 'Filling in a form' },
+  read_app_tool: { activity: 'reading', detail: 'Reading how an app works' },
+  use_app_tool: { activity: 'writing', detail: 'Using an app' },
   tell_owner: { activity: 'writing', detail: 'Writing to you' },
 };
 
@@ -50,6 +53,7 @@ const ACTION_TOOLS: Record<AskedAction['kind'], string> = {
   openSite: 'open_page',
   press: 'press',
   fillIn: 'fill_in',
+  useApp: 'use_app_tool',
 };
 
 const FIRST_READING: Record<TaskKind, AgentState> = {

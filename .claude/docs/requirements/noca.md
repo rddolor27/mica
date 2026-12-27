@@ -30,7 +30,7 @@ An agent in Mica can use a website for the owner: open it, read it, click and ty
 | 7 | What may an agent do alone? | Read the pages of a website that the owner allowed, and open its links | Assumed |
 | 8 | What does it ask first? | Each new website, each button, and each text. All texts of one form are one question. There is no "always allow" for sending | Assumed |
 | 9 | What does it never do? | Type passwords, codes or card numbers, or solve a "you are human" check. The owner does that in the window | Assumed |
-| 10 | Who can use it? | A third way of working: "One agent on the web". It has no folder, because private files, outside text and sending don't belong together. The team later | Assumed |
+| 10 | Who can use it? | A session with one agent, "On the web". It has no folder, because private files, outside text and sending don't belong together. The team later | Assumed |
 | 11 | How long does the browser stay open? | Until 15 minutes after the answer, so the owner can sign in there or look at it. Stop closes it at once. Everything in it is deleted at the end | Assumed |
 | 12 | How many at once? | One agent on the web. NOCA has one fixed port | Assumed |
 

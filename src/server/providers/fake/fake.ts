@@ -3,6 +3,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { isOwnAgent, type Superior } from '../../../shared/agents.ts';
 import type {
   Answer,
+  AssistantMessage,
   Finding,
   OwnAgentId,
   Plan,
@@ -177,7 +178,7 @@ export function createFakeProvider(scenarioName: string): ModelProvider {
     async requestReply(request) {
       await wait(REPLY_DELAY_MS, undefined, { signal: request.signal });
       const answered = await scenario(request);
-      if (answered.ok) await writeWordByWord(answered.message.text, request);
+      if (answered.ok) await writeWordByWord(answered.message, request);
       return answered;
     },
     async searchWeb(request) {
@@ -188,10 +189,12 @@ export function createFakeProvider(scenarioName: string): ModelProvider {
 }
 
 async function writeWordByWord(
-  text: string,
+  { text: plainText, toolCalls }: AssistantMessage,
   { showAnswerSoFar, signal }: ModelRequest,
 ): Promise<void> {
-  if (!showAnswerSoFar) return;
+  const told = toolCalls.find(({ name }) => name === 'tell_owner')?.input;
+  const text = told ? (told as { text: string }).text : plainText;
+  if (!showAnswerSoFar || text === '') return;
   let answerSoFar = '';
   for (const word of text.split(/(?<=\s)/)) {
     answerSoFar += word;
@@ -213,8 +216,15 @@ function pretendToSearch(): Extract<WebSearchReply, { ok: true }> {
 
 function answerFromTemplate(request: ModelRequest): ModelReply {
   if (request.tools.length === 0) return answerInChat(request);
+  const skillName = findMentionedSkill(request);
+  if (skillName && !hasTried(request, 'use_skill')) {
+    return callTool('use_skill', { name: skillName });
+  }
+  const appCall = useMentionedApp(request);
+  if (appCall) return appCall;
   if (offers(request, 'open_page')) return workOnWeb(request);
-  if (offers(request, 'tell_owner')) return workInFolder(request);
+  if (offers(request, 'list_files')) return workInFolder(request);
+  if (offers(request, 'tell_owner')) return callTool(...tellOwner(writeChatAnswer(request)));
   if (offers(request, 'save_plan')) return callTool('save_plan', makePlan(request));
   if (offers(request, 'save_document')) {
     const canSearch = offers(request, 'search_web') && !hasTried(request, 'search_web');
@@ -238,16 +248,62 @@ function answerFromTemplate(request: ModelRequest): ModelReply {
   );
 }
 
-function answerInChat({ messages }: ModelRequest): ModelReply {
+function findMentionedSkill({ messages }: ModelRequest): string | null {
+  const names = readBlocks(messages, 'skills').flatMap((list) =>
+    [...list.matchAll(/^([a-z0-9-]+)[ :]/gm)].map(([, name = '']) => name),
+  );
+  const words = readTaskWords(messages).toLowerCase();
+  return names.find((name) => words.includes(name.replaceAll('-', ' '))) ?? null;
+}
+
+function useMentionedApp(request: ModelRequest): ModelReply | null {
+  const { messages } = request;
+  if (!offers(request, 'use_app_tool') || hasTried(request, 'use_app_tool')) return null;
+  const words = readTaskWords(messages);
+  const [tool] =
+    readBlocks(messages, 'app_tools')
+      .flatMap((list) => [...list.matchAll(/^mcp__.+?__([^\s:]+)(?=: )/gm)])
+      .find(([, toolName = '']) => words.includes(toolName)) ?? [];
+  if (tool === undefined) return null;
+  const ownerWords = readBlocks(messages, 'owner_words').join('\n');
+  const [input = '{}'] = /\{.*\}/.exec(ownerWords) ?? [];
+  return callTool('use_app_tool', {
+    tool,
+    input,
+    reason: 'This is the fake model. It uses the tool that you named.',
+  });
+}
+
+function readTaskWords(messages: Message[]): string {
+  return [...readBlocks(messages, 'owner_words'), ...readBlocks(messages, 'page')].join('\n');
+}
+
+function describeAppAnswer(messages: Message[]): string {
+  const [answer] = readBlocks(messages, 'app_result');
+  return answer === undefined ? '' : `The app answered:\n\n${answer}\n\n`;
+}
+
+function describeChosenSkills(messages: Message[]): string {
+  return readBlocks(messages, 'skill')
+    .map((block) => {
+      const [name = '', firstLine = ''] = block.split('\n').filter((line) => line.trim() !== '');
+      return `You chose the skill **${name.replace('Name: ', '')}**. It starts with: ${firstLine}\n\n`;
+    })
+    .join('');
+}
+
+function answerInChat(request: ModelRequest): ModelReply {
+  return reply({ endState: 'finished', text: writeChatAnswer(request) });
+}
+
+function writeChatAnswer({ messages }: ModelRequest): string {
   const [first] = messages;
   const words = readOwnerWords(messages) || (first?.role === 'user' ? first.text : '');
   const files = readFiles(messages).map(({ name, firstLine }) => `- ${name}: ${firstLine}`);
   const fileText =
     files.length > 0 ? `These files came with it, with their first line:\n\n${files.join('\n')}\n\n` : '';
-  return reply({
-    endState: 'finished',
-    text: `This is the **fake model**. It only repeats you:\n\n${words}\n\n${fileText}Choose a real model next to the Send button, and it answers here.`,
-  });
+  const otherText = describeChosenSkills(messages) + fileText + describeAppAnswer(messages);
+  return `This is the **fake model**. It only repeats you:\n\n${words}\n\n${otherText}Choose a real model next to the Send button, and it answers here.`;
 }
 
 function readFiles(messages: Message[]): { name: string; firstLine: string }[] {
@@ -311,7 +367,11 @@ function tellOwner(text: string, workGoesOn = false): FakeStep {
 }
 
 function followSteps(request: ModelRequest, steps: FakeStep[]): ModelReply {
-  const doneCount = request.messages.filter(({ role }) => role === 'assistant').length;
+  const doneCount = request.messages.filter(
+    (message) =>
+      message.role === 'assistant' &&
+      message.toolCalls.every(({ name }) => !['use_skill', 'use_app_tool'].includes(name)),
+  ).length;
   const [toolName, input] = steps[doneCount] ?? tellOwner('All steps are done.');
   return callTool(toolName, input);
 }
@@ -542,6 +602,10 @@ function writeDocument(request: ModelRequest): TaskDocument {
       ...readBlocks(request.messages, 'correction').map((correction) => ({
         heading: 'Your change',
         text: correction,
+      })),
+      ...readBlocks(request.messages, 'app_result').map((answer) => ({
+        heading: 'From an app',
+        text: answer,
       })),
       ...(readBlocks(request.messages, 'web_findings').length > 0
         ? [{ heading: 'Sources', text: `[1] ${PRETEND_SOURCE.title}: ${PRETEND_SOURCE.url}` }]

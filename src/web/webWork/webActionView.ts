@@ -1,6 +1,7 @@
 import type { WebAction } from '../../shared/events.ts';
 import { readWebsite } from '../../shared/webAddress.ts';
 import { countOf, createElement } from '../dom.ts';
+import { createFilledFields } from '../pageParts.ts';
 
 export function askAboutWebAction(action: WebAction): string {
   switch (action.kind) {
@@ -38,14 +39,7 @@ export function createWebActionView(action: WebAction): HTMLElement[] {
     case 'fillIn':
       return [
         createAddress(action.page),
-        createElement(
-          'dl',
-          { className: 'filled-fields' },
-          ...action.fields.flatMap(({ label, text }) => [
-            createElement('dt', { textContent: label }),
-            createElement('dd', { textContent: text === '' ? '(empty)' : text }),
-          ]),
-        ),
+        createFilledFields(action.fields),
         createElement('p', { textContent: action.reason }),
         createHint('The agent asks again before it presses the button that sends the form.'),
       ];

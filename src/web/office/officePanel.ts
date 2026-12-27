@@ -1,10 +1,10 @@
+import type { WorkSection } from '../../shared/goalView.ts';
 import { findElement } from '../dom.ts';
-import type { WorkSection } from '../sections.ts';
 
 const STORAGE_KEY = 'mica.officePanel';
 
 let isTurnedOn: boolean | undefined;
-let isInHarness = true;
+let hasAgents = false;
 let isOpen = localStorage.getItem(STORAGE_KEY) !== 'closed';
 let showOpenedOffice = (): void => {};
 
@@ -31,13 +31,13 @@ export function followOfficeSetting(showsOffice: boolean): void {
 }
 
 export function followWorkSection(workSection: WorkSection): void {
-  const wasInHarness = isInHarness;
-  isInHarness = workSection === 'harness';
-  if (isInHarness !== wasInHarness) showPanel();
+  const hadAgents = hasAgents;
+  hasAgents = workSection !== 'chat';
+  if (hasAgents !== hadAgents) showPanel();
 }
 
 export function isOfficeOpen(): boolean {
-  return isTurnedOn === true && isOpen && isInHarness;
+  return isTurnedOn === true && isOpen && hasAgents;
 }
 
 function rememberPanel(wantsOpen: boolean): void {

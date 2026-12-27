@@ -1,6 +1,6 @@
 import type { SettingsInfo } from '../../shared/settings.ts';
 import { createElement, findElement } from '../dom.ts';
-import { showChatModels } from '../chat/chatModel.ts';
+import { showFieldModels } from '../modelField.ts';
 import type { Reply } from '../requests.ts';
 import { prepareLeadPicker } from './leadPicker.ts';
 import { createSettingsForm, type SectionId } from './settingsForm.ts';
@@ -30,15 +30,22 @@ export function prepareSettings(
   });
   findElement('open-settings').addEventListener('click', () => openSettings());
   findElement('open-own-agents').addEventListener('click', () => openSettings('agents'));
+  document.addEventListener('click', ({ target }) => {
+    const opener = target instanceof Element && target.closest('[data-opens-settings]');
+    if (!(opener instanceof HTMLElement)) return;
+    const { opensSettings, folder } = opener.dataset;
+    void openSettings(opensSettings as SectionId, folder);
+  });
   void readSettings().then(refreshTeam);
 
-  async function openSettings(sectionId?: SectionId): Promise<void> {
+  async function openSettings(sectionId?: SectionId, appFolder?: string): Promise<void> {
     const reply = await readSettings();
     if (reply.ok) {
       const form = createSettingsForm(
         reply.value,
         listProjectNames(),
         sectionId ?? findBrokenSection(reply.value) ?? 'engines',
+        appFolder ?? null,
         closeButton,
         updatePage,
       );
@@ -63,7 +70,7 @@ export function prepareSettings(
     if (reply.ok) {
       markSettingsProblem(reply.value);
       showLeadModels(reply.value);
-      showChatModels(reply.value);
+      showFieldModels(reply.value);
     }
     return reply;
   }

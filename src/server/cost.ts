@@ -114,7 +114,7 @@ export function findLimitProblem(
       reason: 'goalBudget',
       limitUsd: limits.perGoalUsd,
       spending: goalSpending,
-      limitedTo: 'one idea or chat',
+      limitedTo: 'one idea, session or chat',
       spender: 'So far this one has',
       advice: 'To go on, raise the limit in Settings first.',
     },
@@ -123,7 +123,7 @@ export function findLimitProblem(
       limitUsd: limits.perDayUsd,
       spending: daySpending,
       limitedTo: 'one day',
-      spender: 'Today, all ideas and chats together have',
+      spender: 'Today, all your work in Mica has',
       advice: 'To go on, raise the limit in Settings first, or wait until tomorrow.',
     },
   ];

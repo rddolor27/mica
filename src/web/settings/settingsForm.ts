@@ -1,6 +1,7 @@
 import type { Settings, SettingsInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import type { Reply } from '../requests.ts';
+import { createAppList } from './appList.ts';
 import { createColourChoice } from './colourChoice.ts';
 import { createComputerFacts, createEngineList } from './engineList.ts';
 import { createHarnessList } from './harnessList.ts';
@@ -9,6 +10,7 @@ import { createModelPicker } from './modelPicker.ts';
 import { createOwnAgentList } from './ownAgentList.ts';
 import { createProviderList } from './providerList.ts';
 import { saveSettings } from './settingsRequests.ts';
+import { createSkillList } from './skillList.ts';
 import { createSwitchRow } from './switchRow.ts';
 import { createWebKitList } from './webKitList.ts';
 
@@ -24,10 +26,16 @@ const HARNESSES_TEXT =
 const CONNECTIONS_TEXT =
   'A check sends one very short message to the cheapest model. With a cloud model it may cost a tiny amount. That amount is not in your spending totals.';
 const WEB_TEXT =
-  'One agent can use websites for you, in a browser window of its own. Choose "One agent on the web" when you start something new. The first time, Windows can ask if this program may use your network. Press Cancel there: Mica needs it only on this computer.';
+  'One agent can use websites for you, in a browser window of its own. In Session, choose "On the web". The first time, Windows can ask if this program may use your network. Press Cancel there: Mica needs it only on this computer.';
 
 const AGENTS_TEXT =
   'Give an agent a role, and the orchestrator gives it the tasks that fit. Each task ends in a document, and QA checks it. In a team, the agents report to a lead, who makes one document out of theirs.';
+
+const SKILLS_TEXT =
+  'A skill says once how a kind of work is done. Type / in a chat or a session to start one. In a session and in the team, an agent also opens a skill by itself when it fits. A skill never gives permission: agents still ask you.';
+
+const APPS_TEXT =
+  'Connect other apps, such as your calendar, your notes or a database. Agents can then use them in Chat and in Session. An agent asks you first, and you see exactly what it sends. In the team, agents use only the tools that you set to "Don\'t ask".';
 
 const COLOUR_TEXT =
   'The logo, the buttons, the background and the office use this colour. Red always means that something had a problem. The icon of the program in Windows stays ice blue.';
@@ -42,6 +50,8 @@ export type SectionId =
   | 'web'
   | 'team'
   | 'agents'
+  | 'skills'
+  | 'apps'
   | 'limits'
   | 'colour'
   | 'office';
@@ -52,6 +62,7 @@ export function createSettingsForm(
   info: SettingsInfo,
   projectNames: string[],
   firstSectionId: SectionId,
+  appFolder: string | null,
   closeButton: HTMLButtonElement,
   updatePage: () => Promise<Reply<SettingsInfo>>,
 ): SettingsForm {
@@ -62,6 +73,7 @@ export function createSettingsForm(
     ...createModelPicker(role, info.providers),
   }));
   const ownAgents = createOwnAgentList(info, projectNames, showNotice);
+  const skills = createSkillList(info, updatePage, showNotice);
   const goalLimit = createLimitField('goal-limit', 'For one idea', info.limits.perGoalUsd);
   const dayLimit = createLimitField('day-limit', 'For one day, all ideas', info.limits.perDayUsd);
   const colourChoice = createColourChoice(info.mainColour);
@@ -98,6 +110,8 @@ export function createSettingsForm(
       createHint(PRICE_TEXT),
     ),
     createSection('agents', 'Your agents', AGENTS_TEXT, ownAgents.element),
+    createSection('skills', 'Skills', SKILLS_TEXT, skills.element),
+    createSection('apps', 'Apps', APPS_TEXT, createAppList(info.apps, appFolder)),
     createSection(
       'limits',
       'Spending limits',
@@ -136,7 +150,7 @@ export function createSettingsForm(
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (saveButton.ariaDisabled === 'true') return;
-    const fields = [...pickers, ownAgents, goalLimit, dayLimit];
+    const fields = [...pickers, ownAgents, skills, goalLimit, dayLimit];
     const [firstWrongField] = fields.filter((field) => !field.check());
     if (firstWrongField) {
       showSection(firstWrongField.element.closest('section'));
@@ -145,7 +159,8 @@ export function createSettingsForm(
     }
     saveButton.ariaDisabled = 'true';
     const settings = readSettings();
-    const reply = await saveSettings(settings);
+    const skillReply = await skills.save();
+    const reply = skillReply.ok ? await saveSettings(settings) : skillReply;
     saveButton.ariaDisabled = 'false';
     if (!reply.ok) return showResult('problem', `Not saved. ${reply.message}`);
     savedText = JSON.stringify(settings);
@@ -156,7 +171,8 @@ export function createSettingsForm(
   return {
     element: form,
     canClose() {
-      if (hasWarned || JSON.stringify(readSettings()) === savedText) return true;
+      const hasChanged = skills.hasChanged() || JSON.stringify(readSettings()) !== savedText;
+      if (hasWarned || !hasChanged) return true;
       hasWarned = true;
       showResult('problem', 'Your changes are not saved. Press Save, or Close again to drop them.');
       return false;

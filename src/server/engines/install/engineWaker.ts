@@ -76,6 +76,15 @@ export class EngineWaker {
     }
   }
 
+  async stopUnlessUsed(engine: Engine): Promise<boolean> {
+    const use = this.#findUse(engine);
+    if (use.openCount > 0) return false;
+    clearTimeout(use.sleepTimer);
+    this.#stop(engine, use);
+    await use.lastStop;
+    return true;
+  }
+
   async #wakeUp(
     engine: Engine,
     use: EngineUse,

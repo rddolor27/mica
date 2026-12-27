@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { fail, succeed, type Tool, type ToolContext } from '../toolParts.ts';
+import { fail, succeed, type Tool, type ToolContext, type ToolOutcome } from '../toolParts.ts';
 import { readAsText } from './readableFile.ts';
 import { type FoundEntry, walkFolder } from './walkFolder.ts';
 import { findPlace } from './workFolder.ts';
@@ -94,19 +94,21 @@ function createReadFile(folder: string): Tool {
       const file = await readAsText(place);
       if (!file.ok) return fail(file.message);
       recordLook(context, 'read', place.path);
-      if (file.text === '') return succeed(`${place.path} is empty.`);
-      const allLines = file.text.split('\n');
-      if (firstLine > allLines.length) {
-        return fail(`${place.path} has only ${allLines.length} lines.`);
-      }
-      const lines = takeLines(allLines.slice(firstLine - 1));
-      const lastLine = firstLine + lines.length - 1;
-      const next = lastLine < allLines.length ? ` Use firstLine ${lastLine + 1} to read on.` : '';
-      return succeed(
-        `${place.path}, lines ${firstLine} to ${lastLine} of ${allLines.length}.${next}\n\n${lines.join('\n')}`,
-      );
+      return showLines(place.path, file.text, firstLine);
     },
   };
+}
+
+export function showLines(path: string, text: string, firstLine: number): ToolOutcome {
+  if (text === '') return succeed(`${path} is empty.`);
+  const allLines = text.split('\n');
+  if (firstLine > allLines.length) return fail(`${path} has only ${allLines.length} lines.`);
+  const lines = takeLines(allLines.slice(firstLine - 1));
+  const lastLine = firstLine + lines.length - 1;
+  const next = lastLine < allLines.length ? ` Use firstLine ${lastLine + 1} to read on.` : '';
+  return succeed(
+    `${path}, lines ${firstLine} to ${lastLine} of ${allLines.length}.${next}\n\n${lines.join('\n')}`,
+  );
 }
 
 function createSearchFiles(folder: string): Tool {

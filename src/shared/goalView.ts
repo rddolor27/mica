@@ -3,6 +3,7 @@ import {
   type AgentId,
   listAgentIds,
   listAuthors,
+  nameAgent,
   nameAgentInSentence,
   ONE_OF_EACH,
 } from './agents.ts';
@@ -15,6 +16,7 @@ import {
   describeToolUse,
   RESTING,
 } from './agentStates.ts';
+import { type AppUse, nameAppTool } from './apps.ts';
 import type { AttachedFile } from './attachedFiles.ts';
 import type {
   Answer,
@@ -45,6 +47,7 @@ import type {
 import { OWNER_LEAVES_IT_TO_ANALYST } from './events.ts';
 import { findPageChanges, type PageChanges } from './pageChanges.ts';
 import { CHAT_PROJECT, FIRST_PROJECT } from './projects.ts';
+import type { SkillUse } from './skills.ts';
 import { addTokenEntry, countAnswer, type TokenEntry } from './tokenUsage.ts';
 import { readWebsite } from './webAddress.ts';
 import {
@@ -92,6 +95,8 @@ export type ConversationItem =
     }
   | { kind: 'taskLeftOut'; planTaskId: string; title: string }
   | { kind: 'correctionWithdrawn'; comment: string }
+  | ({ kind: 'skillOpened'; agentId: AgentId | null } & SkillUse)
+  | ({ kind: 'appUsed'; agentId: AgentId | null } & AppUse)
   | ({ kind: 'notesRead' } & NotesReading)
   | ({ kind: 'folderLooked' } & FolderLook)
   | ({ kind: 'webPageRead' } & PageLook)
@@ -132,14 +137,17 @@ export type OpenRun = {
 
 export type Spending = Cost & { openCallsMaxCostUsd: number };
 
+export type WorkSection = 'chat' | 'session' | 'team';
+
 export type SoloWork = {
   taskKind: SoloTaskKind;
   folder: string | null;
-  chatModelId: string | null;
+  modelId: string | null;
   unansweredWords: string[];
   openRequest: { callId: string; action: AskedAction } | null;
   mayChangeFiles: boolean;
   allowedWebsites: string[];
+  allowedAppTools: string[];
 };
 
 export type GoalView = {
@@ -548,6 +556,22 @@ function applyGoalChange(
       };
     }
 
+    case 'app.used': {
+      const agentId = findTeamAgentId(goal, event.runId);
+      return addToConversation(keepAppUse(goal, event.runId, event.data), {
+        kind: 'appUsed',
+        agentId,
+        ...event.data,
+      });
+    }
+
+    case 'skill.opened': {
+      const { name, openedBy } = event.data;
+      const agentId = findTeamAgentId(goal, event.runId);
+      const title = openedBy === 'owner' ? dropSkillName(goal.title, name) : goal.title;
+      return addToConversation({ ...goal, title }, { kind: 'skillOpened', agentId, ...event.data });
+    }
+
     case 'folder.notesRead':
       return addToConversation(goal, { kind: 'notesRead', ...event.data });
 
@@ -615,7 +639,7 @@ function applyGoalChange(
     }
 
     case 'chatModel.chosen':
-      return changeSoloWork(goal, { chatModelId: event.data.modelId });
+      return changeSoloWork(goal, { modelId: event.data.modelId });
 
     case 'chat.renamed':
       return { ...goal, title: event.data.title };
@@ -631,16 +655,35 @@ export function isChat({ soloWork }: GoalView): boolean {
   return soloWork?.taskKind === 'answerInChat';
 }
 
+export function findWorkSection(goal: GoalView): WorkSection {
+  if (isChat(goal)) return 'chat';
+  return goal.soloWork ? 'session' : 'team';
+}
+
 export function separateChats(goals: Iterable<GoalView>): {
-  ideas: GoalView[];
+  agentWork: GoalView[];
   chats: GoalView[];
   deletedChats: GoalView[];
 } {
-  const { ideas = [], chats = [], deletedChats = [] } = Object.groupBy(goals, (goal) => {
+  const { agentWork = [], chats = [], deletedChats = [] } = Object.groupBy(goals, (goal) => {
     if (goal.isDeleted) return 'deletedChats';
-    return isChat(goal) ? 'chats' : 'ideas';
+    return isChat(goal) ? 'chats' : 'agentWork';
   });
-  return { ideas, chats, deletedChats };
+  return { agentWork, chats, deletedChats };
+}
+
+export function separateSessions(agentWork: GoalView[]): {
+  ideas: GoalView[];
+  sessions: GoalView[];
+} {
+  const { ideas = [], sessions = [] } = Object.groupBy(agentWork, ({ soloWork }) =>
+    soloWork ? 'sessions' : 'ideas',
+  );
+  return { ideas, sessions };
+}
+
+export function nameWorker(goal: GoalView | undefined, agentId: AgentId): string {
+  return goal?.soloWork ? 'Agent' : nameAgent(agentId);
 }
 
 export function needsOwner(goal: GoalView): boolean {
@@ -688,6 +731,11 @@ export function listAgentsOnGoal({ soloWork, work, agentCounts }: GoalView): Age
 
 export function readAgentState(goal: GoalView | undefined, agentId: AgentId): AgentState {
   return goal?.agents[agentId] ?? RESTING;
+}
+
+export function describeChatWait(chat: GoalView): string {
+  const [run] = chat.openRuns;
+  return run ? readAgentState(chat, run.agentId).detail : 'Thinking';
 }
 
 export function collectQuotableWords(goal: GoalView): string[] {
@@ -798,11 +846,12 @@ function createSoloWork(created: EventDataByType['goal.created']): SoloWork | nu
     taskKind && {
       taskKind,
       folder: created.folder ?? null,
-      chatModelId: created.chatModelId ?? null,
+      modelId: created.chatModelId ?? created.sessionModelId ?? null,
       unansweredWords: [created.text],
       openRequest: null,
       mayChangeFiles: false,
       allowedWebsites: [],
+      allowedAppTools: [],
     }
   );
 }
@@ -828,10 +877,15 @@ function changeSoloWork(goal: GoalView, change: Partial<SoloWork>): GoalView {
 function applyPermissionAnswer(
   goal: GoalView,
   runId: string | null,
-  { allowed, comment, coversFileChanges }: EventDataByType['permission.answered'],
+  {
+    allowed,
+    comment,
+    coversFileChanges,
+    coversAppTool = false,
+  }: EventDataByType['permission.answered'],
 ): GoalView {
   if (!goal.soloWork?.openRequest) return goal;
-  const { openRequest, mayChangeFiles, allowedWebsites } = goal.soloWork;
+  const { openRequest, mayChangeFiles, allowedWebsites, allowedAppTools } = goal.soloWork;
   const { action } = openRequest;
   const answered: GoalView = {
     ...changeSoloWork(goal, {
@@ -841,6 +895,10 @@ function applyPermissionAnswer(
         allowed && action.kind === 'openSite'
           ? [...allowedWebsites, readWebsite(action.address)]
           : allowedWebsites,
+      allowedAppTools:
+        coversAppTool && action.kind === 'useApp'
+          ? [...allowedAppTools, nameAppTool(action.appName, action.toolName)]
+          : allowedAppTools,
     }),
     stage: 'working',
   };
@@ -853,6 +911,7 @@ function applyPermissionAnswer(
 function noteAllowedAction(goal: GoalView, action: AskedAction): GoalView {
   switch (action.kind) {
     case 'changeFile':
+    case 'useApp':
       return goal;
     case 'runCommand':
       return addToConversation(goal, { kind: 'commandAllowed', command: action.command });
@@ -865,8 +924,24 @@ function findRun(goal: GoalView, runId: string | null): OpenRun | undefined {
   return goal.openRuns.find((run) => run.runId === runId);
 }
 
+function findTeamAgentId(goal: GoalView, runId: string | null): AgentId | null {
+  return goal.soloWork ? null : (findRun(goal, runId)?.agentId ?? null);
+}
+
 function findSearcherId(goal: GoalView, runId: string | null): AgentId {
   return findRun(goal, runId)?.agentId ?? 'business-analyst';
+}
+
+function keepAppUse(goal: GoalView, runId: string | null, use: AppUse): GoalView {
+  const planTaskId = findRun(goal, runId)?.planTaskId;
+  if (!planTaskId) return goal;
+  return {
+    ...goal,
+    work: changeWorkTask(goal.work, planTaskId, (task) => ({
+      ...task,
+      appUses: [...task.appUses, use],
+    })),
+  };
 }
 
 function keepWebFinding(goal: GoalView, runId: string | null, finding: WebFinding): GoalView {
@@ -966,6 +1041,11 @@ function addUp(amounts: number[]): number {
 function shortenToTitle(text: string): string {
   const line = text.trim().replace(/\s+/g, ' ');
   return line.length <= 60 ? line : `${line.slice(0, 57).trimEnd()}...`;
+}
+
+function dropSkillName(title: string, name: string): string {
+  const start = `/${name} `;
+  return title.toLowerCase().startsWith(start) ? title.slice(start.length) : title;
 }
 
 function withAgentState(goal: GoalView, agentId: AgentId, state: AgentState): GoalView {

@@ -19,6 +19,7 @@ import {
   groupRecords,
   type ModelLabels,
   type Period,
+  TOKEN_KINDS,
   type UsageGroup,
 } from './usageParts.ts';
 
@@ -27,7 +28,8 @@ const SAME_WITHIN_SHARE = 0.1;
 
 const BY_AGENT_IN_SENTENCE: Grouping = {
   ...BY_AGENT,
-  findName: ({ agentId, isChat }) => (isChat ? 'your chats' : nameAgentInSentence(agentId)),
+  findName: ({ agentId, section }) =>
+    section === 'team' ? nameAgentInSentence(agentId) : `your ${section}s`,
 };
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
@@ -72,9 +74,9 @@ export function writeUsageAsText(
   const dates = dateFormat.formatRange(findFirstDay(chosen, period, today), today);
   const totals = [
     `All tokens: ${formatExactly(countAllTokens(total))}`,
-    `Read: ${formatExactly(total.inputTokens + total.cacheWriteTokens)}`,
-    `Read again from cache: ${formatExactly(total.cachedInputTokens)}`,
-    `Written: ${formatExactly(total.outputTokens)}`,
+    ...TOKEN_KINDS.map(
+      ({ label, countTokens }) => `${label}: ${formatExactly(countTokens(total))}`,
+    ),
     `Answers: ${formatExactly(total.answerCount)}`,
     `Cost: ${formatUsd(total.costUsd)}`,
     ...(total.uncountedCount > 0 ? [describeUncounted(total.uncountedCount)] : []),
