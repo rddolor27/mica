@@ -2,6 +2,7 @@ import type { Reply } from './micaConnection.ts';
 import type { WantedModel } from './terminalModels.ts';
 
 const OPTION = /^--?(engine|model)(?:=(.*))?$/i;
+const REST_OF_NAME = /^\.\S+$/;
 
 type NameOptions = { engine?: string; model?: string };
 
@@ -39,7 +40,8 @@ export function combineNames(typedName: string, { engine, model }: NameOptions):
 function joinWordsCutByPowerShell(typedWords: string[]): string[] {
   return typedWords.reduce<string[]>((joined, word) => {
     const lastWord = joined.at(-1) ?? '';
-    const isCutOff = word.startsWith('.') && OPTION.test(lastWord) && lastWord.includes('=');
+    const isCutOff =
+      REST_OF_NAME.test(word) && OPTION.test(lastWord) && lastWord.includes('=');
     return isCutOff ? [...joined.slice(0, -1), lastWord + word] : [...joined, word];
   }, []);
 }

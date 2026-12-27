@@ -83,7 +83,7 @@ export async function findModel({
   const searches =
     engineName === null ? [searchModel(sources, modelName), ...searchesByEngine] : searchesByEngine;
   const found = searches.find(({ matches }) => matches.length > 0);
-  if (found) return chooseOnlyMatch(found);
+  if (found) return chooseOnlyMatch(found, sources);
   const missed = searchesByEngine.find((search) => search.sources.length > 0);
   if (missed) return { ok: false, message: explainMissingModel(missed, sources) };
   if (engineName !== null) return refuseUnknownEngine(engineName, sources);
@@ -129,16 +129,19 @@ function listMatches(models: TerminalModel[], typedName: string): TerminalModel[
   return matches ?? [];
 }
 
-function chooseOnlyMatch({ matches, modelName }: Search): Reply<TerminalModel> {
+function chooseOnlyMatch(
+  { matches, modelName }: Search,
+  allSources: ModelSource[],
+): Reply<TerminalModel> {
   const [model, ...others] = matches;
   if (!model || others.length > 0) {
     const reason = modelName === '' ? 'There is' : `"${modelName}" fits`;
     const names = listNames(matches).join('\n');
     return { ok: false, message: `${reason} more than one model. Choose one:\n${names}` };
   }
-  return model.problem === null
-    ? { ok: true, value: model }
-    : { ok: false, message: `${model.label} is not ready. ${model.problem}` };
+  if (model.problem === null) return { ok: true, value: model };
+  const reason = `${model.label} is not ready. ${model.problem}`;
+  return { ok: false, message: reason + suggestReadyModels(modelName, allSources) };
 }
 
 function explainMissingModel({ sources, modelName }: Search, allSources: ModelSource[]): string {
@@ -148,12 +151,18 @@ function explainMissingModel({ sources, modelName }: Search, allSources: ModelSo
     readyModels.length > 0
       ? [`There is no "${modelName}" in ${labels}. These models are there:`, ...listNames(readyModels)]
       : sources.map((source) => `${source.label} is not ready. ${findProblem(source)}`);
-  const otherModels =
-    modelName === '' ? [] : searchModel(allSources, modelName).matches.filter(isReady);
-  const otherPart = [`These fit "${modelName}" and are ready:`, ...listNames(otherModels)];
-  return [reasons, ...(otherModels.length > 0 ? [otherPart] : [])]
-    .map((lines) => lines.join('\n'))
-    .join('\n\n');
+  return reasons.join('\n') + suggestReadyModels(modelName, allSources);
+}
+
+function suggestReadyModels(modelName: string, sources: ModelSource[]): string {
+  if (modelName === '') return '';
+  const readySources = sources.map((source) => ({
+    ...source,
+    models: source.models.filter(isReady),
+  }));
+  const { matches } = searchModel(readySources, modelName);
+  if (matches.length === 0) return '';
+  return `\n\nThese fit "${modelName}" and are ready:\n${listNames(matches).join('\n')}`;
 }
 
 function findProblem({ problem, models }: ModelSource): string {
