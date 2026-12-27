@@ -18,6 +18,7 @@ The owner creates agents for the team, each with its own role, "so we can have m
 | 6 | Who gives it work? | The orchestrator, when it plans. It reads what each agent does and chooses the best one. The owner approves the plan | Assumed |
 | 7 | Can one agent do several tasks at once? | Yes, up to three. The office then shows it several times, with a number, like the writers | Assumed |
 | 8 | What happens to old work when an agent is renamed or removed? | Finished work keeps the old name. Open work that needs the agent pauses and says why | Assumed |
+| 9 | Does QA know the role of the agent? | Yes, since 27 December 2026. QA gets what the agent does and how the owner wants it to work, so it accepts a part that the role asks for. What the approved requirements leave out stays out | Assumed |
 
 ## Rules for names
 
@@ -36,7 +37,7 @@ The owner creates agents for the team, each with its own role, "so we can have m
 - [x] An idea whose agent was removed pauses with a clear message, and goes on after the agent is created again.
 - [x] Settings that were saved before this change still work, and so do old ideas.
 
-Checked on 24 December 2026 with the fake model, and once with Granite on this PC. No cloud model has worked as an own agent yet.
+Checked on 24 December 2026 with the fake model, and once with Granite on this PC. On 27 December 2026 Claude Haiku worked as three own agents of one team: see `ready-teams.md`.
 
 ## Out of scope
 

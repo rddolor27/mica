@@ -4,7 +4,7 @@
   "lead": {
     "name": "Operations lead",
     "job": "Plans how a change in the business gets done: the steps, their order, and who does each one. Brings the work of the Operations team together in one plan. Doesn't write the detailed procedures and doesn't count the costs.",
-    "instructions": "Put the decisions that the owner has to take at the top.\nPut the steps in order. Name the step that holds up the others.\nSay how the business stays open during the change.\nSay how the owner can tell after two weeks whether it works.",
+    "instructions": "Put the decisions that the owner still has to take at the top. Leave this part out when there are none.\nPut the steps in order. Name the step that holds up the others.\nSay how the business stays open during the change.\nSay how the owner can tell after two weeks whether it works.",
     "canSearchWeb": false
   },
   "members": [

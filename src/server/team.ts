@@ -27,6 +27,7 @@ type AgentRole<Id extends RoleId> = RoleLimits & {
   id: Id;
   title: string;
   canDo: string;
+  howToWork?: string;
   reportsTo: Superior;
   teamName?: string;
   defaultModelId: string;
@@ -140,6 +141,7 @@ export class Team {
         id: findOwnAgentId(agent),
         title: agent.name,
         canDo: describeOwnJob(agent),
+        howToWork: agent.instructions,
         reportsTo: lead ? findOwnAgentId(lead) : 'orchestrator',
         teamName: agent.team?.name,
         defaultModelId: agent.modelId,

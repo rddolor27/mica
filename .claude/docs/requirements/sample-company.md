@@ -41,3 +41,4 @@ Deleting other ideas, a sample in another language, and a sample that a real mod
 
 - `npm run sample` would be shorter than `node scripts/sample-company.ts`. It needs a line in `package.json`.
 - After the sample was removed, an older version of the app can't open the saved work. Keep a copy of `data/` before you go back to one.
+- When an update changes the texts of a ready team, a sample from before the update counts as changed by you. "Remove the sample" then leaves its team in Settings, and you can remove it there.

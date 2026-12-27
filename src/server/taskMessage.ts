@@ -1,4 +1,13 @@
-import type { Answer, Finding, SourceChat, TaskKind, WebFinding } from '../shared/events.ts';
+import { isOwnAgent } from '../shared/agents.ts';
+import type {
+  Answer,
+  Finding,
+  PlanTask,
+  SourceChat,
+  TaskDoer,
+  TaskKind,
+  WebFinding,
+} from '../shared/events.ts';
 import type { GoalView, SoloWork } from '../shared/goalView.ts';
 import { findWorkTask, type WorkTask } from '../shared/work.ts';
 import { describeEarlierWork } from './soloWork/earlierWork.ts';
@@ -18,6 +27,7 @@ const BLOCK_NAMES = [
   'team',
   'plan',
   'task',
+  'author_role',
   'document',
   'earlier_document',
   'earlier_work',
@@ -83,7 +93,9 @@ function listInputs(
   team: LoadedRole[],
   planTaskId: string | null,
 ): (string | false | null)[] {
-  if (goal.work && planTaskId) return listDocumentInputs(goal, goal.work, taskKind, planTaskId);
+  if (goal.work && planTaskId) {
+    return listDocumentInputs(goal, goal.work, taskKind, team, planTaskId);
+  }
   return taskKind === 'plan' ? listPlanInputs(goal, team) : listPageInputs(goal, taskKind);
 }
 
@@ -115,15 +127,18 @@ function listDocumentInputs(
   goal: GoalView,
   work: WorkTask[],
   taskKind: TaskKind,
+  team: LoadedRole[],
   planTaskId: string,
 ): (string | false | null)[] {
   const workTask = findWorkTask(work, planTaskId);
-  const { task, document, webFindings, findings, isAccepted, openCorrection, ownerWords } = workTask;
-  const { id, title, result, doneWhen, covers, waitsFor } = task;
+  const { task, doer, document, webFindings, findings, isAccepted, openCorrection, ownerWords } =
+    workTask;
+  const { id, title, result, doneWhen, covers } = task;
   return [
     wrapData('page', goal.page),
-    ...waitsFor.map((earlierId) => describeEarlierTask(findWorkTask(work, earlierId))),
+    ...listTasksToBuildOn(task, work).map(describeEarlierTask),
     wrapData('task', { id, title, result, doneWhen, covers }),
+    taskKind === 'checkDocument' && describeAuthorRole(team, doer),
     webFindings.length > 0 && describeWebFindings(webFindings),
     document && wrapData('document', document),
     ownerWords.length > 0 && wrap('owner_words', ownerWords.join('\n\n')),
@@ -134,6 +149,26 @@ function listDocumentInputs(
       wrapFindings(findings),
     openCorrection && wrap('correction', openCorrection),
   ];
+}
+
+function listTasksToBuildOn({ waitsFor }: PlanTask, work: WorkTask[]): WorkTask[] {
+  return work.filter(({ task: { id }, doer, document }) =>
+    doer === 'owner' && document ? isBehind(id, waitsFor, work) : waitsFor.includes(id),
+  );
+}
+
+function isBehind(earlierId: string, waitsFor: string[], work: WorkTask[]): boolean {
+  return (
+    waitsFor.includes(earlierId) ||
+    waitsFor.some((id) => isBehind(earlierId, findWorkTask(work, id).task.waitsFor, work))
+  );
+}
+
+function describeAuthorRole(team: LoadedRole[], doer: TaskDoer): string | null {
+  const author = team.find(({ id }) => id === doer);
+  if (!author || !isOwnAgent(author.id)) return null;
+  const { canDo, howToWork } = author;
+  return wrapData('author_role', { canDo, howToWork });
 }
 
 function describeEarlierTask({ task, doer, document }: WorkTask): string {
