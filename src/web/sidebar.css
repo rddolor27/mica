@@ -36,7 +36,8 @@
 
 .goal-list,
 .goal-list ul,
-.team-list {
+.team-list,
+.team-list ul {
   padding: 0;
   list-style: none;
 }
@@ -207,6 +208,12 @@
   align-items: baseline;
   column-gap: 10px;
   padding: 5px 10px;
+}
+
+.team-list ul {
+  grid-column: 1 / -1;
+  margin: 5px -10px -5px 3px;
+  border-left: 1px solid var(--line-strong);
 }
 
 .member-title {

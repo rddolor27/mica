@@ -6,14 +6,17 @@ import {
   MAX_JOB_LENGTH,
   type OwnAgent,
 } from '../../shared/ownAgents.ts';
-import { FIRST_PROJECT } from '../../shared/projects.ts';
 import type { ProviderInfo } from '../../shared/settings.ts';
 import { createElement } from '../dom.ts';
 import { createPortrait } from '../office/portrait.ts';
 import { createModelPicker } from './modelPicker.ts';
 import { createSwitchRow } from './switchRow.ts';
 
-const EVERY_PROJECT = '';
+export type CardPlace = {
+  field: HTMLElement | null;
+  describe(): string;
+  read(): Pick<OwnAgent, 'project' | 'team'>;
+};
 
 export type OwnAgentCard = {
   element: HTMLElement;
@@ -27,9 +30,9 @@ export type OwnAgentCard = {
 export function createOwnAgentCard(
   id: string,
   agent: OwnAgent,
-  projectNames: string[],
+  place: CardPlace,
   providers: ProviderInfo[],
-  remove: () => void,
+  remove: (() => void) | null,
 ): OwnAgentCard {
   const name = createTextField(
     `${id}-name`,
@@ -47,7 +50,7 @@ export function createOwnAgentCard(
     'What does it do?',
     'The orchestrator reads this when it decides who gets a task.',
     createElement('textarea', {
-      rows: 2,
+      rows: 3,
       maxLength: MAX_JOB_LENGTH,
       placeholder: 'Finds and compares competitors, prices and customers.',
       value: agent.job,
@@ -64,7 +67,6 @@ export function createOwnAgentCard(
       value: agent.instructions,
     }),
   );
-  const place = createPlaceChoice(`${id}-place`, agent.project, projectNames);
   const search = createSwitchRow(
     'May look things up on the web',
     'Works with models that can search the web, at most five times for each task.',
@@ -74,12 +76,6 @@ export function createOwnAgentCard(
   const title = createElement('span', { className: 'own-agent-name' });
   const summaryText = createElement('span', { className: 'own-agent-job' });
   const face = createElement('span', { className: 'own-agent-face' });
-  const removeButton = createElement('button', {
-    type: 'button',
-    className: 'button',
-    textContent: 'Remove this agent',
-  });
-  removeButton.addEventListener('click', remove);
   const card = createElement(
     'details',
     { className: 'own-agent', open: agent.name === '' },
@@ -95,10 +91,10 @@ export function createOwnAgentCard(
       name.element,
       job.element,
       instructions.element,
-      place.element,
+      place.field,
       search.element,
       picker.element,
-      removeButton,
+      remove && createRemoveButton(remove),
     ),
   );
   const fields = [name, job, picker];
@@ -123,14 +119,13 @@ export function createOwnAgentCard(
   };
 
   function readAgent(): OwnAgent {
-    const project = place.select.value;
     return {
       name: name.readText().replace(/\s+/g, ' '),
       job: job.readText(),
       instructions: instructions.readText(),
       modelId: picker.readModelId(),
       canSearchWeb: search.input.checked,
-      ...(project === EVERY_PROJECT ? {} : { project }),
+      ...place.read(),
     };
   }
 
@@ -140,8 +135,18 @@ export function createOwnAgentCard(
       face.replaceChildren(createPortrait(createOwnAgentId(shown.name)));
     }
     title.textContent = shown.name || 'New agent';
-    summaryText.textContent = shown.project ? `Only in ${shown.project}` : 'In every project';
+    summaryText.textContent = place.describe();
   }
+}
+
+function createRemoveButton(remove: () => void): HTMLButtonElement {
+  const button = createElement('button', {
+    type: 'button',
+    className: 'button',
+    textContent: 'Remove this agent',
+  });
+  button.addEventListener('click', remove);
+  return button;
 }
 
 type TextField = {
@@ -183,34 +188,4 @@ function createTextField(
     input.ariaInvalid = String(problem !== null);
     problemText.textContent = problem ?? '';
   }
-}
-
-function createPlaceChoice(
-  id: string,
-  chosenProject: string | undefined,
-  projectNames: string[],
-): { element: HTMLElement; select: HTMLSelectElement } {
-  const knownNames = projectNames.length > 0 ? projectNames : [FIRST_PROJECT];
-  const names = new Set([...knownNames, ...(chosenProject ? [chosenProject] : [])]);
-  const select = createElement(
-    'select',
-    { id },
-    createElement('option', { value: EVERY_PROJECT, textContent: 'In every project' }),
-    ...[...names].map((name) =>
-      createElement('option', {
-        value: name,
-        textContent: `Only in ${name}`,
-        selected: name === chosenProject,
-      }),
-    ),
-  );
-  return {
-    element: createElement(
-      'div',
-      {},
-      createElement('label', { htmlFor: id, textContent: 'Where does it work?' }),
-      select,
-    ),
-    select,
-  };
 }

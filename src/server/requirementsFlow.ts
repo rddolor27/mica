@@ -366,9 +366,9 @@ export class RequirementsFlow {
     if (choices.length !== goal.plan.tasks.length) {
       return reject('Name each task of the plan once, and no other task.');
     }
-    const authorIds = this.#team.listAuthorIds(goal.project);
+    const authors = this.#team.listAuthors(goal.project);
     const stranger = Object.values(doers).find(
-      (doer) => isAuthor(doer) && !authorIds.includes(doer),
+      (doer) => isAuthor(doer) && !authors.some(({ id }) => id === doer),
     );
     if (stranger) return reject('An agent in your choice is not on the team of this project.');
     if (goal.plan.tasks.every(({ id }) => doers[id] === 'nobody')) {
@@ -688,7 +688,7 @@ export class RequirementsFlow {
       ...chosen,
       role,
       tools: createTools(
-        this.#team.listAuthorIds(project),
+        this.#team.listAuthors(project),
         soloWork ? this.#createSoloTools(soloWork) : [],
       ).filter(
         ({ name }) => toolNames.includes(name) && (name !== 'search_web' || canSearch),

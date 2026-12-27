@@ -27,7 +27,7 @@ const WEB_TEXT =
   'One agent can use websites for you, in a browser window of its own. Choose "One agent on the web" when you start something new. The first time, Windows can ask if this program may use your network. Press Cancel there: Mica needs it only on this computer.';
 
 const AGENTS_TEXT =
-  'Give an agent a role, and the orchestrator gives it the tasks that fit. Each task ends in a document, and QA checks it.';
+  'Give an agent a role, and the orchestrator gives it the tasks that fit. Each task ends in a document, and QA checks it. In a team, the agents report to a lead, who makes one document out of theirs.';
 
 const COLOUR_TEXT =
   'The logo, the buttons, the background and the office use this colour. Red always means that something had a problem. The icon of the program in Windows stays ice blue.';

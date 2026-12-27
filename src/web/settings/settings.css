@@ -524,7 +524,11 @@
 }
 
 .own-agents-empty {
-  margin-block: 20px 14px;
+  margin-top: 20px;
+}
+
+.single-agents > .own-agents:empty + .button {
+  margin-top: 16px;
 }
 
 .own-agent {
@@ -602,6 +606,39 @@
 
 .own-agent-fields > .button {
   justify-self: start;
+}
+
+.own-team,
+.ready-teams {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.own-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.own-team select {
+  margin-top: 6px;
+}
+
+.own-team .own-agents {
+  margin-bottom: 0;
+}
+
+.own-team-members {
+  margin: 8px 0 0 30px;
+  padding-left: 18px;
+  border-left: 1px solid var(--line-strong);
+}
+
+.own-team-members .own-agents {
+  margin-block: 0 8px;
 }
 
 .colour-sample {

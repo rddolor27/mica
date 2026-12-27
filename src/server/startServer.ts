@@ -164,6 +164,8 @@ export async function startServer(): Promise<RunningServer> {
       id: role.id,
       modelLabel: modelChooser.findRoleModel(role)?.model.label ?? null,
       mostAtOnce: modelChooser.countMostAtOnce(role),
+      reportsTo: role.reportsTo,
+      teamName: role.teamName,
     };
   }
 }

@@ -4,7 +4,7 @@
 
 Mica is an agent harness with its own engine, and it works with 7 others. An engine is a program that runs AI models on your own computer. You choose which one to use. Mica Engine is built on llama.cpp and does the most by itself. Mica also knows Ollama, LM Studio, llama.cpp, Basalt, Strata, Splash and vLLM, and shows which ones your computer can run. It also connects to Claude, OpenAI, Gemini and DeepSeek in the cloud, and it can work through Claude Code or Codex with the plan you already have. You choose the model for each agent, and you can mix them.
 
-The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. You can add agents of your own, each with its own role.
+The agents work as a small team, and you are in charge. You say what you want in your own words. The business analyst turns it into requirements, QA checks them, and you approve them. Then the orchestrator makes a plan, the writers write the documents, and QA checks each one. You can add agents of your own, each with its own role. Or add a ready team with a lead.
 
 For work on your own files, you can also give one agent a folder. It reads the files, changes them and runs commands, and it asks you first. Or let one agent use websites for you, in a browser window of its own. And when you only have a question, ask one model directly.
 
@@ -74,7 +74,7 @@ The office is off at first, and your team works the same without it. To turn it 
 - **Each project is a building on the map.** You choose the project when you send an idea, or type a new name.
 - **Each idea is a floor** with its own team. The oldest idea is on floor 1.
 - **The map shows who needs you.** A sign says "Needs you" or "Had a problem". The lines around a building are bright while agents work there.
-- **Click a building to go in.** Click the name of a floor to open that idea, or click an agent to see its model and what it does now. **Back to the map** brings you out again.
+- **Click a building to go in.** Click the name of a floor to open that idea, or click an agent to see who it reports to, its model and what it does now. **Back to the map** brings you out again.
 - **Look closer or see more.** Use − and + at the top of the office, hold Ctrl and turn the mouse wheel, or press + and −. Close by, you also see the task of each agent. Click the percent, or press 0, to fit the building again.
 - **Move around** with the mouse wheel, or hold the left mouse button and drag. A big team gets a big room, so there may be more to the left, to the right and below.
 - **The board on the wall is the plan.** Each hexagon is one task: an empty one waits, a blinking one is being worked on or needs you, a dark one is written, a bright one is accepted, and a red one had a problem.
@@ -185,6 +185,20 @@ Press the plus next to **Team**, or open **Settings**, then **Your agents**. Pre
 
 Each task of an agent ends in a document, and QA checks it. When you change or remove an agent, finished work stays as it is. Open work that needs a removed agent pauses and tells you.
 
+## Add a ready team
+
+**Your agents** in Settings also offers three teams: Marketing, Operations and Research. Each has a lead and two agents, and their roles are already written. Press **Add**, choose where the team works, and save. After that you can change every role, add agents to the team and remove them. The lead stays as long as the team does.
+
+Every agent reports to somebody:
+
+- The orchestrator reports to you.
+- The business analyst, the Writer, QA, the leads and your agents without a team report to the orchestrator.
+- The other agents of a team report to their lead.
+
+When a plan has two or more tasks for one team, its lead gets a task too. The lead waits for the others and makes one document out of theirs, so you can read one result. This is one more document to write and to check, so it uses more tokens. When a team has only one task, its lead stays out.
+
+Each ready team is a file in `roles/ready-teams/`. A change there counts for the teams that you add after it.
+
 ## Make a plan
 
 After you approve the requirements, press **Make a plan**. The orchestrator splits the work into tasks: who does each one, what it delivers and which requirements it is for. You approve the plan or say what should change.
@@ -202,7 +216,7 @@ Press **Start the work** after you approve the plan. Each task ends in a documen
 
 The standard writers can't look things up on the web. What they don't know, they put under "Still open" in the document. An agent of your own can search when you turn that on.
 
-Keep a copy of the `data/` folder before you go back to an older version of the app. An older version can't open an idea whose work has started.
+Keep a copy of the `data/` folder before you go back to an older version of the app. An older version can't open an idea whose work has started. It also can't read settings with a team in them, and then uses its standard settings.
 
 ## Web search
 
@@ -248,7 +262,7 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 
 | Folder | Content |
 |---|---|
-| `roles/` | Who is on the team, their limits and their instructions |
+| `roles/` | Who is on the team, their limits and their instructions. `ready-teams/` has the teams that you can add |
 | `src/server/` | The event log, the agent loop, the tools and the workflow |
 | `src/server/providers/` | One folder for each cloud provider and the fake model: its code, and `models.json` with its models, prices and limits |
 | `src/server/engines/` | One folder for each engine on this computer: its code, `engine.json` with what it needs, and `install.json` with what Mica downloads for it. `more-models.json` lists the models that you can add. `limits.json` holds what we ask of them all |

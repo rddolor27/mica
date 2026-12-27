@@ -145,7 +145,10 @@ function describeEarlierTask({ task, doer, document }: WorkTask): string {
 function listPlanInputs(goal: GoalView, team: LoadedRole[]): (string | null)[] {
   return [
     wrapData('page', goal.page),
-    wrap('team', team.map(({ id, canDo }) => `${id}: ${canDo}`).join('\n')),
+    wrapData(
+      'team',
+      team.map(({ id, canDo, teamName, reportsTo }) => ({ id, canDo, team: teamName, reportsTo })),
+    ),
     goal.plan && wrapData('plan', goal.plan),
     goal.openPlanCorrection && wrap('correction', goal.openPlanCorrection),
   ];

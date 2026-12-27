@@ -1,8 +1,17 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isAuthorId, type Superior } from '../shared/agents.ts';
 import type { AuthorId, RoleId, SoloTaskKind, StandardRoleId } from '../shared/events.ts';
-import { findOwnAgentId, type OwnAgent, worksInProject } from '../shared/ownAgents.ts';
+import {
+  findLead,
+  findOwnAgentId,
+  listTeamMembers,
+  type OwnAgent,
+  worksInProject,
+} from '../shared/ownAgents.ts';
+import type { ReadyTeam } from '../shared/readyTeams.ts';
+import { readyTeamSchema } from './readyTeamSchema.ts';
 import { findSchemaProblem, type JsonSchema, type ObjectSchema } from './schema.ts';
 
 type RoleLimits = {
@@ -17,6 +26,8 @@ type AgentRole<Id extends RoleId> = RoleLimits & {
   id: Id;
   title: string;
   canDo: string;
+  reportsTo: Superior;
+  teamName?: string;
   defaultModelId: string;
 };
 
@@ -29,10 +40,16 @@ export type TeamFiles = {
   standardRoles: LoadedRole<StandardRoleId>[];
   ownAgentLimits: RoleLimits;
   ownAgentInstructions: string;
+  leadInstructions: string;
+  memberInstructions: string;
+  readyTeams: ReadyTeam[];
   soloRoles: Record<SoloTaskKind, LoadedRole<'orchestrator'>>;
 };
 
 const ROLE_IDS: StandardRoleId[] = ['orchestrator', 'business-analyst', 'writer', 'qa'];
+const SUPERIORS: Superior[] = ['owner', 'orchestrator'];
+
+const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 
 const limitProperties: Record<keyof RoleLimits, JsonSchema> = {
   maxOutputTokens: { type: 'integer', minimum: 1 },
@@ -58,10 +75,11 @@ const teamSchema: JsonSchema = {
       id: { type: 'string', enum: ROLE_IDS },
       title: { type: 'string', minLength: 1 },
       canDo: { type: 'string', minLength: 1 },
+      reportsTo: { type: 'string', enum: SUPERIORS },
       defaultModelId: { type: 'string', minLength: 1 },
       ...limitProperties,
     },
-    required: ['id', 'title', 'canDo', 'defaultModelId', ...limitsSchema.required],
+    required: ['id', 'title', 'canDo', 'reportsTo', 'defaultModelId', ...limitsSchema.required],
     additionalProperties: false,
   },
 };
@@ -79,6 +97,10 @@ export class Team {
     return this.#files.standardRoles;
   }
 
+  listReadyTeams(): ReadyTeam[] {
+    return this.#files.readyTeams;
+  }
+
   listOwnRoles(): { role: LoadedRole; project: string | undefined }[] {
     return this.#readOwnAgents().map((agent) => ({
       role: this.#createOwnRole(agent),
@@ -94,9 +116,10 @@ export class Team {
     ];
   }
 
-  listAuthorIds(project: string): AuthorId[] {
-    const ownAgents = this.#readOwnAgents().filter((agent) => worksInProject(agent, project));
-    return ['writer', ...ownAgents.map(findOwnAgentId)];
+  listAuthors(project: string): LoadedRole<AuthorId>[] {
+    return this.listRoles(project).filter((role): role is LoadedRole<AuthorId> =>
+      isAuthorId(role.id),
+    );
   }
 
   readSoloRole(taskKind: SoloTaskKind): LoadedRole {
@@ -109,23 +132,40 @@ export class Team {
 
   #createOwnRole(agent: OwnAgent): LoadedRole {
     const { ownAgentLimits, ownAgentInstructions } = this.#files;
+    const lead = findLead(agent, this.#readOwnAgents());
     return addInstructions(
       {
         ...ownAgentLimits,
         id: findOwnAgentId(agent),
         title: agent.name,
         canDo: describeOwnJob(agent),
+        reportsTo: lead ? findOwnAgentId(lead) : 'orchestrator',
+        teamName: agent.team?.name,
         defaultModelId: agent.modelId,
         maxWebSearches: agent.canSearchWeb ? ownAgentLimits.maxWebSearches : 0,
       },
       [
         ownAgentInstructions.trimEnd(),
         `## Your role\n\nYou are the ${agent.name} of this team. ${agent.job}`,
+        ...this.#describeTeamPlace(agent, lead),
         ...(agent.instructions === ''
           ? []
           : [`## How the owner wants you to work\n\n${agent.instructions}`]),
       ].join('\n\n'),
     );
+  }
+
+  #describeTeamPlace(agent: OwnAgent, lead: OwnAgent | null): string[] {
+    const { leadInstructions, memberInstructions } = this.#files;
+    if (lead) {
+      const place = `You are in the ${agent.team?.name} team and report to the ${lead.name}.`;
+      return [`## Your team\n\n${place}`, memberInstructions.trimEnd()];
+    }
+    const members = agent.team ? listTeamMembers(agent, this.#readOwnAgents()) : [];
+    if (members.length === 0) return [];
+    const names = listFormat.format(members.map(({ name }) => name));
+    const place = `You lead the ${agent.team?.name} team. These agents report to you: ${names}.`;
+    return [`## Your team\n\n${place}`, leadInstructions.trimEnd()];
   }
 }
 
@@ -139,12 +179,21 @@ export function loadTeamFiles(folder: string): TeamFiles {
     ),
     ownAgentLimits: readRoleFile<RoleLimits>(folder, 'own-agent.json', limitsSchema),
     ownAgentInstructions: readFileSync(join(folder, 'own-agent.md'), 'utf8'),
+    leadInstructions: readFileSync(join(folder, 'team-lead.md'), 'utf8'),
+    memberInstructions: readFileSync(join(folder, 'team-member.md'), 'utf8'),
+    readyTeams: loadReadyTeams(join(folder, 'ready-teams')),
     soloRoles: {
       workInFolder: loadSoloRole(folder, roles, 'folder-work'),
       workOnWeb: loadSoloRole(folder, roles, 'web-work'),
       answerInChat: loadSoloRole(folder, roles, 'chat'),
     },
   };
+}
+
+function loadReadyTeams(folder: string): ReadyTeam[] {
+  return readdirSync(folder).map((fileName) =>
+    readRoleFile<ReadyTeam>(folder, fileName, readyTeamSchema),
+  );
 }
 
 function loadSoloRole(

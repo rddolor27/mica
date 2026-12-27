@@ -2,15 +2,10 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { isOwnAgent } from '../shared/agents.ts';
 import type { RoleId } from '../shared/events.ts';
 import { DEFAULT_MAIN_COLOUR, MAIN_COLOURS } from '../shared/mainColours.ts';
-import {
-  findAgentNameProblem,
-  MAX_AGENT_INSTRUCTIONS_LENGTH,
-  MAX_AGENT_NAME_LENGTH,
-  MAX_JOB_LENGTH,
-  MAX_OWN_AGENTS,
-} from '../shared/ownAgents.ts';
+import { findAgentNameProblem, findTeamProblem, MAX_OWN_AGENTS } from '../shared/ownAgents.ts';
 import { MAX_PROJECT_NAME_LENGTH } from '../shared/projects.ts';
 import type { Settings, SpendingLimits } from '../shared/settings.ts';
+import { readyAgentProperties, teamNameSchema } from './readyTeamSchema.ts';
 import type { CommandResult } from './requirementsFlow.ts';
 import { findSchemaProblem, type ObjectSchema } from './schema.ts';
 
@@ -42,14 +37,17 @@ export const settingsSchema: ObjectSchema = {
       items: {
         type: 'object',
         properties: {
-          name: { type: 'string', minLength: 1, maxLength: MAX_AGENT_NAME_LENGTH },
-          job: { type: 'string', minLength: 1, maxLength: MAX_JOB_LENGTH },
-          instructions: { type: 'string', maxLength: MAX_AGENT_INSTRUCTIONS_LENGTH },
+          ...readyAgentProperties,
           modelId: { type: 'string', minLength: 1 },
-          canSearchWeb: { type: 'boolean' },
           project: { type: 'string', minLength: 1, maxLength: MAX_PROJECT_NAME_LENGTH },
+          team: {
+            type: 'object',
+            properties: { name: teamNameSchema, isLead: { type: 'boolean' } },
+            required: ['name', 'isLead'],
+            additionalProperties: false,
+          },
         },
-        required: ['name', 'job', 'instructions', 'modelId', 'canSearchWeb'],
+        required: [...Object.keys(readyAgentProperties), 'modelId'],
         additionalProperties: false,
       },
     },
@@ -134,8 +132,10 @@ function useDefaultSettings(filePath: string, reason: string): SettingsFile {
 }
 
 function findSettingsProblem({ limits, ownAgents }: Settings): string | null {
-  const nameProblems = ownAgents.map((agent) => findAgentNameProblem(agent, ownAgents));
-  return findLimitsProblem(limits) ?? nameProblems.find((problem) => problem !== null) ?? null;
+  const agentProblems = ownAgents.map(
+    (agent) => findAgentNameProblem(agent, ownAgents) ?? findTeamProblem(agent, ownAgents),
+  );
+  return findLimitsProblem(limits) ?? agentProblems.find((problem) => problem !== null) ?? null;
 }
 
 function findLimitsProblem({ perGoalUsd, perDayUsd }: SpendingLimits): string | null {

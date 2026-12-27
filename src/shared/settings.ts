@@ -4,6 +4,7 @@ import type { HarnessInfo } from './harnesses.ts';
 import type { MainColourId } from './mainColours.ts';
 import type { ModelEntry } from './models.ts';
 import type { OwnAgent } from './ownAgents.ts';
+import type { ReadyTeam } from './readyTeams.ts';
 import type { WebKitState } from './webKit.ts';
 
 export type SpendingLimits = { perGoalUsd: number; perDayUsd: number };
@@ -35,6 +36,7 @@ export type SettingsInfo = {
   fileProblem: string | null;
   roles: RoleModel[];
   ownAgents: OwnAgent[];
+  readyTeams: ReadyTeam[];
   limits: SpendingLimits;
   mainColour: MainColourId;
   showsOffice: boolean;

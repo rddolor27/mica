@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
-import { isOwnAgent } from '../../../shared/agents.ts';
+import { isOwnAgent, type Superior } from '../../../shared/agents.ts';
 import type {
   Answer,
   Finding,
@@ -13,6 +13,7 @@ import type {
   TaskDocument,
 } from '../../../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../../../shared/events.ts';
+import { FEWEST_TASKS_FOR_LEAD } from '../../../shared/ownAgents.ts';
 import type {
   Message,
   ModelProvider,
@@ -95,6 +96,10 @@ const scenarios: Record<string, Scenario> = {
   forgetsRequirement: (request) =>
     offers(request, 'save_plan') && !hasFailedCall(request)
       ? callTool('save_plan', changeFirstTask(request, { covers: [] }))
+      : answerFromTemplate(request),
+  forgetsLead: (request) =>
+    offers(request, 'save_plan') && !hasFailedCall(request)
+      ? callTool('save_plan', giveLeadTasksToWriter(request))
       : answerFromTemplate(request),
   plansInCircle: (request) =>
     offers(request, 'save_plan') && !hasFailedCall(request)
@@ -415,6 +420,8 @@ function changePage(request: ModelRequest): ModelReply {
 
 type FakePlan = Omit<Plan, 'tasks'> & { tasks: Omit<PlanTask, 'id'>[] };
 
+type OwnAgentOnTeam = { id: OwnAgentId; team?: string; reportsTo: Superior };
+
 function makePlan(request: ModelRequest): FakePlan {
   const requirementIds = readPage(request.messages).requirements.map(({ id }) => id);
   const [savedPlan] = readBlocks(request.messages, 'plan').map((block) => JSON.parse(block) as Plan);
@@ -422,9 +429,9 @@ function makePlan(request: ModelRequest): FakePlan {
   const corrections = readBlocks(request.messages, 'correction').flatMap(splitIntoSentences);
   return {
     summary:
-      'This is the fake model. It made one task for each of your first requirements and gave them to your own agents first. Then come a decision and a summary. A real model plans the work that your idea needs.',
+      'This is the fake model. It made one task for each of your first requirements and gave them to your own agents first. The lead of a team brings its work together. Then come a decision and a summary. A real model plans the work that your idea needs.',
     tasks: [
-      ...(savedTasks ?? createFixedTasks(requirementIds, readOwnAgentIds(request.messages))),
+      ...(savedTasks ?? createFixedTasks(requirementIds, readOwnAgents(request.messages))),
       ...corrections.map((correction) => ({
         title: capitalize(correction),
         worker: 'owner' as const,
@@ -439,25 +446,36 @@ function makePlan(request: ModelRequest): FakePlan {
   };
 }
 
-function createFixedTasks(
-  requirementIds: string[],
-  ownAgentIds: OwnAgentId[],
-): FakePlan['tasks'] {
-  const taskCount = Math.max(USUAL_TASKS_SIDE_BY_SIDE, ownAgentIds.length);
-  const firstTasks: FakePlan['tasks'] = requirementIds
-    .slice(0, Math.min(MAX_TASKS_SIDE_BY_SIDE, taskCount))
+function createFixedTasks(requirementIds: string[], ownAgents: OwnAgentOnTeam[]): FakePlan['tasks'] {
+  const leads = ownAgents.filter(({ id }) => ownAgents.some(({ reportsTo }) => reportsTo === id));
+  const specialists = ownAgents.filter((agent) => !leads.includes(agent));
+  const taskCount = Math.max(USUAL_TASKS_SIDE_BY_SIDE, specialists.length);
+  const firstTasks = requirementIds
+    .slice(0, Math.min(MAX_TASKS_SIDE_BY_SIDE - leads.length, taskCount))
     .map((requirementId, index) => ({
       title: `Describe how ${requirementId} works.`,
-      worker: ownAgentIds[index] ?? 'writer',
+      worker: specialists[index]?.id ?? ('writer' as const),
       newRoleName: '',
       result: `A short description of ${requirementId}.`,
       doneWhen: `A reader can explain ${requirementId} after reading it once.`,
       covers: [requirementId],
       waitsFor: [],
     }));
-  const firstIds = firstTasks.map((_, index) => `T${index + 1}`);
+  const firstIds = nameTasks(firstTasks);
+  const leadTasks = leads.flatMap(({ id: leadId, team }) => {
+    const memberIds = specialists.filter(({ reportsTo }) => reportsTo === leadId).map(({ id }) => id);
+    const teamTaskIds = firstIds.filter((_, index) =>
+      memberIds.some((memberId) => memberId === firstTasks[index]?.worker),
+    );
+    return teamTaskIds.length < FEWEST_TASKS_FOR_LEAD
+      ? []
+      : [bringTogether(leadId, team, teamTaskIds, requirementIds)];
+  });
+  const joinedIds = leadTasks.flatMap(({ waitsFor }) => waitsFor);
+  const openIds = nameTasks([...firstTasks, ...leadTasks]).filter((id) => !joinedIds.includes(id));
   return [
     ...firstTasks,
+    ...leadTasks,
     {
       title: 'Decide what comes first.',
       worker: 'owner',
@@ -465,7 +483,7 @@ function createFixedTasks(
       result: 'Your decision.',
       doneWhen: 'You have named one thing.',
       covers: requirementIds.slice(0, 1),
-      waitsFor: firstIds,
+      waitsFor: openIds,
     },
     {
       title: 'Write the summary.',
@@ -474,9 +492,30 @@ function createFixedTasks(
       result: 'One page that puts everything together.',
       doneWhen: 'Every earlier document is in the summary.',
       covers: requirementIds,
-      waitsFor: [...firstIds, `T${firstIds.length + 1}`],
+      waitsFor: [...openIds, `T${firstTasks.length + leadTasks.length + 1}`],
     },
   ];
+}
+
+function bringTogether(
+  leadId: OwnAgentId,
+  teamName: string | undefined,
+  teamTaskIds: string[],
+  requirementIds: string[],
+): FakePlan['tasks'][number] {
+  return {
+    title: `Bring the work of the ${teamName} team together.`,
+    worker: leadId,
+    newRoleName: '',
+    result: 'One document made out of the documents of the team.',
+    doneWhen: 'Every document of the team is in it.',
+    covers: requirementIds.filter((_, index) => teamTaskIds.includes(`T${index + 1}`)),
+    waitsFor: teamTaskIds,
+  };
+}
+
+function nameTasks(tasks: unknown[]): string[] {
+  return tasks.map((_, index) => `T${index + 1}`);
 }
 
 function writeDocument(request: ModelRequest): TaskDocument {
@@ -538,6 +577,17 @@ function needNewRole(plan: FakePlan): FakePlan {
   if (!firstTask) return plan;
   const newTask = { ...firstTask, worker: 'newRole' as const, newRoleName: 'Researcher' };
   return { ...plan, tasks: [newTask, ...otherTasks] };
+}
+
+function giveLeadTasksToWriter(request: ModelRequest): FakePlan {
+  const plan = makePlan(request);
+  const superiors = readOwnAgents(request.messages).map(({ reportsTo }) => reportsTo);
+  return {
+    ...plan,
+    tasks: plan.tasks.map((task) =>
+      superiors.some((superior) => superior === task.worker) ? { ...task, worker: 'writer' } : task,
+    ),
+  };
 }
 
 function changeFirstTask(
@@ -633,10 +683,9 @@ function readAnswers(messages: Message[]): Answer[] {
   );
 }
 
-function readOwnAgentIds(messages: Message[]): OwnAgentId[] {
-  return readBlocks(messages, 'team')
-    .flatMap((team) => team.split('\n').map((line) => line.split(': ')[0] ?? ''))
-    .filter(isOwnAgent);
+function readOwnAgents(messages: Message[]): OwnAgentOnTeam[] {
+  const team = JSON.parse(readBlocks(messages, 'team').at(-1) ?? '') as OwnAgentOnTeam[];
+  return team.filter(({ id }) => isOwnAgent(id));
 }
 
 function readPage(messages: Message[]): RequirementsPage {

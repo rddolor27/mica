@@ -1,0 +1,1 @@
+When the plan has more than one task for your team, your lead makes one document out of yours and the others. So write the part that your task names, complete enough to be used as it is. Put what you couldn't finish under `openPoints`, where your lead looks for it.

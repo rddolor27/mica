@@ -1,4 +1,10 @@
-import { type AgentCounts, type AgentId, findRoleId, ONE_OF_EACH } from './agents.ts';
+import {
+  type AgentCounts,
+  type AgentId,
+  findRoleId,
+  ONE_OF_EACH,
+  type Superior,
+} from './agents.ts';
 import type { RoleId } from './events.ts';
 import { type GoalView, listAgentsOnGoal } from './goalView.ts';
 import type { MainColourId } from './mainColours.ts';
@@ -8,6 +14,8 @@ export type TeamMember = {
   id: RoleId;
   modelLabel: string | null;
   mostAtOnce: number;
+  reportsTo: Superior;
+  teamName?: string;
   project?: string;
 };
 

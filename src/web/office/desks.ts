@@ -1,4 +1,4 @@
-import { type AgentId, nameAgent } from '../../shared/agents.ts';
+import { type AgentId, nameAgent, nameSuperior } from '../../shared/agents.ts';
 import type { AgentState } from '../../shared/agentStates.ts';
 import { findLocalDay, readAgentState, type GoalView } from '../../shared/goalView.ts';
 import type { TeamMember } from '../../shared/teamInfo.ts';
@@ -61,6 +61,8 @@ export function createDeskLabel(agentId: AgentId, { centre, rowTop }: Seat): Des
       const title = goal ? findOpenTaskTitle(goal, agentId) : undefined;
       taskTitle.textContent = title ?? '';
       facts.replaceChildren(
+        ...(member?.teamName ? createFact('Team', member.teamName) : []),
+        ...(member ? createFact('Reports to', nameSuperior(member.reportsTo)) : []),
         ...createFact('Model', member?.modelLabel ?? 'None. Choose one in Settings.'),
         ...createFact(
           'Now',

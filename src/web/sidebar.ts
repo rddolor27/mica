@@ -1,4 +1,4 @@
-import { findAgentNumber, nameAgent } from '../shared/agents.ts';
+import { type AgentId, findAgentNumber, isOwnAgent, nameAgent } from '../shared/agents.ts';
 import { readAgentState, type GoalView } from '../shared/goalView.ts';
 import type { Project } from '../shared/projects.ts';
 import { findMember, listAgentsOnFloor, type TeamMember } from '../shared/teamInfo.ts';
@@ -61,9 +61,18 @@ function createGoalItem(goal: GoalView, isSelected: boolean): HTMLElement {
 }
 
 export function showTeam(members: TeamMember[], goal: GoalView | undefined): void {
-  const agents = listAgentsOnFloor(goal, members).map((agentId) => {
+  const agentIds = listAgentsOnFloor(goal, members);
+  const withoutLead = agentIds.filter((agentId) => !findLeadId(agentId));
+  findElement('team-list').replaceChildren(...withoutLead.map(createAgentItem));
+
+  function findLeadId(agentId: AgentId): AgentId | undefined {
+    const superior = findMember(members, agentId)?.reportsTo;
+    return agentIds.find((id) => isOwnAgent(id) && id === superior);
+  }
+
+  function createAgentItem(agentId: AgentId): HTMLElement {
     const state = readAgentState(goal, agentId);
-    const member = findMember(members, agentId);
+    const team = agentIds.filter((id) => findLeadId(id) === agentId);
     return createElement(
       'li',
       {},
@@ -76,10 +85,11 @@ export function showTeam(members: TeamMember[], goal: GoalView | undefined): voi
         findAgentNumber(agentId) === 1 &&
         createElement('span', {
           className: 'member-model',
-          textContent: member?.modelLabel ?? 'No model. Choose one in Settings.',
+          textContent:
+            findMember(members, agentId)?.modelLabel ?? 'No model. Choose one in Settings.',
         }),
       createElement('span', { className: 'member-detail', textContent: state.detail }),
+      team.length > 0 && createElement('ul', {}, ...team.map(createAgentItem)),
     );
-  });
-  findElement('team-list').replaceChildren(...agents);
+  }
 }

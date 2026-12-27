@@ -49,6 +49,7 @@ export class SettingsEditor {
         modelId: this.#modelChooser.readRoleModelId(role),
       })),
       ownAgents: this.#settings.read().ownAgents,
+      readyTeams: this.#team.listReadyTeams(),
       limits: this.#settings.read().limits,
       mainColour: this.#settings.read().mainColour,
       showsOffice: this.#settings.read().showsOffice,

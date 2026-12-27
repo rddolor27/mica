@@ -1,6 +1,10 @@
+import type { Superior } from '../shared/agents.ts';
 import type { AuthorId, Plan, PlanTask, Requirement } from '../shared/events.ts';
+import { FEWEST_TASKS_FOR_LEAD } from '../shared/ownAgents.ts';
 import type { JsonSchema } from './schema.ts';
 import { fail, shortText, succeed, type Tool } from './toolParts.ts';
+
+export type PlanAuthor = { id: AuthorId; reportsTo: Superior };
 
 type PlanDraft = Omit<Plan, 'tasks'> & { tasks: Omit<PlanTask, 'id'>[] };
 
@@ -11,10 +15,10 @@ const idList = (description: string): JsonSchema => ({
   items: { type: 'string', minLength: 1, maxLength: 10 },
 });
 
-export const createSavePlan = (authorIds: AuthorId[]): Tool => ({
+export const createSavePlan = (authors: PlanAuthor[]): Tool => ({
   name: 'save_plan',
   description:
-    'Save the complete plan. This ends your task. The tasks get the ids T1, T2 and so on, in the order of your list. A plan that leaves out a requirement is rejected.',
+    'Save the complete plan. This ends your task. The tasks get the ids T1, T2 and so on, in the order of your list. A plan that leaves out a requirement is rejected, and so is a plan with two or more tasks for one team and no task for its lead.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -30,7 +34,7 @@ export const createSavePlan = (authorIds: AuthorId[]): Tool => ({
             title: shortText('What is done, in one short sentence.'),
             worker: {
               type: 'string',
-              enum: [...authorIds, 'owner', 'newRole'],
+              enum: [...authors.map(({ id }) => id), 'owner', 'newRole'],
               description:
                 'Who does it, with the id from the team list. Use newRole when nobody on the team can do it.',
             },
@@ -59,7 +63,7 @@ export const createSavePlan = (authorIds: AuthorId[]): Tool => ({
     additionalProperties: false,
   },
   execute(input, { goal, record }) {
-    const { page, planVersion } = goal;
+    const { page, planVersion, openPlanCorrection } = goal;
     if (!page) return fail('There are no requirements to plan from.');
     const draft = input as PlanDraft;
     const plan: Plan = {
@@ -71,6 +75,7 @@ export const createSavePlan = (authorIds: AuthorId[]): Tool => ({
         findTaskProblems(task, plan.tasks.slice(0, index), page.requirements),
       ),
       ...findForgottenRequirements(plan.tasks, page.requirements),
+      ...(openPlanCorrection === null ? findForgottenLeads(plan.tasks, authors) : []),
     ];
     if (problems.length > 0) return fail(`Not saved. ${problems.join(' ')}`);
     record({ type: 'plan.saved', data: { version: planVersion + 1, plan } });
@@ -99,4 +104,22 @@ function findForgottenRequirements(tasks: PlanTask[], requirements: Requirement[
   const coveredIds = new Set(tasks.flatMap(({ covers }) => covers));
   const forgottenIds = requirements.map(({ id }) => id).filter((id) => !coveredIds.has(id));
   return forgottenIds.length > 0 ? [`No task is for ${forgottenIds.join(', ')}.`] : [];
+}
+
+function findForgottenLeads(tasks: PlanTask[], authors: PlanAuthor[]): string[] {
+  return authors.flatMap(({ id: leadId }) => {
+    const memberIds = authors.filter(({ reportsTo }) => reportsTo === leadId).map(({ id }) => id);
+    const teamTaskIds = tasks
+      .filter(({ worker }) => memberIds.some((memberId) => memberId === worker))
+      .map(({ id }) => id);
+    const joinedIds = tasks
+      .filter(({ worker }) => worker === leadId)
+      .flatMap(({ waitsFor }) => waitsFor);
+    const looseIds = teamTaskIds.filter((id) => !joinedIds.includes(id));
+    return teamTaskIds.length >= FEWEST_TASKS_FOR_LEAD && looseIds.length > 0
+      ? [
+          `The agents of ${teamTaskIds.join(', ')} report to ${leadId}. Give ${leadId} a task that waits for ${looseIds.join(', ')} and makes one document out of the work of its team.`,
+        ]
+      : [];
+  });
 }

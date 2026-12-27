@@ -6,6 +6,8 @@ export type AgentId = RoleId | `${RoleId}-${number}`;
 
 export type AgentCounts = Record<RoleId, number>;
 
+export type Superior = RoleId | 'owner';
+
 export const ONE_OF_EACH: AgentCounts = {
   orchestrator: 1,
   'business-analyst': 1,
@@ -39,9 +41,12 @@ export function createOwnAgentId(name: string): OwnAgentId {
   return `${OWN_AGENT_MARK}${name}`;
 }
 
+export function isAuthorId(id: RoleId): id is AuthorId {
+  return id === 'writer' || isOwnAgent(id);
+}
+
 export function listAuthors(counts: AgentCounts): AgentId[] {
-  const roleIds = Object.keys(counts) as RoleId[];
-  const authors = roleIds.filter((id): id is AuthorId => id === 'writer' || isOwnAgent(id));
+  const authors = (Object.keys(counts) as RoleId[]).filter(isAuthorId);
   return authors.flatMap((author) => listAgentIds(author, counts[author] ?? 0));
 }
 
@@ -67,6 +72,10 @@ export function nameAgent(agentId: AgentId): string {
 
 export function nameRole(roleId: RoleId): string {
   return isOwnAgent(roleId) ? roleId.slice(OWN_AGENT_MARK.length) : ROLE_TITLES[roleId];
+}
+
+export function nameSuperior(superior: Superior): string {
+  return superior === 'owner' ? 'You' : nameRole(superior);
 }
 
 export function describeAgentCounts(counts: AgentCounts): string {
