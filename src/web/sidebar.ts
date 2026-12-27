@@ -81,7 +81,7 @@ export function showTeam(members: TeamMember[], goal: GoalView | undefined): voi
         data: { urgency: findActivityUrgency(state.activity) },
         textContent: nameAgent(agentId),
       }),
-      agentId !== 'orchestrator' &&
+      (agentId !== 'orchestrator' || goal?.isSample === true) &&
         findAgentNumber(agentId) === 1 &&
         createElement('span', {
           className: 'member-model',

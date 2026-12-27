@@ -4,11 +4,12 @@ import { showChatModels } from '../chat/chatModel.ts';
 import type { Reply } from '../requests.ts';
 import { prepareLeadPicker } from './leadPicker.ts';
 import { createSettingsForm, type SectionId } from './settingsForm.ts';
-import { fetchSettings } from './settingsRequests.ts';
+import { fetchSettings, loadSample, removeSample } from './settingsRequests.ts';
 
 export function prepareSettings(
   refreshTeam: () => Promise<void>,
   listProjectNames: () => string[],
+  openGoal: (goalId: string) => void,
 ): void {
   const dialog = findElement<HTMLDialogElement>('settings');
   const workspace = findElement('workspace');
@@ -20,9 +21,7 @@ export function prepareSettings(
   const showLeadModels = prepareLeadPicker(updatePage);
   let canClose = () => true;
   const closeSettings = () => {
-    if (!canClose()) return;
-    workspace.inert = false;
-    dialog.close();
+    if (canClose()) hideSettings();
   };
   closeButton.addEventListener('click', closeSettings);
   window.addEventListener('keydown', ({ key }) => {
@@ -41,6 +40,7 @@ export function prepareSettings(
         sectionId ?? findBrokenSection(reply.value) ?? 'engines',
         closeButton,
         updatePage,
+        { load: loadSampleAndOpenIt, remove: removeSampleAndShowForm },
       );
       canClose = form.canClose;
       dialog.replaceChildren(form.element);
@@ -51,6 +51,28 @@ export function prepareSettings(
     dialog.show();
     workspace.inert = true;
     dialog.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+  }
+
+  function hideSettings(): void {
+    workspace.inert = false;
+    dialog.close();
+  }
+
+  async function loadSampleAndOpenIt(): Promise<string | null> {
+    const reply = await loadSample();
+    if (!reply.ok) return reply.message;
+    hideSettings();
+    openGoal(reply.value.goalId);
+    await refreshTeam();
+    return null;
+  }
+
+  async function removeSampleAndShowForm(): Promise<string | null> {
+    const reply = await removeSample();
+    if (!reply.ok) return reply.message;
+    await refreshTeam();
+    await openSettings('sample');
+    return null;
   }
 
   async function updatePage(): Promise<Reply<SettingsInfo>> {

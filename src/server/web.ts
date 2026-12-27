@@ -13,6 +13,7 @@ import { MAX_PROJECT_NAME_LENGTH, MAX_TITLE_LENGTH } from '../shared/projects.ts
 import type { EngineAction, ModelAction } from '../shared/engines.ts';
 import type { LiveAnswer } from '../shared/liveAnswer.ts';
 import type { MainColourId } from '../shared/mainColours.ts';
+import type { SampleAction } from '../shared/sampleCompany.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { TeamInfo } from '../shared/teamInfo.ts';
 import {
@@ -32,6 +33,7 @@ import type { LogoShelf } from './logoShelf.ts';
 import type { ModelChooser } from './modelChooser.ts';
 import { nameWordFile, writeWordFile } from './officeFiles/wordFile.ts';
 import type { CommandResult, RequirementsFlow, TaskChoice } from './requirementsFlow.ts';
+import type { SampleCompany } from './sampleCompany.ts';
 import { findSchemaProblem, type JsonSchema, type ObjectSchema } from './schema.ts';
 import { redactSecrets } from './secrets.ts';
 import { settingsSchema } from './settings.ts';
@@ -45,6 +47,7 @@ const MAX_PATH_LENGTH = 1000;
 const MAX_FILE_NAME_LENGTH = 200;
 const OTHER_SITES = ['cross-site', 'same-site'];
 const NEW_FILE_PATH = '/api/files';
+const SAMPLE_PATH = '/api/sample';
 const FILE_PATH = /^\/api\/files\/([\w-]+)$/;
 const WORD_FILE_PATH = /^\/api\/goals\/([\w-]+)\/word\/(\w+)$/;
 const WORD_FILE_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -99,6 +102,7 @@ export type WebParts = {
   settingsEditor: SettingsEditor;
   folderPicker: FolderPicker;
   webKit: NocaKit;
+  sampleCompany: SampleCompany;
   readTeamInfo(): TeamInfo;
   readMainColourId(): MainColourId;
 };
@@ -153,6 +157,9 @@ export function createWebServer(parts: WebParts): Server {
       return sendJson(response, 200, await parts.planLimitBook.readLimits());
     }
     if (pathname === '/api/web-kit') return sendJson(response, 200, parts.webKit.readState());
+    if (pathname === SAMPLE_PATH) {
+      return sendJson(response, 200, { state: parts.sampleCompany.readState() });
+    }
     if (WORD_FILE_PATH.test(pathname)) return sendWordFile(response, pathname);
     if (FILE_PATH.test(pathname)) return sendFileText(response, pathname);
     if (pathname === MAIN_COLOUR_STYLE_PATH) {
@@ -360,6 +367,13 @@ const modelActionSchema: ObjectSchema = {
   additionalProperties: false,
 };
 
+const sampleActionSchema: ObjectSchema = {
+  type: 'object',
+  properties: { action: { type: 'string', enum: ['load', 'remove'] } },
+  required: ['action'],
+  additionalProperties: false,
+};
+
 const emptySchema: ObjectSchema = {
   type: 'object',
   properties: {},
@@ -445,6 +459,7 @@ function createAppCommands({
   settingsEditor,
   folderPicker,
   webKit,
+  sampleCompany,
 }: WebParts): Map<string, AppCommand> {
   return new Map<string, AppCommand>([
     [
@@ -526,6 +541,20 @@ function createAppCommands({
         run() {
           webKit.installIfMissing();
           return { status: 200, body: webKit.readState() };
+        },
+      },
+    ],
+    [
+      SAMPLE_PATH,
+      {
+        schema: sampleActionSchema,
+        run(body) {
+          const { action } = body as { action: SampleAction };
+          if (action === 'remove') return toWebReply(sampleCompany.remove());
+          const loaded = sampleCompany.load();
+          return loaded.ok
+            ? { status: 201, body: { goalId: loaded.goalId } }
+            : { status: 409, body: { message: loaded.message } };
         },
       },
     ],

@@ -5,6 +5,7 @@ import type { MainColourId } from './mainColours.ts';
 import type { ModelEntry } from './models.ts';
 import type { OwnAgent } from './ownAgents.ts';
 import type { ReadyTeam } from './readyTeams.ts';
+import type { SampleState } from './sampleCompany.ts';
 import type { WebKitState } from './webKit.ts';
 
 export type SpendingLimits = { perGoalUsd: number; perDayUsd: number };
@@ -45,6 +46,7 @@ export type SettingsInfo = {
   engines: EngineInfo[];
   harnesses: HarnessInfo[];
   webKit: WebKitState;
+  sample: SampleState;
 };
 
 export type ConnectionCheck =

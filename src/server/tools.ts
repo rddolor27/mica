@@ -1,6 +1,7 @@
 import type {
   Finding,
   LeftOut,
+  PageDraft,
   Requirement,
   RequirementContent,
   RequirementsPage,
@@ -87,7 +88,7 @@ const searchTheWeb: Tool = {
   },
 };
 
-const shareUnderstanding: Tool = {
+export const shareUnderstanding: Tool = {
   name: 'share_understanding',
   description:
     'Tell the owner what you understood and ask what is unclear. The owner answers before you get the result. Can be used once in a task. Send an empty list of questions when everything is clear.',
@@ -152,7 +153,7 @@ const shareUnderstanding: Tool = {
   },
 };
 
-const saveRequirements: Tool = {
+export const saveRequirements: Tool = {
   name: 'save_requirements',
   description:
     'Save the finished requirements page. This ends your task. A quote that is not in the words of the owner is rejected, and so is a source that no search returned.',
@@ -180,9 +181,7 @@ const saveRequirements: Tool = {
     additionalProperties: false,
   },
   execute(input, context) {
-    const draft = input as Omit<RequirementsPage, 'requirements'> & {
-      requirements: RequirementContent[];
-    };
+    const draft = input as PageDraft;
     const page: RequirementsPage = {
       ...draft,
       requirements: draft.requirements.map((content, index) => ({

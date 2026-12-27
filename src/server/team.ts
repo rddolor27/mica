@@ -11,8 +11,9 @@ import {
   worksInProject,
 } from '../shared/ownAgents.ts';
 import type { ReadyTeam } from '../shared/readyTeams.ts';
+import { readJsonFile } from './jsonFile.ts';
 import { readyTeamSchema } from './readyTeamSchema.ts';
-import { findSchemaProblem, type JsonSchema, type ObjectSchema } from './schema.ts';
+import type { JsonSchema, ObjectSchema } from './schema.ts';
 
 type RoleLimits = {
   maxOutputTokens: number;
@@ -170,14 +171,14 @@ export class Team {
 }
 
 export function loadTeamFiles(folder: string): TeamFiles {
-  const roles = readRoleFile<AgentRole<StandardRoleId>[]>(folder, 'team.json', teamSchema);
+  const roles = readJsonFile<AgentRole<StandardRoleId>[]>(folder, 'team.json', teamSchema);
   const missingId = ROLE_IDS.find((roleId) => roles.every(({ id }) => id !== roleId));
   if (missingId) throw new Error(`team.json has no role "${missingId}"`);
   return {
     standardRoles: roles.map((role) =>
       addInstructions(role, readFileSync(join(folder, `${role.id}.md`), 'utf8')),
     ),
-    ownAgentLimits: readRoleFile<RoleLimits>(folder, 'own-agent.json', limitsSchema),
+    ownAgentLimits: readJsonFile<RoleLimits>(folder, 'own-agent.json', limitsSchema),
     ownAgentInstructions: readFileSync(join(folder, 'own-agent.md'), 'utf8'),
     leadInstructions: readFileSync(join(folder, 'team-lead.md'), 'utf8'),
     memberInstructions: readFileSync(join(folder, 'team-member.md'), 'utf8'),
@@ -192,7 +193,7 @@ export function loadTeamFiles(folder: string): TeamFiles {
 
 function loadReadyTeams(folder: string): ReadyTeam[] {
   return readdirSync(folder).map((fileName) =>
-    readRoleFile<ReadyTeam>(folder, fileName, readyTeamSchema),
+    readJsonFile<ReadyTeam>(folder, fileName, readyTeamSchema),
   );
 }
 
@@ -203,7 +204,7 @@ function loadSoloRole(
 ): LoadedRole<'orchestrator'> {
   const lead = roles.find(({ id }) => id === 'orchestrator');
   if (!lead) throw new Error('team.json has no role "orchestrator"');
-  const limits = readRoleFile<RoleLimits>(folder, `${fileName}.json`, limitsSchema);
+  const limits = readJsonFile<RoleLimits>(folder, `${fileName}.json`, limitsSchema);
   const instructions = readFileSync(join(folder, `${fileName}.md`), 'utf8');
   return addInstructions({ ...lead, ...limits, id: 'orchestrator' }, instructions);
 }
@@ -215,13 +216,6 @@ export function describeTeamProblem(folder: string, error: unknown): string {
 
 export function loadSearchInstructions(folder: string): string {
   return readFileSync(join(folder, 'web-search.md'), 'utf8');
-}
-
-function readRoleFile<T>(folder: string, fileName: string, schema: JsonSchema): T {
-  const content: unknown = JSON.parse(readFileSync(join(folder, fileName), 'utf8'));
-  const problem = findSchemaProblem(content, schema, fileName);
-  if (problem) throw new Error(problem);
-  return content as T;
 }
 
 function addInstructions<Id extends RoleId>(

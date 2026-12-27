@@ -35,8 +35,9 @@ function showConnection(isConnectedNow: boolean): void {
 
 function showPage(): void {
   const { ideas, chats, deletedChats } = separateChats(goals.values());
-  const chosenGoal = goals.get(location.hash.slice(1));
-  const openGoal = chosenGoal ?? goals.get(openGoalId) ?? ideas.at(-1);
+  const findIdea = (goalId: string) => ideas.find(({ id }) => id === goalId);
+  const chosenGoal = findIdea(location.hash.slice(1));
+  const openGoal = chosenGoal ?? findIdea(openGoalId) ?? ideas.at(-1);
   openGoalId = openGoal?.id ?? '';
   const waitingCount = listWaitingGoals(ideas).length;
   document.title = waitingCount > 0 ? `(${waitingCount}) Mica office` : 'Mica office';

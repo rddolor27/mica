@@ -10,7 +10,7 @@ For work on your own files, you can also give one agent a folder. It reads the f
 
 You can also turn on an office, a map where you watch the agents work. It is off at first.
 
-The app starts with a fake model. It is free and needs no API key, but it only repeats your sentences. Choose a real model in Settings when you are ready.
+The app starts with a fake model. It is free and needs no API key, but it only repeats your sentences. Choose a real model in Settings when you are ready. To see a whole team at work first, [load the sample](#look-at-a-sample).
 
 ## Start
 
@@ -35,9 +35,25 @@ The bar at the left opens them:
 - **Harness:** your agents work for you. Here are your ideas, your team and the office. This is the page you see first.
 - **Chat:** only you and one model. See below.
 - **Usage:** how many tokens and how much of your plan you used. See [AI usage](#ai-usage).
-- **Settings:** the engines, the models, your own agents, the limits and the colour. Mica is ice blue. Under **Colour** you can change it to gold, lilac or green.
+- **Settings:** the engines, the models, your own agents, the limits, the colour and a sample. Mica is ice blue. Under **Colour** you can change it to gold, lilac or green.
 
 Each part remembers what you had open.
+
+## Look at a sample
+
+The sample shows what a team does before you give it real work. It has a flower shop and a barber shop, each with its own team and with ideas at different steps. It also has a few chats.
+
+1. Open **Settings**, then **Sample**, and press **Load the sample**.
+2. Watch your team. Mica answers and approves for you at first. The sample is ready after about 20 seconds.
+3. Go on yourself. One idea is finished. The others wait for your answers, for your yes to the plan, and for your yes to the documents.
+
+- **It is free,** also when your team uses a paid model. All its texts were written beforehand, and only the fake model works on it.
+- **You can answer in your own words** and ask for changes. Your words go into the requirements, the plan or the document. The other texts stay as they were written.
+- **An idea of your own is a normal idea,** also when it is in a sample project. It uses the models of your team.
+- **It changes two things in Settings:** it adds the agents of the two teams, only for these projects, and it turns on the office.
+- **Remove it** in the same place. This deletes its ideas and chats, with everything you added to them, and its teams. Your own ideas and chats stay. A team stays too when you changed it, or when its project has an idea of your own. The office stays on.
+
+**Keep it away from your own work:** run `node scripts/sample-company.ts` and open http://localhost:4701. The sample is then in the folder `sample-data/`, and Mica itself can stay open. Press Ctrl+C to stop it. To start again from the beginning, delete that folder.
 
 ## Chat with a model
 
@@ -216,7 +232,7 @@ Press **Start the work** after you approve the plan. Each task ends in a documen
 
 The standard writers can't look things up on the web. What they don't know, they put under "Still open" in the document. An agent of your own can search when you turn that on.
 
-Keep a copy of the `data/` folder before you go back to an older version of the app. An older version can't open an idea whose work has started. It also can't read settings with a team in them, and then uses its standard settings.
+Keep a copy of the `data/` folder before you go back to an older version of the app. An older version can't open an idea whose work has started. It also can't read settings with a team in them, and then uses its standard settings. After you removed the sample, an older version can't open your saved work at all. When the sample is still there, an older version works on its ideas with the models of your team.
 
 ## Web search
 
@@ -263,6 +279,8 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | Folder | Content |
 |---|---|
 | `roles/` | Who is on the team, their limits and their instructions. `ready-teams/` has the teams that you can add |
+| `samples/` | The texts of the sample: its projects, ideas, documents and chats |
+| `scripts/` | The script that opens the sample apart from your own work |
 | `src/server/` | The event log, the agent loop, the tools and the workflow |
 | `src/server/providers/` | One folder for each cloud provider and the fake model: its code, and `models.json` with its models, prices and limits |
 | `src/server/engines/` | One folder for each engine on this computer: its code, `engine.json` with what it needs, and `install.json` with what Mica downloads for it. `more-models.json` lists the models that you can add. `limits.json` holds what we ask of them all |
@@ -273,6 +291,7 @@ The agents' instructions are in `roles/`. Restart the app after you change them.
 | `desktop/` | The window: a small Rust program made with [Tauri](https://tauri.app). It starts the server and shows its page |
 | `desktop/setup/` | The setup program that installs, updates and removes Mica, and the script that packs it into `dist/` |
 | `data/` | Your saved work and settings, the engines that Mica installed, and NOCA. It stays on this computer and out of git |
+| `sample-data/` | The same for the sample, when you open it with the script. It stays out of git too |
 | `src/web/logos/` | The logos that may be public, from `THIRD_PARTY_NOTICES.md`. You can put more in `data/logos/`, only for this computer: an SVG or PNG file with the id of the engine, harness or provider as its name, such as `claude.svg`, or the name of a model family, such as `qwen.svg`. Then start Mica again |
 
 ## Open source

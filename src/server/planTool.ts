@@ -1,12 +1,10 @@
 import type { Superior } from '../shared/agents.ts';
-import type { AuthorId, Plan, PlanTask, Requirement } from '../shared/events.ts';
+import type { AuthorId, Plan, PlanDraft, PlanTask, Requirement } from '../shared/events.ts';
 import { FEWEST_TASKS_FOR_LEAD } from '../shared/ownAgents.ts';
 import type { JsonSchema } from './schema.ts';
 import { fail, shortText, succeed, type Tool } from './toolParts.ts';
 
 export type PlanAuthor = { id: AuthorId; reportsTo: Superior };
-
-type PlanDraft = Omit<Plan, 'tasks'> & { tasks: Omit<PlanTask, 'id'>[] };
 
 const idList = (description: string): JsonSchema => ({
   type: 'array',

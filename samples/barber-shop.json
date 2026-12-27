@@ -1,0 +1,536 @@
+{
+  "project": "Sample barber shop",
+  "teamName": "Operations",
+  "ideas": [
+    {
+      "stopsAt": "needsResultApproval",
+      "text": "Customers who come late or don't come at all cost me money. When someone is 15 minutes late, the next customers wait. I want clear rules that we put on the wall and tell people on the phone. I don't want to lose good customers over this. We are two barbers, each cut takes 30 minutes and costs $30.",
+      "understanding": {
+        "summary": "Late customers and people who don't come cost you money. You want clear rules for the wall and the phone, and they must not scare good customers away.",
+        "points": [
+          "Some customers come late, and some don't come at all.",
+          "When someone is 15 minutes late, the next customers wait.",
+          "The rules go on the wall, and you say them on the phone.",
+          "You don't want to lose good customers.",
+          "You are two barbers. A cut takes 30 minutes and costs $30."
+        ],
+        "questions": [
+          {
+            "question": "What happens when someone is more than 15 minutes late?",
+            "why": "It is the rule that you will use most often.",
+            "suggestions": [
+              "They wait until there is a gap",
+              "They get a shorter cut",
+              "They book a new time"
+            ]
+          },
+          {
+            "question": "What happens when someone doesn't come and doesn't call?",
+            "why": "It decides how strict the rules are for good customers.",
+            "suggestions": [
+              "The first time nothing. The second time they pay the next cut up front",
+              "They pay half of the cut that they missed",
+              "They can't book anymore"
+            ]
+          },
+          {
+            "question": "How early must someone cancel?",
+            "why": "You need time to give the chair to somebody else.",
+            "suggestions": ["The day before", "Two hours before", "Any time before the cut"]
+          }
+        ]
+      },
+      "answers": [
+        {
+          "question": "What happens when someone is more than 15 minutes late?",
+          "answer": "They wait until there is a gap",
+          "doneWhen": "The page on the wall says it in one sentence."
+        },
+        {
+          "question": "What happens when someone doesn't come and doesn't call?",
+          "answer": "The first time nothing. The second time they pay the next cut up front",
+          "doneWhen": "Both barbers give the same answer when a customer asks."
+        },
+        {
+          "question": "How early must someone cancel?",
+          "answer": "The day before",
+          "doneWhen": "The wall and the phone texts say the same."
+        }
+      ],
+      "page": {
+        "title": "Rules for late and missed cuts",
+        "goal": "Fewer customers come late or stay away, and the good ones keep coming.",
+        "audience": "Your customers, and the two barbers who tell them the rules.",
+        "requirements": [
+          {
+            "text": "The rules hang on the wall.",
+            "doneWhen": "A customer in the chair can read them.",
+            "basis": "ownerSaid",
+            "support": "I want clear rules that we put on the wall and tell people on the phone."
+          },
+          {
+            "text": "Both barbers say the same rules on the phone.",
+            "doneWhen": "There is a short text for each kind of call.",
+            "basis": "ownerSaid",
+            "support": "tell people on the phone"
+          },
+          {
+            "text": "The rules are fair to good customers.",
+            "doneWhen": "One mistake costs a customer no money.",
+            "basis": "ownerSaid",
+            "support": "I don't want to lose good customers over this."
+          },
+          {
+            "text": "You can see how much money missed cuts cost.",
+            "doneWhen": "A table shows the amount for a week and for a month.",
+            "basis": "assumed",
+            "support": "You said that they cost you money. With a number you can see later if the rules help."
+          }
+        ],
+        "notIncluded": [
+          {
+            "text": "An app or a website to book a cut",
+            "reason": "You asked for rules on the wall and on the phone."
+          },
+          {
+            "text": "Asking for a card number when someone books",
+            "reason": "It can scare good customers away."
+          }
+        ],
+        "stillOpen": ["How many customers miss their cut in a normal week?"]
+      },
+      "plan": {
+        "summary": "The Operations team writes the rules for the wall and the texts for the phone, and counts what missed cuts cost. Then the Operations lead makes one plan out of everything.",
+        "tasks": [
+          {
+            "title": "Write the rules for the wall.",
+            "worker": "own:Process writer",
+            "newRoleName": "",
+            "result": "One page with the rules, ready to print.",
+            "doneWhen": "A customer understands the rules after reading them once.",
+            "covers": ["R1", "R3", "R5", "R6", "R7"],
+            "waitsFor": []
+          },
+          {
+            "title": "Write the texts for the phone.",
+            "worker": "own:Process writer",
+            "newRoleName": "",
+            "result": "A short text for each kind of call.",
+            "doneWhen": "A barber can read each text out loud to a customer.",
+            "covers": ["R2", "R3", "R5", "R6", "R7"],
+            "waitsFor": []
+          },
+          {
+            "title": "Count what missed cuts cost.",
+            "worker": "own:Cost planner",
+            "newRoleName": "",
+            "result": "A table with the cost for a week and for a month.",
+            "doneWhen": "You can check each amount with the price of one cut.",
+            "covers": ["R4"],
+            "waitsFor": []
+          },
+          {
+            "title": "Make one plan for the start.",
+            "worker": "own:Operations lead",
+            "newRoleName": "",
+            "result": "One document with your decisions, the steps, the rules, the texts and the costs.",
+            "doneWhen": "Each step says when it happens and who does it, and you can tell after two weeks if the rules help.",
+            "covers": ["R1"],
+            "waitsFor": ["T1", "T2", "T3"]
+          }
+        ],
+        "risks": [
+          "When the two barbers say different things, customers stop believing the rules. Read the texts out loud together before you start.",
+          "A good customer can be upset. Say first that one missed cut costs nothing."
+        ]
+      },
+      "documents": [
+        {
+          "taskId": "T1",
+          "document": {
+            "title": "Rules for the wall",
+            "summary": "One page for your customers. It says what happens when they come late, can't come, or don't call.",
+            "sections": [
+              {
+                "heading": "Text for the wall",
+                "text": "Please help us to start on time.\n- Come on time. A cut takes 30 minutes.\n- You can't come? Call us the day before.\n- You are more than 15 minutes late? You wait until there is a gap.\n- You didn't come and didn't call? The first time, nothing happens. The second time, you pay your next cut up front.\nThank you!"
+              },
+              {
+                "heading": "How to put it up",
+                "text": "- Print the page in large letters.\n- Hang it where a customer in the chair can read it.\n- Take down older notes about being late."
+              },
+              {
+                "heading": "When a customer doesn't agree",
+                "text": "- Stay friendly and show the rule on the wall.\n- Say that one missed cut costs nothing.\n- Ask the owner when you are not sure."
+              }
+            ],
+            "openPoints": ["Until what time can people call on the day before?"]
+          }
+        },
+        {
+          "taskId": "T2",
+          "document": {
+            "title": "What to say on the phone",
+            "summary": "Four short texts. Both barbers use the same words.",
+            "sections": [
+              {
+                "heading": "When somebody books a cut",
+                "text": "- Write down the name, the phone number, the day and the time.\n- Say: \"You have a cut on [day] at [time]. If you can't come, please call us the day before.\""
+              },
+              {
+                "heading": "When somebody calls because they can't come",
+                "text": "- Cross out the time in the book.\n- Say: \"Thank you for telling us. When would you like to come instead?\""
+              },
+              {
+                "heading": "When somebody calls because they are late",
+                "text": "- Say: \"No problem. If you are more than 15 minutes late, you wait until there is a gap.\""
+              },
+              {
+                "heading": "When somebody didn't come and calls again",
+                "text": "- Put a mark next to the name in the book.\n- Count the marks.\n- With one mark, say: \"We missed you last time. When would you like to come?\"\n- With two marks, say: \"This is the second time, so you pay your next cut up front.\""
+              },
+              {
+                "heading": "When something goes wrong",
+                "text": "- You can't find the name in the book: ask for the phone number and look for that.\n- The customer says that they did call: believe them, and take away the mark."
+              }
+            ],
+            "openPoints": ["How does a customer pay up front: in the shop, or in another way?"]
+          }
+        },
+        {
+          "taskId": "T3",
+          "document": {
+            "title": "What missed cuts cost",
+            "summary": "Each missed cut costs you $30. Three in a week come to $390 in a month.",
+            "sections": [
+              {
+                "heading": "The costs",
+                "text": "| What | Amount | Price | Where the price comes from |\n| --- | --- | --- | --- |\n| One missed cut a week | 1 x $30 | $30 a week, $130 a month | Your price for a cut |\n| Two missed cuts a week | 2 x $30 | $60 a week, $260 a month | Your price for a cut |\n| Three missed cuts a week | 3 x $30 | $90 a week, $390 a month | Your price for a cut |"
+              },
+              {
+                "heading": "How the month is counted",
+                "text": "A year has 52 weeks and 12 months, so a month has about 4.33 weeks. The amounts are rounded to full dollars.\n- $30 x 4.33 = $130\n- $60 x 4.33 = $260\n- $90 x 4.33 = $390\nThis money is lost every month. Nothing in the table is paid only once."
+              },
+              {
+                "heading": "What is not counted",
+                "text": "A customer who comes late still pays, so the table counts only customers who don't come."
+              }
+            ],
+            "openPoints": ["How many customers miss their cut in a normal week?"]
+          },
+          "flaw": {
+            "heading": "For a whole year",
+            "text": "Three missed cuts a week cost you $4,000 in a year.",
+            "problem": "\"$4,000 in a year\" is wrong. $90 a week for 52 weeks is $4,680. The task asks only for a week and a month, so this part can go."
+          }
+        },
+        {
+          "taskId": "T4",
+          "document": {
+            "title": "Plan: rules for late and missed cuts",
+            "summary": "Everything for the start in one place. The shop stays open the whole time.",
+            "sections": [
+              {
+                "heading": "What you decide first",
+                "text": "- On which day do the new rules start?\n- How does a customer pay up front: in the shop, or in another way?"
+              },
+              {
+                "heading": "The steps",
+                "text": "| When | What | Who |\n| --- | --- | --- |\n| One week before the start | Count the missed cuts of that week | Both barbers |\n| One week before the start | Read the phone texts out loud together | Both barbers |\n| The evening before the start | Print the rules and hang them on the wall | You |\n| From the first day | Say the rule about calling when somebody books | Both barbers |\n| Two weeks after the start | Count the missed cuts again | You |"
+              },
+              {
+                "heading": "The step that holds up the others",
+                "text": "The rules can't start before both barbers use the same words. So read the phone texts together first."
+              },
+              {
+                "heading": "How the shop stays open",
+                "text": "No step needs a closed shop. Read the texts before the first customer comes, and hang up the rules after the last one leaves."
+              },
+              {
+                "heading": "Text for the wall",
+                "text": "Please help us to start on time.\n- Come on time. A cut takes 30 minutes.\n- You can't come? Call us the day before.\n- You are more than 15 minutes late? You wait until there is a gap.\n- You didn't come and didn't call? The first time, nothing happens. The second time, you pay your next cut up front.\nThank you!"
+              },
+              {
+                "heading": "When somebody books a cut",
+                "text": "- Write down the name, the phone number, the day and the time.\n- Say: \"You have a cut on [day] at [time]. If you can't come, please call us the day before.\""
+              },
+              {
+                "heading": "When somebody calls because they can't come",
+                "text": "- Cross out the time in the book.\n- Say: \"Thank you for telling us. When would you like to come instead?\""
+              },
+              {
+                "heading": "When somebody calls because they are late",
+                "text": "- Say: \"No problem. If you are more than 15 minutes late, you wait until there is a gap.\""
+              },
+              {
+                "heading": "When somebody didn't come and calls again",
+                "text": "- Put a mark next to the name in the book.\n- Count the marks.\n- With one mark, say: \"We missed you last time. When would you like to come?\"\n- With two marks, say: \"This is the second time, so you pay your next cut up front.\""
+              },
+              {
+                "heading": "The costs",
+                "text": "| What | Amount | Price | Where the price comes from |\n| --- | --- | --- | --- |\n| One missed cut a week | 1 x $30 | $30 a week, $130 a month | Your price for a cut |\n| Two missed cuts a week | 2 x $30 | $60 a week, $260 a month | Your price for a cut |\n| Three missed cuts a week | 3 x $30 | $90 a week, $390 a month | Your price for a cut |"
+              },
+              {
+                "heading": "How you can tell after two weeks",
+                "text": "Compare the missed cuts of the second week with the week before the start. Each one less is $30 more for you."
+              }
+            ],
+            "openPoints": [
+              "From T1: until what time can people call on the day before?",
+              "From T2: how does a customer pay up front?",
+              "From T3: how many customers miss their cut in a normal week?"
+            ]
+          }
+        }
+      ],
+      "ownerResults": []
+    },
+    {
+      "stopsAt": "needsAnswers",
+      "text": "I want a third chair in my barber shop, so a new barber can start. There is space by the window. A new chair costs about $700 and a used one about $300. We want to keep working while the chair comes in.",
+      "understanding": {
+        "summary": "You want room for a third barber. The chair goes by the window, and the shop stays open while it comes in.",
+        "points": [
+          "The shop gets a third chair, so a new barber can start.",
+          "The chair goes by the window, where there is space.",
+          "A new chair costs about $700 and a used one about $300.",
+          "You keep working while the chair comes in."
+        ],
+        "questions": [
+          {
+            "question": "Which day of the week is the quietest?",
+            "why": "The chair should come on that day, because the work is loud.",
+            "suggestions": ["Monday", "Tuesday", "Wednesday"]
+          },
+          {
+            "question": "Should the chair be new or used?",
+            "why": "It changes what you pay and how long you look for one.",
+            "suggestions": ["Used", "New", "Whatever I find first"]
+          },
+          {
+            "question": "When should the chair be ready?",
+            "why": "The plan counts back from that day.",
+            "suggestions": ["In one month", "In three months", "As soon as possible"]
+          }
+        ]
+      },
+      "answers": [
+        {
+          "question": "Which day of the week is the quietest?",
+          "answer": "Monday",
+          "doneWhen": "The plan puts the loud work on that day."
+        },
+        {
+          "question": "Should the chair be new or used?",
+          "answer": "Used",
+          "doneWhen": "The cost table has a price for it."
+        },
+        {
+          "question": "When should the chair be ready?",
+          "answer": "In one month",
+          "doneWhen": "The plan counts back from that day."
+        }
+      ],
+      "page": {
+        "title": "A third chair in the barber shop",
+        "goal": "A third barber can work at the same time, and the shop stays open while the chair comes in.",
+        "audience": "You, your colleague and the new barber.",
+        "requirements": [
+          {
+            "text": "The shop gets a third chair, so a new barber can start.",
+            "doneWhen": "Three customers can get a cut at the same time.",
+            "basis": "ownerSaid",
+            "support": "I want a third chair in my barber shop, so a new barber can start."
+          },
+          {
+            "text": "The chair stands by the window.",
+            "doneWhen": "The chair turns all the way round, and people can still walk past it.",
+            "basis": "ownerSaid",
+            "support": "There is space by the window."
+          },
+          {
+            "text": "The costs use your prices: about $700 for a new chair and about $300 for a used one.",
+            "doneWhen": "The cost table shows both prices.",
+            "basis": "ownerSaid",
+            "support": "A new chair costs about $700 and a used one about $300."
+          },
+          {
+            "text": "The shop stays open while the chair comes in.",
+            "doneWhen": "Customers can use the other two chairs on every day of the plan.",
+            "basis": "ownerSaid",
+            "support": "We want to keep working while the chair comes in."
+          },
+          {
+            "text": "The new place has a mirror, a light and a socket.",
+            "doneWhen": "The new barber can plug in a clipper and see the customer in the mirror.",
+            "basis": "assumed",
+            "support": "A barber needs more than a chair to cut hair."
+          }
+        ],
+        "notIncluded": [
+          {
+            "text": "Finding the new barber",
+            "reason": "You asked only about the chair."
+          },
+          {
+            "text": "Building work, such as a new wall",
+            "reason": "You said that there is space."
+          }
+        ],
+        "stillOpen": ["How wide and how deep is the space by the window?"]
+      },
+      "plan": {
+        "summary": "The Operations team lists the costs and writes a checklist for the day the chair comes. You measure the space by the window. Then the Operations lead makes one plan out of everything.",
+        "tasks": [
+          {
+            "title": "List what the new place costs.",
+            "worker": "own:Cost planner",
+            "newRoleName": "",
+            "result": "A table with the things you need and their prices.",
+            "doneWhen": "Each price says where it comes from, and you can see which ones are missing.",
+            "covers": ["R3", "R5", "R7"],
+            "waitsFor": []
+          },
+          {
+            "title": "Write a checklist for the day the chair comes.",
+            "worker": "own:Process writer",
+            "newRoleName": "",
+            "result": "One page with the steps of that day.",
+            "doneWhen": "Somebody who has never done it can follow the page.",
+            "covers": ["R4", "R6"],
+            "waitsFor": []
+          },
+          {
+            "title": "Measure the space by the window.",
+            "worker": "owner",
+            "newRoleName": "",
+            "result": "The width and the depth of the space.",
+            "doneWhen": "You have written down two numbers.",
+            "covers": ["R2"],
+            "waitsFor": []
+          },
+          {
+            "title": "Make one plan for the new chair.",
+            "worker": "own:Operations lead",
+            "newRoleName": "",
+            "result": "One document with your decisions, the steps, the costs and the checklist.",
+            "doneWhen": "The steps count back from the day on which the chair should be ready, and the shop never closes.",
+            "covers": ["R1"],
+            "waitsFor": ["T1", "T2", "T3"]
+          }
+        ],
+        "risks": [
+          "A used chair can be worn. Sit in it and turn it before you pay.",
+          "The chair can come late. Tell the new barber a first day only when the chair is in the shop."
+        ]
+      },
+      "documents": [
+        {
+          "taskId": "T1",
+          "document": {
+            "title": "What the new place costs",
+            "summary": "You gave two prices for the chair. The other prices are missing, so there is no full total yet.",
+            "sections": [
+              {
+                "heading": "The costs",
+                "text": "| What | Amount | Price | Where the price comes from |\n| --- | --- | --- | --- |\n| A new chair | 1 | $700 | You said about $700 |\n| Or a used chair | 1 | $300 | You said about $300 |\n| A mirror | 1 | | Missing |\n| A light | 1 | | Missing |\n| A socket, put in by an electrician | 1 | | Missing |\n| Clippers and tools for the new barber | 1 set | | Missing |"
+              },
+              {
+                "heading": "The total so far",
+                "text": "- With a new chair: $700 and the missing prices.\n- With a used chair: $300 and the missing prices.\nA used chair costs $400 less: $700 - $300 = $400."
+              },
+              {
+                "heading": "Once or every month",
+                "text": "You pay for each thing in the table once. What the new barber earns comes every month, and it is not in the table."
+              }
+            ],
+            "openPoints": [
+              "The prices of the mirror and the light.",
+              "The price of the socket. Ask an electrician for it.",
+              "Does the new barber bring their own tools?"
+            ]
+          }
+        },
+        {
+          "taskId": "T2",
+          "document": {
+            "title": "Checklist for the day the chair comes",
+            "summary": "One page for that day. The other two chairs stay in use.",
+            "sections": [
+              {
+                "heading": "The evening before",
+                "text": "- Clear the space by the window.\n- Sweep the floor there.\n- Put a note on the door: \"We get a new chair today. We are open.\""
+              },
+              {
+                "heading": "When the chair comes",
+                "text": "- Look for damage before you sign.\n- Put the chair by the window.\n- Turn it all the way round.\n- Check that people can still walk past it.\n- Drill only between two customers.\n- Sweep the floor again."
+              },
+              {
+                "heading": "When something goes wrong",
+                "text": "- The chair is damaged: take a photo, write it on the paper of the driver, and call the seller.\n- The chair doesn't fit: don't drill, and call the seller.\n- The chair doesn't come: tell the new barber, and ask the seller for a new day."
+              }
+            ],
+            "openPoints": ["Must the chair be fixed to the floor? Ask the seller."]
+          }
+        },
+        {
+          "taskId": "T4",
+          "document": {
+            "title": "Plan: a third chair",
+            "summary": "Everything in one place: your decisions, the steps, the costs and the checklist. The other two chairs stay in use the whole time.",
+            "sections": [
+              {
+                "heading": "What you decide first",
+                "text": "- Which chair do you buy? The table below has the prices.\n- Who puts in the socket?\n- What is the first day of the new barber?"
+              },
+              {
+                "heading": "The steps",
+                "text": "Count back from the day on which the chair should be ready.\n| When | What | Who |\n| --- | --- | --- |\n| First | Compare the size of the chair with the space that you measured | You |\n| Second | Order the chair, and ask the seller to bring it on your quietest day | You |\n| Before the chair comes | Put in the socket | An electrician |\n| Before the chair comes | Hang up the mirror and the light | You |\n| The day the chair comes | Follow the checklist below | You and your colleague |\n| When the chair is ready | Start to work at the third chair | The new barber |"
+              },
+              {
+                "heading": "The step that holds up the others",
+                "text": "The seller names the day on which the chair comes, and the later steps depend on it. So order the chair as early as you can."
+              },
+              {
+                "heading": "How the shop stays open",
+                "text": "The other two chairs stay in use on every day. The loud work happens on your quietest day, and only between two customers."
+              },
+              {
+                "heading": "The costs",
+                "text": "| What | Amount | Price | Where the price comes from |\n| --- | --- | --- | --- |\n| A new chair | 1 | $700 | You said about $700 |\n| Or a used chair | 1 | $300 | You said about $300 |\n| A mirror | 1 | | Missing |\n| A light | 1 | | Missing |\n| A socket, put in by an electrician | 1 | | Missing |\n| Clippers and tools for the new barber | 1 set | | Missing |"
+              },
+              {
+                "heading": "The evening before",
+                "text": "- Clear the space by the window.\n- Sweep the floor there.\n- Put a note on the door: \"We get a new chair today. We are open.\""
+              },
+              {
+                "heading": "When the chair comes",
+                "text": "- Look for damage before you sign.\n- Put the chair by the window.\n- Turn it all the way round.\n- Check that people can still walk past it.\n- Drill only between two customers.\n- Sweep the floor again."
+              },
+              {
+                "heading": "When something goes wrong",
+                "text": "- The chair is damaged: take a photo, write it on the paper of the driver, and call the seller.\n- The chair doesn't fit: don't drill, and call the seller.\n- The chair doesn't come: tell the new barber, and ask the seller for a new day."
+              },
+              {
+                "heading": "How you can tell after two weeks",
+                "text": "Count the cuts at the third chair for two weeks. Then ask your colleague if fewer customers have to wait."
+              }
+            ],
+            "openPoints": [
+              "From T1: the prices of the mirror, the light and the socket.",
+              "From T1: does the new barber bring their own tools?",
+              "From T2: must the chair be fixed to the floor? Ask the seller.",
+              "How long does the seller need to bring the chair?"
+            ]
+          }
+        }
+      ],
+      "ownerResults": [
+        {
+          "taskId": "T3",
+          "text": "The space is 1.8 metres wide and 2 metres deep."
+        }
+      ]
+    }
+  ]
+}

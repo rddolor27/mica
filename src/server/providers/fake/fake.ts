@@ -1,15 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
-import { isOwnAgent, type Superior } from '../../../shared/agents.ts';
+import { isOwnAgent } from '../../../shared/agents.ts';
 import type {
   Answer,
   Finding,
   OwnAgentId,
+  PageDraft,
   Plan,
-  PlanTask,
+  PlanDraft,
   Question,
   RequirementContent,
-  RequirementsPage,
   TaskDocument,
 } from '../../../shared/events.ts';
 import { OWNER_LEAVES_IT_TO_ANALYST } from '../../../shared/events.ts';
@@ -22,13 +21,31 @@ import type {
   WebSearchReply,
   WebSearchRequest,
 } from '../../model.ts';
+import { answerFromPreparedWork, type PreparedWork } from './preparedWork.ts';
+import {
+  type AgentOnTeam,
+  callTool,
+  capitalize,
+  describeProof,
+  hasToolResult,
+  isAboutDocument,
+  NO_USAGE,
+  offers,
+  readAnswers,
+  readBlocks,
+  readOwnerWords,
+  readPage,
+  readTask,
+  readTeam,
+  removeFullStop,
+  reply,
+  splitIntoSentences,
+} from './requestParts.ts';
 
 const REPLY_DELAY_MS = 1200;
 const WORD_DELAY_MS = 40;
-const MAX_SENTENCES = 12;
 const USUAL_TASKS_SIDE_BY_SIDE = 4;
 const MAX_TASKS_SIDE_BY_SIDE = 12;
-const NO_USAGE = { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
 const PRETEND_SOURCE = { title: 'Example page', url: 'https://example.com/' };
 const UNCHECKABLE = 'It works well.';
 const EXAMPLE_FILE = 'mica-example.txt';
@@ -158,7 +175,10 @@ const scenarios: Record<string, Scenario> = {
   },
 };
 
-export function createFakeProvider(scenarioName: string): ModelProvider {
+export function createFakeProvider(
+  scenarioName: string,
+  preparedWork: PreparedWork,
+): ModelProvider {
   const scenario = scenarios[scenarioName];
   if (!scenario) {
     throw new Error(
@@ -172,7 +192,9 @@ export function createFakeProvider(scenarioName: string): ModelProvider {
     findSetupProblem: () => null,
     async requestReply(request) {
       await wait(REPLY_DELAY_MS, undefined, { signal: request.signal });
-      const answered = await scenario(request);
+      const prepared =
+        scenarioName === 'normal' ? answerFromPreparedWork(request, preparedWork) : null;
+      const answered = prepared ?? (await scenario(request));
       if (answered.ok) await writeWordByWord(answered.message.text, request);
       return answered;
     },
@@ -222,8 +244,9 @@ function answerFromTemplate(request: ModelRequest): ModelReply {
     return isAboutDocument(request) ? checkDocument(request) : checkPage(request);
   }
   if (offers(request, 'change_requirements')) return changePage(request);
-  const hasShared = request.messages.some((message) => message.role === 'toolResults');
-  if (offers(request, 'share_understanding') && !hasShared) return shareUnderstanding(request);
+  if (offers(request, 'share_understanding') && !hasToolResult(request)) {
+    return shareUnderstanding(request);
+  }
   if (offers(request, 'search_web') && !hasTried(request, 'search_web')) {
     return callTool('search_web', PRETEND_QUESTION);
   }
@@ -321,12 +344,7 @@ function shareUnderstanding(request: ModelRequest): ModelReply {
   });
 }
 
-function writePage(
-  request: ModelRequest,
-  sourceUrl: string | null,
-): Omit<RequirementsPage, 'requirements'> & {
-  requirements: RequirementContent[];
-} {
+function writePage(request: ModelRequest, sourceUrl: string | null): PageDraft {
   const sentences = splitIntoSentences(readOwnerWords(request.messages));
   const answers = readAnswers(request.messages);
   const audience = findAnswer(answers, AUDIENCE_QUESTION);
@@ -418,17 +436,16 @@ function changePage(request: ModelRequest): ModelReply {
   });
 }
 
-type FakePlan = Omit<Plan, 'tasks'> & { tasks: Omit<PlanTask, 'id'>[] };
+type OwnAgentOnTeam = AgentOnTeam & { id: OwnAgentId };
 
-type OwnAgentOnTeam = { id: OwnAgentId; team?: string; reportsTo: Superior };
-
-function makePlan(request: ModelRequest): FakePlan {
+function makePlan(request: ModelRequest): PlanDraft {
   const requirementIds = readPage(request.messages).requirements.map(({ id }) => id);
   const [savedPlan] = readBlocks(request.messages, 'plan').map((block) => JSON.parse(block) as Plan);
   const savedTasks = savedPlan?.tasks.map(({ id: _id, ...task }) => task);
   const corrections = readBlocks(request.messages, 'correction').flatMap(splitIntoSentences);
   return {
     summary:
+      savedPlan?.summary ??
       'This is the fake model. It made one task for each of your first requirements and gave them to your own agents first. The lead of a team brings its work together. Then come a decision and a summary. A real model plans the work that your idea needs.',
     tasks: [
       ...(savedTasks ?? createFixedTasks(requirementIds, readOwnAgents(request.messages))),
@@ -442,11 +459,13 @@ function makePlan(request: ModelRequest): FakePlan {
         waitsFor: [],
       })),
     ],
-    risks: ['The fake model cannot see real risks. Choose a real model in Settings.'],
+    risks: savedPlan?.risks ?? [
+      'The fake model cannot see real risks. Choose a real model in Settings.',
+    ],
   };
 }
 
-function createFixedTasks(requirementIds: string[], ownAgents: OwnAgentOnTeam[]): FakePlan['tasks'] {
+function createFixedTasks(requirementIds: string[], ownAgents: OwnAgentOnTeam[]): PlanDraft['tasks'] {
   const leads = ownAgents.filter(({ id }) => ownAgents.some(({ reportsTo }) => reportsTo === id));
   const specialists = ownAgents.filter((agent) => !leads.includes(agent));
   const taskCount = Math.max(USUAL_TASKS_SIDE_BY_SIDE, specialists.length);
@@ -502,7 +521,7 @@ function bringTogether(
   teamName: string | undefined,
   teamTaskIds: string[],
   requirementIds: string[],
-): FakePlan['tasks'][number] {
+): PlanDraft['tasks'][number] {
   return {
     title: `Bring the work of the ${teamName} team together.`,
     worker: leadId,
@@ -547,10 +566,6 @@ function writeDocument(request: ModelRequest): TaskDocument {
   };
 }
 
-function removeFullStop(text: string): string {
-  return text.replace(/\.$/, '');
-}
-
 function checkDocument(request: ModelRequest): ModelReply {
   const [document] = readBlocks(request.messages, 'document').map(
     (block) => JSON.parse(block) as TaskDocument,
@@ -564,22 +579,14 @@ function checkDocument(request: ModelRequest): ModelReply {
   return callTool('report_check', { findings });
 }
 
-function isAboutDocument(request: ModelRequest): boolean {
-  return readBlocks(request.messages, 'task').length > 0;
-}
-
-function readTask(request: ModelRequest): PlanTask {
-  return JSON.parse(readBlocks(request.messages, 'task').at(-1) ?? '') as PlanTask;
-}
-
-function needNewRole(plan: FakePlan): FakePlan {
+function needNewRole(plan: PlanDraft): PlanDraft {
   const [firstTask, ...otherTasks] = plan.tasks;
   if (!firstTask) return plan;
   const newTask = { ...firstTask, worker: 'newRole' as const, newRoleName: 'Researcher' };
   return { ...plan, tasks: [newTask, ...otherTasks] };
 }
 
-function giveLeadTasksToWriter(request: ModelRequest): FakePlan {
+function giveLeadTasksToWriter(request: ModelRequest): PlanDraft {
   const plan = makePlan(request);
   const superiors = readOwnAgents(request.messages).map(({ reportsTo }) => reportsTo);
   return {
@@ -592,8 +599,8 @@ function giveLeadTasksToWriter(request: ModelRequest): FakePlan {
 
 function changeFirstTask(
   request: ModelRequest,
-  change: Partial<FakePlan['tasks'][number]>,
-): FakePlan {
+  change: Partial<PlanDraft['tasks'][number]>,
+): PlanDraft {
   const plan = makePlan(request);
   const [firstTask] = plan.tasks;
   return firstTask ? { ...plan, tasks: [{ ...firstTask, ...change }] } : plan;
@@ -645,82 +652,10 @@ function hasTried(request: ModelRequest, toolName: string): boolean {
   );
 }
 
-function offers(request: ModelRequest, toolName: string): boolean {
-  return request.tools.some((tool) => tool.name === toolName);
-}
-
-function callTool(name: string, input: unknown): Extract<ModelReply, { ok: true }> {
-  return reply({ endState: 'toolCalls', toolCalls: [{ id: `fake_${randomUUID()}`, name, input }] });
-}
-
-function reply({
-  endState,
-  text = '',
-  toolCalls = [],
-}: {
-  endState: Extract<ModelReply, { ok: true }>['endState'];
-  text?: string;
-  toolCalls?: { id: string; name: string; input: unknown }[];
-}): Extract<ModelReply, { ok: true }> {
-  return {
-    ok: true,
-    message: { role: 'assistant', text, toolCalls, raw: null },
-    endState,
-    usage: NO_USAGE,
-  };
-}
-
-function readOwnerWords(messages: Message[]): string {
-  return readBlocks(messages, 'owner_words').join('\n');
-}
-
-function readAnswers(messages: Message[]): Answer[] {
-  return readBlocks(messages, 'answers').flatMap((block) =>
-    [...block.matchAll(/^Q: (.*)\nA: (.*)$/gm)].map(([, question = '', answer = '']) => ({
-      question,
-      answer: answer === '(no answer)' ? '' : answer,
-    })),
-  );
-}
-
 function readOwnAgents(messages: Message[]): OwnAgentOnTeam[] {
-  const team = JSON.parse(readBlocks(messages, 'team').at(-1) ?? '') as OwnAgentOnTeam[];
-  return team.filter(({ id }) => isOwnAgent(id));
-}
-
-function readPage(messages: Message[]): RequirementsPage {
-  return JSON.parse(readBlocks(messages, 'page').at(-1) ?? '') as RequirementsPage;
-}
-
-function readBlocks(messages: Message[], tag: string): string[] {
-  const pattern = new RegExp(`<${tag}>\\n([\\s\\S]*?)\\n</${tag}>`, 'g');
-  return messages
-    .flatMap((message) => {
-      if (message.role === 'user') return [message.text];
-      if (message.role === 'toolResults') return message.results.map((result) => result.text);
-      return [];
-    })
-    .flatMap((text) => [...text.matchAll(pattern)].map((match) => match[1] ?? ''));
+  return readTeam(messages).filter((agent): agent is OwnAgentOnTeam => isOwnAgent(agent.id));
 }
 
 function findAnswer(answers: Answer[], { question }: Question): string {
   return answers.find((answer) => answer.question === question)?.answer ?? '';
-}
-
-function splitIntoSentences(text: string): string[] {
-  return text
-    .split(/(?<=[.!?])\s+|\n+/)
-    .map((sentence) => sentence.trim().slice(0, 500))
-    .filter((sentence) => sentence !== '')
-    .slice(0, MAX_SENTENCES);
-}
-
-function describeProof(sentence: string): string {
-  const words = sentence.split(/\s+/);
-  const start = words.slice(0, 12).join(' ');
-  return `You can see this happen: ${start}${words.length > 12 ? '...' : ''}`;
-}
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

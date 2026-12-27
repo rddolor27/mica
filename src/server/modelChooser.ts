@@ -105,6 +105,14 @@ export class ModelChooser {
     return { model, provider };
   }
 
+  findFakeModel(): ChosenModel {
+    const fakeModel = [...this.#catalogue.keys()]
+      .map((modelId) => this.findModel(modelId))
+      .find(({ provider }) => provider.isFake);
+    if (!fakeModel) throw new Error('The model list has no fake model.');
+    return fakeModel;
+  }
+
   findCheapestModel(providerId: string): ChosenModel | null {
     const listed = this.listProviders().find(({ provider }) => provider.id === providerId);
     const [model] = listed?.models.toSorted((a, b) => addTokenPrices(a) - addTokenPrices(b)) ?? [];

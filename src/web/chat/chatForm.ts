@@ -112,7 +112,7 @@ export function createChatForm(openChat: (chatId: string) => void): ChatForm {
     input.placeholder = describeInput(isAnswering);
     showChatModel(
       shownChat ? (shownChat.soloWork?.chatModelId ?? null) : (newChatModelId ?? lastChatModelId),
-      isAnswering || isBusy,
+      isAnswering || isBusy || shownChat?.isSample === true,
     );
   }
 
