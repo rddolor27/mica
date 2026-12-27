@@ -1,8 +1,17 @@
-import type { Superior } from '../shared/agents.ts';
-import type { AuthorId, Plan, PlanDraft, PlanTask, Requirement } from '../shared/events.ts';
+import { isOwnAgent, type Superior } from '../shared/agents.ts';
+import type {
+  AuthorId,
+  HarnessEvent,
+  Plan,
+  PlanDraft,
+  PlanTask,
+  Requirement,
+} from '../shared/events.ts';
 import { FEWEST_TASKS_FOR_LEAD } from '../shared/ownAgents.ts';
 import type { JsonSchema } from './schema.ts';
 import { fail, shortText, succeed, type Tool } from './toolParts.ts';
+
+const NO_SPECIALIST_USED = 'No task is for a specialist that the owner added';
 
 export type PlanAuthor = { id: AuthorId; reportsTo: Superior };
 
@@ -60,7 +69,7 @@ export const createSavePlan = (authors: PlanAuthor[]): Tool => ({
     required: ['summary', 'tasks', 'risks'],
     additionalProperties: false,
   },
-  execute(input, { goal, record }) {
+  execute(input, { goal, runEvents, record }) {
     const { page, planVersion, openPlanCorrection } = goal;
     if (!page) return fail('There are no requirements to plan from.');
     const draft = input as PlanDraft;
@@ -73,7 +82,7 @@ export const createSavePlan = (authors: PlanAuthor[]): Tool => ({
         findTaskProblems(task, plan.tasks.slice(0, index), page.requirements),
       ),
       ...findForgottenRequirements(plan.tasks, page.requirements),
-      ...(openPlanCorrection === null ? findForgottenLeads(plan.tasks, authors) : []),
+      ...(openPlanCorrection === null ? findTeamProblems(plan.tasks, authors, runEvents) : []),
     ];
     if (problems.length > 0) return fail(`Not saved. ${problems.join(' ')}`);
     record({ type: 'plan.saved', data: { version: planVersion + 1, plan } });
@@ -102,6 +111,30 @@ function findForgottenRequirements(tasks: PlanTask[], requirements: Requirement[
   const coveredIds = new Set(tasks.flatMap(({ covers }) => covers));
   const forgottenIds = requirements.map(({ id }) => id).filter((id) => !coveredIds.has(id));
   return forgottenIds.length > 0 ? [`No task is for ${forgottenIds.join(', ')}.`] : [];
+}
+
+function findTeamProblems(
+  tasks: PlanTask[],
+  authors: PlanAuthor[],
+  runEvents: HarnessEvent[],
+): string[] {
+  const hasLookedAgain = runEvents.some(
+    (event) => event.type === 'tool.finished' && event.data.resultText.includes(NO_SPECIALIST_USED),
+  );
+  return [
+    ...findForgottenLeads(tasks, authors),
+    ...(hasLookedAgain ? [] : findUnusedOwnAgents(tasks, authors)),
+  ];
+}
+
+function findUnusedOwnAgents(tasks: PlanTask[], authors: PlanAuthor[]): string[] {
+  const ownAgentIds = authors.map(({ id }) => id).filter(isOwnAgent);
+  const isAnyUsed = tasks.some(({ worker }) => isOwnAgent(worker));
+  return ownAgentIds.length > 0 && !isAnyUsed
+    ? [
+        `${NO_SPECIALIST_USED}: ${ownAgentIds.join(', ')}. Look again at what each one can do, and give it the tasks that fit. When no task fits any of them, save the same plan again.`,
+      ]
+    : [];
 }
 
 function findForgottenLeads(tasks: PlanTask[], authors: PlanAuthor[]): string[] {

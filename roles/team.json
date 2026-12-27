@@ -26,7 +26,7 @@
   {
     "id": "writer",
     "title": "Writer",
-    "canDo": "Writes one business document for each task, such as a report, a list, a letter, a comparison or a procedure. It works from the requirements and from earlier documents. It can't look things up on the web, build software, or talk to people.",
+    "canDo": "Writes the documents that fit no specialist, one for each task, such as a report, a letter or a comparison. It works from the requirements and from earlier documents. It can't look things up on the web, build software, or talk to people.",
     "reportsTo": "orchestrator",
     "defaultModelId": "fake-1",
     "maxOutputTokens": 16000,

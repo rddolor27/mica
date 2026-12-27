@@ -118,6 +118,10 @@ const scenarios: Record<string, Scenario> = {
     offers(request, 'save_plan') && !hasFailedCall(request)
       ? callTool('save_plan', giveLeadTasksToWriter(request))
       : answerFromTemplate(request),
+  prefersWriter: (request) =>
+    offers(request, 'save_plan')
+      ? callTool('save_plan', giveTeamTasksToWriter(request))
+      : answerFromTemplate(request),
   plansInCircle: (request) =>
     offers(request, 'save_plan') && !hasFailedCall(request)
       ? callTool('save_plan', changeFirstTask(request, { waitsFor: ['T2'] }))
@@ -587,12 +591,20 @@ function needNewRole(plan: PlanDraft): PlanDraft {
 }
 
 function giveLeadTasksToWriter(request: ModelRequest): PlanDraft {
-  const plan = makePlan(request);
   const superiors = readOwnAgents(request.messages).map(({ reportsTo }) => reportsTo);
+  return giveTasksToWriter(makePlan(request), superiors);
+}
+
+function giveTeamTasksToWriter(request: ModelRequest): PlanDraft {
+  const ownAgentIds = readOwnAgents(request.messages).map(({ id }) => id);
+  return giveTasksToWriter(makePlan(request), ownAgentIds);
+}
+
+function giveTasksToWriter(plan: PlanDraft, agentIds: string[]): PlanDraft {
   return {
     ...plan,
     tasks: plan.tasks.map((task) =>
-      superiors.some((superior) => superior === task.worker) ? { ...task, worker: 'writer' } : task,
+      agentIds.includes(task.worker) ? { ...task, worker: 'writer' } : task,
     ),
   };
 }

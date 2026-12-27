@@ -199,7 +199,9 @@ Press the plus next to **Team**, or open **Settings**, then **Your agents**. Pre
 - **Web search:** on or off. It works with Claude and OpenAI models, and with Claude Code and Codex.
 - **Model:** each agent can have a different one.
 
-Each task of an agent ends in a document, and QA checks it. When you change or remove an agent, finished work stays as it is. Open work that needs a removed agent pauses and tells you.
+Each task of an agent ends in a document, and QA checks it. When a plan uses none of your agents, Mica sends it back once, so that the orchestrator looks again. It can still decide that none of them fits.
+
+When you change or remove an agent, finished work stays as it is. Open work that needs a removed agent pauses and tells you.
 
 ## Add a ready team
 
